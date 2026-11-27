@@ -298,4 +298,6 @@ Small, working-level decisions. Big ones also go in `HANDOFF.md` §4.
 - Phase 2 workflow (11 agents: 4 implementers + reviewers + fixers): page reading/actions, interpreter/planner, memory hardening, Laya speed (loader 40.9 -> 4.8 s, 2.77 -> 1.08 GB) -> merged, 303 tests.
 - Bench baseline e33_local_v2: cold 22/35, 3.40 calls; warm 23/35, 1.66; variant 46/70, 2.29 (warm vs cold where both verified: 2.43 -> 0.38 calls, 13.5 -> 4.9 s). Findings F1-F6 fixed (E37), 312 tests; re-run e37_local running (first 20 runs: 0 failures).
 - Kaggle fine-tune "COMPLETE" but crashed (KeyError 'options'; no checkpoint). Fixed + CPU smoke run OK; **Prakash: push it** - `kaggle datasets version -p kaggle_laya/dataset -m "fix options" --dir-mode zip`, then `kaggle kernels push -p kaggle_laya/kernel`.
-- Leftover: 4 agent worktrees in D:e-light\.claude\worktrees (outer repo; removal was denied to the agent) - `git -C D:e-light worktree remove --force <path>` + `git branch -D worktree-wf_634087fd-033-N`.
+- Leftover: 4 agent worktrees in D:\re-light\.claude\worktrees (outer repo; removal was denied to the agent) - `git -C D:/re-light worktree remove --force .claude/worktrees/wf_634087fd-033-N` + `git -C D:/re-light branch -D worktree-wf_634087fd-033-N` (N = 1..4).
+e-light\.claude\worktrees (outer repo; removal was denied to the agent) - `git -C D:
+e-light worktree remove --force <path>` + `git branch -D worktree-wf_634087fd-033-N`.
