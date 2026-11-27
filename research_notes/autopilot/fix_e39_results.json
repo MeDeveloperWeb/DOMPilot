@@ -1,0 +1,574 @@
+{
+  "summary": "Fix the 30 confirmed review findings in 3 file groups (own clones), each re-reviewed adversarially and fixed",
+  "agentCount": 8,
+  "logs": [],
+  "result": [
+    {
+      "group": "G1",
+      "impl": {
+        "clone": "D:\\re-light\\mp-fix-G1",
+        "branch": "fix-G1",
+        "commit": "a45e9e2",
+        "per_finding": [
+          {
+            "n": 1,
+            "status": "fixed",
+            "note": "Error checks now work on whole sentences, cut at line breaks and . ! ?. A sentence counts as new only if it was not in the text before the last action; numbers are ignored when comparing, so a ticking counter no longer looks new. The done-check only fires when the page did not change (the address is compared without an in-page '#' part; a '#/route' counts as a new page), so the static help text on the Logout -> login page no longer fires. Repeat warnings are suppressed per sentence for the done-check and per (check, sentence) for the guessed check. The guessed check only looks at text that is new since the last action. With LLM help off, none of these checks stops a run any more: the message goes into the log and the branch the check chose (or done) runs."
+          },
+          {
+            "n": 2,
+            "status": "fixed",
+            "note": "The dialog-first rule now uses _modal(e): the `modal` attribute when it is present and not None, otherwise `dialog`. A dialog-only pick never wins over a full-page exact_match. One refinement: the exact match only blocks the dialog if it is an element this line can use, so a navigating nav link 'Team' does not hide the modal dialog's 'Team' dropdown (has its own test). A dialog pick is accepted only if it fits the line (want_role and field_fits for type/select), otherwise the whole page is decided. The TYPE variant now types into the page field."
+          },
+          {
+            "n": 3,
+            "status": "fixed",
+            "note": "The dialog check now fires only for an `if found` with no else, only for a dialog that appeared with the last action or is modal, and only once per (statement, dialog labels). With LLM help off the line is skipped as before E37 and the log says why. The error message now tells the planner to write the same line again if the dialog is not part of this step."
+          },
+          {
+            "n": 5,
+            "status": "fixed",
+            "note": "The page's submit buttons are re-armed only when this run's input on that page changed since the last press of that button: typed or selected values, checkboxes (ticked an odd number of times), the radio chosen per group, custom-dropdown options. Typing the same value again keeps the guard. The F5 second-coupon case still works. Known trade-off: a page that clears a field after a failed submit is stopped if the same value is typed and pressed again."
+          },
+          {
+            "n": 6,
+            "status": "fixed",
+            "note": "Options are matched only by exact label, or, for values of 3+ characters, by a unique whole-word prefix or a unique whole-word match inside the label ('UK' no longer picks Ukraine). There is no whole-page fallback any more."
+          },
+          {
+            "n": 8,
+            "status": "partly",
+            "note": "The text fallback now needs whole words ('Close' no longer matches 'closed'). It is skipped when the branch clicks or opens that same label (a click needs an element). Not done: the optional 'only text new since the last action', because it would break F3 (a product name that was already on the page). So `if found \"Log out\": done ...` with no click in the branch can still be a yes on instruction text."
+          },
+          {
+            "n": 11,
+            "status": "partly",
+            "note": "The double Register press is fixed: the same snapshot rule as finding 5 stops a re-fill with identical values, and 'dropdown: open' no longer re-arms anything. Not done: the suggested stricter ERRORISH list. 'you must' is exactly the F8 bench trigger ('You must accept the Terms of Service'), so removing it would undo F8. The success-page cost is now one patch call per message (deduped), with no double submit."
+          },
+          {
+            "n": 12,
+            "status": "fixed",
+            "note": "_trigger_problem refuses a trigger whose label does not fit the field (field_fits with SELECT, skipped for exact matches). Dropdown steps are recorded with source 'dropdown' and learn() skips them, so the memory no longer learns 'type|<field>' from them."
+          },
+          {
+            "n": 13,
+            "status": "fixed",
+            "note": "A trigger is refused if it is not an input, a button, or a link that goes nowhere ('#'). It is also refused if its label has a COMMIT word that is not in the field name: 'Confirm delivery slot' is refused, 'Sort order' is allowed. Labels starting with Create/New are refused the same way. The press-erasing re-arm is gone, because opening a dropdown changes no input."
+          },
+          {
+            "n": 14,
+            "status": "fixed",
+            "note": "Options are searched only among elements that appeared after opening (count-based, so a copy of an existing label also counts). An autocomplete is typed into before anything is picked, so a stale 'Shipping to India' link is no longer clicked. If nothing matches, the page is read once more after a 600 ms wait, then StepFailed lists what appeared."
+          },
+          {
+            "n": 15,
+            "status": "fixed",
+            "note": "Same fix as finding 2: a non-modal banner no longer takes clicks meant for the page. With the fake runtime, `click \"Accept\"` now goes to the planner instead of clicking 'Accept all cookies'."
+          },
+          {
+            "n": 18,
+            "status": "fixed",
+            "note": "A patch of an `if found` / `if text` is no longer recorded in `replaced`, and a 1-line patch no longer overwrites stmts[i]. The stored program keeps the conditional, so a replay checks again."
+          },
+          {
+            "n": 20,
+            "status": "fixed",
+            "note": "_patch no longer overwrites stmts[i] when the statement already worked in an earlier round (it is in ran_ok). The `replaced` entry is still recorded, so _effective keeps the original line. A line that never worked is still replaced by its 1-line patch for later rounds (guard test)."
+          },
+          {
+            "n": 22,
+            "status": "fixed",
+            "note": "Only the plan_lang part, as assigned: run() catches PlanError for a given program_text and raises Stop('the program does not parse: ...'). Status is 'stopped', and learn(ok=False, recalled) counts a fail. Escaping values in memory.py is left to G2."
+          },
+          {
+            "n": 26,
+            "status": "fixed",
+            "note": "New shared helper error_sentences(): one ERRORISH.finditer per line plus slicing to the nearest . ! ? within 80 characters, run on the raw text with line breaks kept. A test asserts < 0.5 s for 200k characters (the old scan took ~2.7 s). Also uses a set for dedupe, checks known sentences first and caps results at 10: a pathological page with 5000 error lines went from 1.08 s to 0.15 s."
+          }
+        ],
+        "tests": "Full suite from the clone root: \"360 passed, 3 warnings in 90.56s\" (the baseline before the changes was 325 passed). New file tests/test_plan_lang_e39.py has 35 tests: 30 reproduce the findings and failed on the old code, 5 are guards that pass on both (they protect F8, F9, F10, a 'Sort order' trigger, and 1-line patches still being kept for later rounds). The exact-label guard was also checked to fail without the refinement. Changes to tests/test_plan_lang.py: ActEnv takes modal= (None means no modal flag, so existing tests stay on the dialog fallback both before and after G3 merges). The E37 coupon fake now shows its error only after Apply, as the real page does (the guessed check now counts only text new since the last action).",
+        "risks": "Merge with G3: _modal() treats modal=None or a missing attribute as 'use dialog'. If G3 adds `modal: bool = False`, every dialog without the flag (for example from an old extension build) counts as non-modal: no dialog-first, and an `if found` raises only for a dialog that appeared with the last action. The bench Kit modals have aria-modal=true, so F6 and F9 should still work. The booking calendar (role=dialog, not modal) loses dialog priority.\n\nBehaviour changes to watch in E40:\n(a) The done-check no longer fires after a navigation, so a server-rendered form that redirects to an error page is not caught.\n(b) With LLM help off, the error and dialog checks only log a note and never stop a run.\n(c) A guessed check needs an action earlier in the run (_text_before).\n(d) A loop line that worked before and then fails gets a new patch each failing round instead of reusing the 1-line patch.\n(e) Typing the same value again into a field the page cleared after a failed submit is now stopped.\n(f) Custom-dropdown values shorter than 3 characters need the exact option label.\n\nThe stricter ERRORISH list from finding 11 was not done. Finding 8's instruction-text case remains when the branch does not click the label. Only dompilot/plan_lang.py and tests were changed (plan_run.py prompt not needed), and RESEARCH/PROGRESS were not updated, per the group file rule. Nothing pushed; D:\\re-light\\minor-project untouched."
+      },
+      "rv": {
+        "verdict": "fix-needed",
+        "findings": [
+          {
+            "severity": "major",
+            "file": "dompilot/plan_lang.py",
+            "issue": "Finding-2 fix regresses F9: _decide (line ~716) skips dialog-first whenever _exact_on_page finds a label exactly one page element has, even when the dialog is MODAL and the page behind it is blocked. Once G3's collector `modal` flag is merged, dialog-first only runs for modal dialogs, so this override can only ever apply where the page is blocked. G1's own test test_a_dialog_pick_never_beats_a_full_page_exact_label asserts this behaviour.",
+            "scenario": "Reproduced with ActEnv + ExactRT (real Runtime.exact_match), modal=dialog labels. (a) Modal with 'Display name', 'Cancel', 'Save changes' over a page with one 'Save' button; `click \"Save\"`: G1 clicks the page's 'Save', E37 (parent fcd799c) clicked 'Save changes'. (b) Invite modal with 'Full name', 'Email address' over a page filter input labelled 'Email'; `type \"neha@acme.test\" into \"Email\"`: G1 types into the page's 'Email', E37 typed into 'Email address'. That is the F9 failure. In a real browser both act silently: Runtime.act (runtime.py ~379-392) dispatches the click events on the element when the modal backdrop 'intercepts pointer events', and loc.fill does no hit test.",
+            "fix": "Use the exact-page override only when the collector gave no modal flag (getattr(e, 'modal', None) is None for the dialog elements). When the dialog is known modal, keep dialog-first, or accept an exact hit only if that element is itself inside the modal."
+          },
+          {
+            "severity": "minor",
+            "file": "dompilot/plan_lang.py",
+            "issue": "Finding-18 fix drops the planner's patch of an `if found`/`if text` check entirely (_block line ~614 skips `replaced`, _patch line ~1300 skips stmts[i]). The stored program keeps the wrong guess, so the memory can never learn the F6/F7 answer. The reviewer suggested keeping the conditional AND putting the patch lines into the branch that applied; only the first half was done.",
+            "scenario": "Fakes + SiteMemory, cold run, learn(ok=True, verified=True), recall, warm replay. F6 shape `click \"Delete\"; if found \"Confirm\": click \"Confirm\"; done` with the patch `click \"Delete user\"`: G1 stores the program unchanged and every warm replay costs 1 planner call (E37 stored `click \"Delete user\"`: 0 calls). With LLM help off, the G1 replay ends 'done' after only CLICK Delete, so the user is not deleted. F7 coupon program: warm 1 call (E37: 0). Applies to any program with these check shapes; the E37 bench admin-delete-user used plain lines, so its scores were not hit.",
+            "fix": "Store the patch inside the check. For the dialog check (fires only with no else), make the patch the check's else branch. For the guessed-error check, store it under a check on the real message (e.g. `if text \"<sentence>\":` + patch), or as the body that ran. Keep finding 18's protection: never replace the whole conditional."
+          },
+          {
+            "severity": "minor",
+            "file": "dompilot/plan_lang.py",
+            "issue": "With LLM help off, the done-check, guessed-error check and dialog check now only append a 'note: ...' to Interpreter.log (lines ~808, ~831, ~855). The only LLM-off caller is mcp_server's OffPlanner. mcp_server._result never returns r['log'], and its `problems` list is built from say() lines starting with '!'. So the caller never sees the message (the report says it 'goes into the log').",
+            "scenario": "F8 signup page with OffPlanner, `click \"Create account\"; done \"created\"`, page now says 'You must accept the Terms of Service to continue': status done, the note is in res['log'] but not in say(). Runs._result(...) gives verdict 'passed' with no 'Terms' anywhere in the result. E37 returned stopped with the message.",
+            "fix": "Also emit the note through self.say('  ! note: ...') so it lands in the MCP `problems` list. Or have mcp_server._result copy the interpreter's 'note:' lines into the result."
+          },
+          {
+            "severity": "minor",
+            "file": "dompilot/plan_lang.py",
+            "issue": "Finding-5 re-arm rule (_do_action line ~1162) compares only the page's field values. The same value entered for a DIFFERENT record on the same page (edit modals) no longer re-arms the button, so a legitimate bulk edit is stopped. E37 allowed it; the code before E37 stopped it too.",
+            "scenario": "Page /users with Edit buttons for two rows, a 'Team' select and 'Save changes'. Program: `click \"Edit\" near \"Karan Malhotra\"`, `select \"Marketing\" from \"Team\"`, `click \"Save changes\"`, then the same three lines for Neha Bansal. G1: stopped 'before pressing \"Save changes\" a second time on this page' after 1 save. E37: done, 2 saves.",
+            "fix": "Take the input snapshot per form instance, not per page. For example, reset _inputs/_pressed for the page when the set of dialog elements changes (a modal closed and another opened) between the press and the new input."
+          },
+          {
+            "severity": "minor",
+            "file": "dompilot/plan_lang.py",
+            "issue": "_trigger_problem (line ~871) refuses any trigger whose label has a COMMIT word missing from the field name. Combobox triggers show their current value in the label, so a value like 'Order date' or 'Order placed' gets a valid trigger refused. A role=input/combobox trigger cannot submit anything when clicked.",
+            "scenario": "Page with input 'Sort by: Order date ▾' (opens Order date / Price: High to Low). `select \"Price: High to Low\" from \"Sort by\"`: G1 takes no action and patches ('would submit or create'). E37 opened the trigger and clicked the option.",
+            "fix": "Apply the COMMIT/CREATE refusal only to role button/link triggers (the commit-button case of finding 13). Skip it for role input (comboboxes are collected as input)."
+          },
+          {
+            "severity": "minor",
+            "file": "dompilot/plan_lang.py",
+            "issue": "_modal() (line ~79) falls back to `dialog` when elements carry no `modal` attribute, and on fix-G1 alone extractor.Element and collect.js have no `modal` field (G3, d2492a9, adds it). Without G3, the fix for finding 15, the non-exact part of finding 2, and finding 3's 'old non-modal banner stays quiet' rule do nothing. G1's tests pass only because ActEnv sets modal explicitly.",
+            "scenario": "fix-G1 alone: page 'Accept invitation', 'Team settings' plus a role=dialog banner 'Accept all cookies', 'Reject all', no modal flag (as the G1 collector gives). `click \"Accept\"` clicks 'Accept all cookies'. A no-else `if found \"Newsletter\"` with that banner already open still raises the dialog check.",
+            "fix": "Merge G1 together with or after G3. Or note the dependency in the commit/HANDOFF, so G1 is not merged or benchmarked alone as if findings 2, 3 and 15 were fixed."
+          }
+        ]
+      },
+      "refix": {
+        "clone": "D:\\re-light\\mp-fix-G1",
+        "branch": "fix-G1",
+        "commit": "2ce1e02 fix(plan_lang): re-review of G1 findings 2, 3, 5, 13, 18 (E39) (on top of a45e9e2; not pushed; master of D:\\re-light\\minor-project not touched)",
+        "per_finding": [
+          {
+            "n": 1,
+            "status": "fixed",
+            "note": "Re-review 1 (major, F9 regression of the finding-2 fix): confirmed. In _decide the full-page exact-label override now applies only when the collector gave no modal flag (any dialog element has modal None). For a known modal it is dialog-first again: click \"Save\" picks \"Save changes\" and type into \"Email\" picks \"Email address\". The old test test_a_dialog_pick_never_beats_a_full_page_exact_label asserted the regression; it is renamed to test_without_a_modal_flag_a_full_page_exact_label_beats_a_dialog_pick and now uses no modal flag. New test: test_a_known_modal_keeps_the_page_behind_it_out_even_for_an_exact_page_label (both scenarios)."
+          },
+          {
+            "n": 2,
+            "status": "fixed",
+            "note": "Re-review 2 (finding-18 fix dropped the patch): confirmed. The guessed-error check and the dialog check now raise CheckFailed(msg, keep). _block/_keep_check store the patch inside the check and never replace the whole conditional. Guessed error: stored as `if text \"<real sentence>\": <patch>` with the original check in its else, so a working coupon still never gets FLAT200. The memory template also slots the code into the message. Dialog: stored as the check's else `if found \"<dialog label the patch acts on>\": <patch>`. I did not take the plain-else form the reviewer suggested: it would make every replay without the cookie banner run click \"Allow all\", which is the finding-18 failure again. A patch that only repeats the check stores nothing. Tests: F6 with SiteMemory (cold, learn, recall, warm replay with 0 planner calls, LLM off deletes the user), the cookie variant (replay without the banner is fine, with it clicks Allow all), F7 (warm 0 calls with LLM on and off; a valid coupon gets no FLAT200), and the planner repeating the check."
+          },
+          {
+            "n": 3,
+            "status": "fixed",
+            "note": "Re-review 3 (LLM-off notes only in the log): confirmed. A new _note() writes to the log and also says \"  ! note: ...\", which mcp_server.Runs._result collects into `problems`. Used by the done check, the guessed-error check and the dialog check. Tests: test_with_llm_help_off_the_check_notes_are_said_as_problems (all 3 checks) and test_the_mcp_result_of_an_llm_off_run_carries_the_done_check_note (real Runs._result run in a child process; problems contain the Terms of Service message). The verdict is still 'passed' for status done; the finding-1 decision not to stop is kept."
+          },
+          {
+            "n": 4,
+            "status": "fixed",
+            "note": "Re-review 4 (bulk edit stopped): confirmed. A commit press inside a dialog is now tied to that opening of the dialog. The opening is named by the element that opened it (the previous action on the same page, role/label/nth), with a fallback when the dialog came with the page. I chose this over the reviewer's 'any re-open re-arms': that version let a re-opened same form (same Edit or Sign up button) re-submit identical data, which is the E23 failure. A guard test showed the counter version allowing it. Page buttons keep the old rule. Tests: bulk edit allowed (2 saves, done); the same open dialog plus identical re-fill is stopped; the same record re-opened by the same Edit is stopped; a page Submit is not re-armed by a dialog that appeared after it."
+          },
+          {
+            "n": 5,
+            "status": "fixed",
+            "note": "Re-review 5 (combobox trigger refused for a COMMIT word in its value): confirmed. In _trigger_problem the COMMIT/CREATE refusal now applies only to non-input triggers (button/link). Role=input comboboxes are opened. The finding-13 commit-button refusal test still passes. New test: test_a_combobox_trigger_showing_a_commit_word_as_its_value_is_opened (Sort by: Order date opens, then Price: High to Low)."
+          },
+          {
+            "n": 6,
+            "status": "partly",
+            "note": "Re-review 6 (G1 alone has no `modal` flag): confirmed, and it cannot be fixed inside G1's files. The flag lives in extractor.Element and collect.js on fix-G3 (d2492a9). The dependency is now written in the commit message (merge G1 with or after G3; do not benchmark G1 alone as if findings 2 (non-exact part), 3 (an old non-modal banner stays quiet) and 15 were fixed) and in the _modal() docstring. HANDOFF.md is outside my group, so it is not edited. G3 does not touch plan_lang.py, and `git merge-tree` shows fix-G1 + fix-G3 merge with no conflicts. G3's Element.modal defaults to False, so after the merge the flag is always known and the exact-label override goes dormant as intended. No test added: a test of the no-flag fallback would break once G3 is merged."
+          }
+        ],
+        "tests": "Added to tests/test_plan_lang_e39.py, each first run failing against a45e9e2 (8 of the 9 new scenario tests failed as the re-review describes; the 9th, the page-submit guard test, needed a FakeRT fix and is a guard that passes on both versions). New tests: test_a_known_modal_keeps_the_page_behind_it_out_even_for_an_exact_page_label, test_a_dialog_check_patch_is_stored_inside_the_check_and_replays_without_the_planner, test_a_stored_dialog_patch_runs_only_when_that_dialog_is_there, test_a_guessed_error_patch_is_stored_under_a_check_on_the_real_message, test_a_planner_that_writes_the_check_again_leaves_it_as_it_was, test_with_llm_help_off_the_check_notes_are_said_as_problems, test_the_mcp_result_of_an_llm_off_run_carries_the_done_check_note, test_the_same_value_saved_for_another_record_in_a_new_dialog_is_not_a_resubmit, test_an_identical_refill_in_the_same_open_dialog_is_still_stopped (also covers the same record re-opened by the same Edit), test_a_page_submit_is_not_rearmed_by_a_dialog_that_appeared_after_it, test_a_combobox_trigger_showing_a_commit_word_as_its_value_is_opened. Changed: test_a_dialog_pick_never_beats_a_full_page_exact_label renamed to test_without_a_modal_flag_a_full_page_exact_label_beats_a_dialog_pick and switched to no modal flag (it asserted the F9 regression). Full suite: 371 passed, 3 warnings in 97.60s (baseline before this round: 360 passed).",
+        "risks": "1) Stored checks: a guessed-error patch is keyed on the exact message text (if text, substring match). If the message varies between runs (e.g. a changing number), the replay falls through to the original check and costs 1 planner call, the same as before. 2) The dialog guard label is the dialog label the patch acts on, else up to 3 of the dialog's labels; a generic label such as \"Cancel\" could match on unrelated pages, but only on the else path of that check. 3) Bulk-edit re-arm: if the same toolbar Edit opens dialogs for different records that were selected by a non-checkbox click, it is still stopped (conservative E23 choice). Re-opening a form by a different element with identical data is allowed. 4) Without G3 the modal flag is unknown, so findings 2 (non-exact part), 3 (old banner) and 15 stay as in E37; merge G1 with or after G3 (no conflicts). 5) Nothing in a real browser or bench was run (as instructed); all verification is with fakes plus mcp_server.Runs._result in a child process."
+      }
+    },
+    {
+      "group": "G2",
+      "impl": {
+        "clone": "D:\\re-light\\mp-fix-G2",
+        "branch": "fix-G2",
+        "commit": "0c89e5b",
+        "per_finding": [
+          {
+            "n": 4,
+            "status": "fixed",
+            "note": "Particles are now PARTICLES (in/out/up/down/on/off/to/from/into/onto/over), dropped from FILLER and excluded from _quiet. So 'sign up', 'log out' and 'sign out' compare as [log, up] / [log, out], which is not [log, in]. fuzzy_fill and recall both return None for every scenario in the verdict. 'sign in as bob ...' (bench admin-login) still fits."
+          },
+          {
+            "n": 9,
+            "status": "fixed",
+            "note": "Particles count as content in the non-slot comparison. check in/out, opt in/out, log in to / log out of, move to trash / out of trash and sign up vs sign in no longer fit, for verified and unverified items alike (also checked with direct fuzzy_fill calls). Fuzzy fits now need a strong item (_fuzzy_ok requires _strong), so one unchecked 'done' is never paraphrase-matched."
+          },
+          {
+            "n": 10,
+            "status": "fixed",
+            "note": "_slot_fits (used by both the exact and the fuzzy path) rejects a multi-word value that adds a negation or exclusion the original value did not have: not/no/never/none/except/excluding/without/but/unless/instead, any word ending in n't (straight or curly apostrophe), and 'other than'. 'turn off dark mode' against 'turn on dark mode' is rejected by the particle comparison plus a new rule: a particle at the edge of a multi-word fuzzy value is refused. A one-word value that is itself 'Never', 'No' or 'On' is allowed, because that is an option label."
+          },
+          {
+            "n": 16,
+            "status": "fixed",
+            "note": "Same _slot_fits guard. fill_template and fuzzy recall both return None for 'do not archive', \"don't archive\", 'never archive', 'please never archive ... now' and '... for me'. 'mute the Budget thread' still fills."
+          },
+          {
+            "n": 17,
+            "status": "fixed",
+            "note": "Fixed by the particle change and the edge-particle rule. The sign-up template is no longer replayed for sign in, log in or log out. With both templates stored, 'sign in' gets the log-in program even when the sign-up item is newer. 'move the Red Lamp from the wishlist' and 'turn off dark mode' (both template orders) return None."
+          },
+          {
+            "n": 19,
+            "status": "fixed",
+            "note": "learn_program now tells a fuzzy recall apart using _exact_fit(goal, recalled), with no change to the callers. A fuzzy outcome only updates fuzzy_wins / fuzzy_fails; wins, fails and verified are left alone. A fuzzy win is counted only when the canonical effective program equals the fuzzy fill, i.e. the run was not patched. A failed fuzzy fit stops only fuzzy use of the item (fuzzy_fails > fuzzy_wins); its exact goal, its regex template and examples() keep working after save and reload. The new counters are merged and copied in _merge_counts, _clean_program and _scrub. The exact-path counting from E36 is unchanged."
+          },
+          {
+            "n": 21,
+            "status": "fixed",
+            "note": "Fuzzy values are now cut from the raw goal using token spans, then cleaned by _clean_value: trailing , ; : . are dropped, wrapping quotes and brackets are removed, and unmatched brackets or quotes are stripped. At the end of the goal the sentence's ! and ? are dropped, except that a secret slot keeps its '!'. Results: Secret!2024!, Secret? (from '(Secret?) now'), Secret! (from '\"Secret!\"'), Dr. Martens; 'support@acme.test,' becomes support@acme.test. On the exact path, a secret that appears once at the end of the goal gets back the '!' that norm_goal stripped. Text values on the exact path behave as before."
+          },
+          {
+            "n": 22,
+            "status": "partly",
+            "note": "Memory side only, as assigned. Goal values are escaped with _esc (backslash and double quote) in both fill_template and fuzzy_fill. A value kept in the verified run's own spelling is not escaped again. recall() skips any exact or fuzzy fit that does not parse, using plan_lang.parse imported lazily (no import cycle). Catching PlanError in Interpreter.run (plan_lang.py) is outside group G2 and is not done."
+          }
+        ],
+        "tests": "9 new tests in tests/test_memory.py:\n- test_sign_up_log_out_and_sign_out_never_reuse_a_log_in_template (#4)\n- test_a_sign_up_template_is_not_replayed_for_sign_in_log_in_or_log_out (#17, #9)\n- test_opposite_particles_never_reuse_each_others_program (#9, #17)\n- test_fuzzy_recall_needs_a_strong_item (#9)\n- test_negations_and_exclusions_never_enter_a_slot (#10, #16, plus the option-label exceptions)\n- test_a_failed_fuzzy_recall_leaves_the_item_trusted_for_its_own_goal (#19)\n- test_a_fuzzy_recall_the_planner_patched_does_not_credit_the_template (#19)\n- test_fuzzy_values_keep_their_punctuation (#21)\n- test_quoted_values_are_escaped_and_unparsable_recalls_are_skipped (#22)\n\nAll 9 failed before the fix. Full suite: \"334 passed, 3 warnings in 88.17s\" (baseline was 325 passed).\n\nExtra checks with scratch scripts in /tmp, not committed:\n- The verdicts' own scenarios, each run with verified and unverified items: 34 of 34 gave the wrong program before, 0 of 34 after.\n- A corpus built from the verified cold-run programs in the bench results, recalling every bench goal and variant: identical output before and after, so both F2 fuzzy hits (shop-category, admin-login) are kept.",
+        "risks": "- Fuzzy matching is now stricter, so a few correct paraphrases become a miss and cost one planner call instead of zero. Examples: 'move X to In progress' against a 'to Done' template (a particle at the edge of the value), a multi-word value that really contains a negation word ('Not now', 'No Time to Die'), 'log on' vs 'log in', and 'into' vs 'to'. None of these changes any bench variant outcome in the corpus.\n- A password ending in '?' or '.' at the very end of a goal still loses that character; only '!' is kept, on purpose.\n- Stored items gain optional fuzzy_wins / fuzzy_fails keys.\n- recall() now parses every candidate program, a small CPU cost per fit.\n- The clone's working copy of memory.py is CRLF like the rest of the repo.\n- Per the task's file restriction, RESEARCH.md, PROGRESS.md and HANDOFF.md were not updated; the E39 notes are left to the lead.\n- The plan_lang half of #22 (catching PlanError in run()) is still open for another group.\n- Nothing was pushed, and D:\\re-light\\minor-project was not modified."
+      },
+      "rv": {
+        "verdict": "fix-needed",
+        "findings": [
+          {
+            "severity": "major",
+            "file": "dompilot/memory.py",
+            "issue": "Finding 10 is only partly fixed. The guard is a fixed word list (NEGATIONS). The fix the finding asked for first, 'do not let the value grow', was not done, so _slot_fits still accepts the original's words + 2. Exclusion words that are not in the list ('besides', 'bar', 'save', 'non', 'minus') still go into the slot value and give the opposite action. This affects the fuzzy path and the exact path (fill_template). The behaviour is the same as before the fix; the listed examples ('except', 'all but', 'no') are now rejected.",
+            "scenario": "Learn 'remove the Red Lamp from the cart' / click \"Remove\" near \"Red Lamp\" (verified). recall('remove everything besides Red Lamp from the cart') returns click \"Remove\" near \"everything besides Red Lamp\" (fuzzy path). 'remove everything bar Red Lamp from the cart' returns near \"everything bar Red Lamp\". On the exact path, 'remove the items besides Red Lamp from the cart' returns near \"items besides Red Lamp\" and 'remove the non Red Lamp items from the cart' returns near \"non Red Lamp items\". After learning 'add the Red Lamp to the cart', 'add everything besides Red Lamp to the cart' returns click \"Add to cart\" near \"everything besides Red Lamp\". Laya's one-shared-word guard accepts the Red Lamp row, so the item the user wanted to keep is removed. All reproduced with SiteMemory.recall on the new code.",
+            "fix": "Make the value not grow beyond the original's words, at least for click/open targets and near anchors. Or reject quantifier words in an added part of the value (everything, all, every, anything, items, other). Also add besides / bar / save / apart / aside / minus / non to NEGATIONS. Add tests for 'everything besides X' and 'the items besides X'."
+          },
+          {
+            "severity": "minor",
+            "file": "dompilot/memory.py",
+            "issue": "Regression from making PARTICLES content words. A paraphrase that adds or drops a harmless preposition next to a synonym verb no longer fits. 'go to' and 'navigate to' were the main paraphrases the E38 / bench F2 synonyms were for ('verb synonyms: open/show/go to'). The SYNONYMS entries go/navigate -> open and put/place -> add are now dead in their natural form. No current bench variant changes (old and new gave the same result on all 198 bench goal/variant recalls), but these were correct 0-call replays under E38 and now each costs a planner call.",
+            "scenario": "Learn 'open the Bags category' / open \"Bags\" (verified). Old code: recall('go to the Clothing category'), recall('navigate to the Clothing category') and even recall('go to the Bags category') return open \"Clothing\" / open \"Bags\". New code returns None for all three. Learn 'add the Red Lamp to the cart'. Old code: 'put the Blue Mug in the cart' and 'place the Blue Mug into the cart' return click \"Add to cart\" near \"Blue Mug\". New code returns None.",
+            "fix": "Require particles to be equal only when both sides of an aligned region have one (in vs out, on vs off, to vs from), or when the template's particle differs from the goal's. Allow a one-sided 'to' after go/navigate/head/switch, and in/into vs to after put/place/add. Add tests that 'go to the X category' and 'put X in the cart' still fit, next to the sign up / log out / check out tests."
+          },
+          {
+            "severity": "minor",
+            "file": "dompilot/memory.py",
+            "issue": "Regression from the finding 21 fix (_clean_value). A single-quoted fuzzy value that contains an apostrophe keeps a stray closing quote. _stray counts every ' in the value, so the in-word apostrophe ('Bob's') makes the outer pair look unmatched. Only the opening quote is removed and the closing one is typed. The old code removed both quotes (it stripped them per token).",
+            "scenario": "Learn \"change my bio to 'CS student at LU' and save\" / type \"CS student at LU\" into \"Bio\" + click \"Save changes\" (verified). recall(\"set my bio to 'Bob's best friend' and save\") (fuzzy path, set -> change). Old code: type \"Bob's best friend\" into \"Bio\". New code: type \"Bob's best friend'\" into \"Bio\", so the wrong bio is saved without any error. Directly, _clean_value(\"'Bob's best friend'\", False, False) == \"Bob's best friend'\".",
+            "fix": "In _stray / _clean_value, do not count an apostrophe between two letters as a quote. Equivalently, when a value starts and ends with ' and the inner odd count comes from in-word apostrophes, remove the outer pair. Add a test with 'Bob's best friend'."
+          },
+          {
+            "severity": "minor",
+            "file": "dompilot/memory.py",
+            "issue": "Regression from the finding 10/16 guard in _slot_fits. It applies to every multi-word text slot on both the exact and the fuzzy path, including data the user types or searches (type / search / select values). In free text such as messages, reasons and search queries, 'not', \"can't\" and 'no' are part of the data, not a negation of the action. Correct 0-call replays from the exact template, including a template actually learned in the e37 bench, now return None and need a planner call.",
+            "scenario": "Load the item learned in bench/results/e37_local_memory/localhost_49836.json: 'message support through the chat widget: ... message 'I was charged twice this month'' (verified). Old code: recall(\"... name Riya Singh, email riya@test.dev, topic Billing, message 'My refund has not arrived yet'\") and the same goal with \"message 'I can't download my invoice'\" return the full correct program. New code returns None. Same for the booking-cancel shape: '... the reason is I can't come' and '... the reason is no longer needed'. After learning 'search for lamps', 'search for no sugar drinks' and 'search for Not Like Us' now return None (old code: search \"no sugar drinks\" / search \"Not Like Us\").",
+            "fix": "Apply the negation/exclusion check only to slots that name an element: click/open targets and near anchors, i.e. values found through DATA_POS[2]/[3]. Do not apply it to values that are typed, searched or selected. Add tests that the support-message and reason templates still replay with 'not' / \"can't\" in the text."
+          }
+        ]
+      },
+      "refix": {
+        "clone": "D:\\re-light\\mp-fix-G2",
+        "branch": "fix-G2",
+        "commit": "ab3a8108d02613a4932a23cb89a8f04c05bc7992 fix(memory): review findings 4, 9, 10, 16, 17, 21 (E39)",
+        "per_finding": [
+          {
+            "n": 1,
+            "status": "fixed",
+            "note": "Re-review #1 (finding 10 only partly fixed): confirmed. All five scenarios returned the opposite anchor (\"everything besides Red Lamp\", \"non Red Lamp items\" and so on). I took the reviewer's second option, not 'no growth'. A click/open target or near anchor may not gain a negation, exclusion or quantifier word the original lacked. The list now also has besides, apart, aside, minus, non and non-X, barring and excepting, plus the quantifiers everything, anything, all, every and each. bar and save count only inside a value (\"everything bar X\"), so \"Snack Bar\" and \"Save Big Deals\" stay names. I kept E36's +2-word growth on purpose: bench F2's own variant needs it (\"Bags\" -> \"Home & Kitchen\"), and 'no growth' would break legitimate longer names. This covers both the exact path (fill_template) and the fuzzy path."
+          },
+          {
+            "n": 2,
+            "status": "fixed",
+            "note": "Re-review #2 (particle regression): confirmed. 'go to', 'navigate to' and 'put/place ... in/into' all returned None. Fix in fuzzy_fill via _verb_particles: a 'to' right after the goal's leading go/navigate/head/switch is dropped before comparing, and after a leading add/put/place the words in/into/onto count as 'to'. This is done on both sides. Values are still cut from the raw goal text, and the value-edge particle check uses the original tokens. sign up, log out, sign out, check out, turn off and move from still never fit, and 'put X out of the cart' is rejected. On the reviewer's regress.py probes the results are now the same as E38."
+          },
+          {
+            "n": 3,
+            "status": "fixed",
+            "note": "Re-review #3 (stray apostrophe): confirmed. _clean_value(\"'Bob's best friend'\") gave \"Bob's best friend'\". A new helper, _quotes, does not count an apostrophe between two letters or digits as a quote. _stray and the pair-stripping check in _clean_value both use it. The outer pair is now removed, and a single unmatched outer quote next to an in-word apostrophe is removed too. Both the fuzzy path (set my bio ...) and the exact path give type \"Bob's best friend\"."
+          },
+          {
+            "n": 4,
+            "status": "fixed",
+            "note": "Re-review #4 (guard too broad): confirmed, including on the real bench/results/e37_local_memory/localhost_49836.json item: HEAD returned None and the fix returns the full 8-line program. The new helper _names_element(prog_t, n) checks whether slot {n} sits in DATA_POS[2]/[3], meaning a click/open target or a near anchor. _slot_fits(val, orig, element=True) runs the negation, exclusion and quantifier check only for those slots. Typed, searched and selected values skip it but keep the E36 size and join guard. The support message with 'not' or \"can't\", the booking reason \"I can't come\" or \"no longer needed\", and 'search for no sugar drinks' or 'search for Not Like Us' all replay again. A value that is both searched and opened is still guarded. The default element=True keeps any other caller strict."
+          }
+        ],
+        "tests": "I wrote 4 new tests in tests/test_memory.py first and confirmed each one failed on HEAD:\n- test_exclusions_and_quantifiers_never_enter_a_target_or_anchor_slot\n- test_go_to_and_put_in_paraphrases_still_fit\n- test_an_apostrophe_inside_a_quoted_value_is_not_a_quote\n- test_not_and_cant_in_typed_searched_or_selected_data_are_data\n\nMemory tests: 50 passed. Full suite run on the final tree with \".venv\\Scripts\\python.exe -m pytest tests -q -p no:cacheprovider\": \"338 passed, 3 warnings in 87.87s\".\n\nExtra checks with memory recall only (no browser, no model):\n- The reviewer's scenarios.py, which replays the original findings 4/9/10/16/17/19/21/22, still reports BAD: 0.\n- regress.py now shows 0 differences from E38 on all its probes.\n- On the 222 bench goal/variant recalls, results with HEAD and with the fix are identical. The only difference from E38 is dq-autocomplete, where E38's replay was already wrong (\"Blue Yellow\") and which is unchanged by this commit.",
+        "risks": "- The quantifier rule now rejects a multi-word target or anchor that adds \"all\", \"every\", \"each\", \"everything\" or \"anything\", for example \"open the All Products category\" learned from \"open the Bags category\". That goal costs one planner call instead of a replay. This errs on the safe side, and a value that is only \"All\" still fits.\n- bar and save count as exclusions only inside a value, so a name like \"Candy Bar Wrappers\" is also rejected. Same cost: one planner call.\n- The go/add particle rule only looks at the goal's leading verb. A non-leading \"go to\" still misses, which is the same as HEAD.\n- The reviewer's scratch folder tests/_g2rev/ is still untracked in the clone and I did not commit it.\n- My own scratch folder D:\\re-light\\_g2scratch (copies of the old memory.py and comparison scripts) could not be deleted because the rm command was denied. It is safe to delete by hand.\n- Nothing was pushed, and D:\\re-light\\minor-project was not touched."
+      }
+    },
+    {
+      "group": "G3",
+      "impl": {
+        "clone": "D:\\re-light\\mp-fix-G3",
+        "branch": "fix-G3",
+        "commit": "d2492a9 fix(collector): review findings 7, 23, 24, 25, 27, 28, 29, 30 (E39)",
+        "per_finding": [
+          {
+            "n": 7,
+            "status": "fixed",
+            "note": "collect.js now collects in rendered order with one walk instead of ROOTS.flatMap. A host's shadow tree goes where the host sits, and light children go where their slots show them. The web-component cards now come out as [Red Lamp, Add to cart, Blue Vase, Add to cart, Green Mug, Add to cart], and the page-order `near` rule clicks the Green Mug card's button. _JS_NEAREST uses the same deep walk and looks candidates up by data-dompilot inside shadow roots."
+          },
+          {
+            "n": 23,
+            "status": "fixed",
+            "note": "Same root cause as 7, so the same rendered-order collector fixes it. _JS_NEAREST also reads text nodes inside open shadow roots and finds the shared ancestor across shadow boundaries (slot, then parent, then host). nearest() now finds shadow candidates for a slotted link anchor and for a title inside the shadow root. Not touched: plan_lang _pick and `open next` just get the corrected order, plan_lang itself is unchanged."
+          },
+          {
+            "n": 24,
+            "status": "fixed",
+            "note": "The hidden list built at every read is gone. reveal() now calls extractor._JS_HOVER, which is __dompilotCollect(0, text) in hover mode. It searches the live page for the hidden actionable by label (exact first, then substring), stamps only that item's nearest shown ancestor, and hovers it. Every item of a multi-item hover menu can now be revealed. As the finding suggested, reveal() returns True only if an element with that label is visible after the hover."
+          },
+          {
+            "n": 25,
+            "status": "fixed",
+            "note": "dialog and modal are set only when the dialog box is really shown. The box must have opacity > 0 on itself and every ancestor, must not be aria-hidden=true or inert anywhere up the chain, and must not be visibility:hidden. Either the box or the element must also be on screen. Tested: opacity 0, faded parent, top:-3000px, translateY(100%), aria-hidden and inert dialogs are all unflagged, while shown dialogs stay flagged. One change from the suggested fix: I did not require the element's own rect to be on screen. Instead the box OR the element must be on screen. That keeps Headless UI (a zero-height wrapper around fixed panels) and the off-screen buttons of long scrollable modals flagged; both are tested."
+          },
+          {
+            "n": 27,
+            "status": "fixed",
+            "note": "There is no root cap any more. The single walk visits each node once whatever the depth. Test: 250 leaf components plus outer, then inner, then a deep button, and 'Deep button' is collected."
+          },
+          {
+            "n": 28,
+            "status": "fixed",
+            "note": "dialogOf() walks the composed chain (assignedSlot, then parentElement, then shadow host), memoized per element, instead of closest(). Flagged dialog=True and modal=True: a light-DOM modal holding a shadow-DOM button, a Shoelace-style sl-dialog (role=dialog panel in its shadow root, buttons slotted from the light DOM, plus its own Close button), and an md-dialog-style host whose internal <dialog> is opened with showModal(). The hover anchor walk uses the same up() helper."
+          },
+          {
+            "n": 29,
+            "status": "fixed",
+            "note": "There is no 60-entry cap at read time. The search runs when reveal() is called and filters by label before working out any anchor. A page with 70 hidden nav flyouts before the avatar menu now reveals 'Remove photo'."
+          },
+          {
+            "n": 30,
+            "status": "fixed",
+            "note": "A normal read pays one visible() per hidden element, as before E38. There is no ancestor walk or label() for hidden items, the always-true condition is removed, and visible(el) is no longer computed twice. Test: monkeypatched getComputedStyle on a body-level portal with 500 hidden buttons gives at most 520 calls. Measured on a 48k-node page with a single headless Chromium: old 337-355 ms vs new 359-369 ms with no hidden items; with a 4000-item hidden portal, new is equal or faster (397-406 vs 400-445 ms). The remaining cost of about 15-25 ms is the rendered-order walk."
+          },
+          {
+            "n": 2,
+            "status": "partly",
+            "note": "This is my part only: the dialog flag is set only for really-shown dialogs. I added the new `modal` flag (aria-modal=true, role=alertdialog, or <dialog> matching :modal) next to `dialog`. It is carried through extractor.Element (modal: bool = False), extract(), extension/panel.js readPage and server.ExtensionEnv, all tested. Not done here, because plan_lang.py is not in G3: running the full-page exact_match first, and using `modal` instead of `dialog` for dialog-first decisions in Interpreter._decide."
+          }
+        ],
+        "tests": "I added tests/test_e39_collector.py with 18 tests, all real headless Chromium, one browser for the module, and no Laya. I wrote them first and confirmed they failed, except the last-menu-item case and the file-identity check, which already passed.\n\nShadow order and near (findings 7 and 23):\n- test_shadow_elements_are_numbered_in_page_order\n- test_near_a_link_anchor_takes_the_button_of_the_same_card\n- test_near_text_finds_shadow_candidates\n- test_near_text_reads_text_inside_shadow_roots\n\nDeep shadow trees (finding 27):\n- test_shadow_trees_below_many_components_are_read\n\nHover menus (findings 24, 29, 30):\n- test_every_item_of_a_hover_menu_can_be_revealed, run for both 'Change photo' and 'Remove photo'\n- test_hover_target_after_many_hidden_nav_links_is_found\n- test_hover_that_shows_nothing_is_not_a_reveal\n- test_a_read_pays_one_style_lookup_per_hidden_element\n\nDialog and modal flags (findings 25, 28, and my part of 2):\n- test_shown_dialogs_are_flagged_and_only_modal_ones_are_modal\n- test_dialog_elements_open_and_modal\n- test_dialogs_that_are_not_really_shown_are_not_flagged\n- test_a_zero_height_dialog_wrapper_with_fixed_panels_is_shown\n- test_dialogs_across_shadow_boundaries_are_flagged\n\nCarrying the modal flag and the shared collector:\n- test_extension_reader_carries_the_modal_flag: runs the real panel.js readPage against a fake chrome API.\n- test_server_env_carries_the_modal_flag\n- test_extension_collector_is_the_same_file\n\nFull suite: \"343 passed, 3 warnings in 94.46s\" (baseline before the changes was 325 passed).",
+        "risks": "- **Element order changed.** Element order now follows the rendered page on web-component pages. Pages without shadow roots keep plain document order. Anything that depended on light-DOM-first numbering will see new indices, which is intended.\n- **Stricter dialog flag.** A visible dialog that is aria-hidden or inert, or that sits entirely off screen together with the element, no longer counts as a dialog.\n- **reveal() can now return False where it used to return True.** That happens when the hover shows nothing, or when the revealed label differs from the hidden one (the requested text is also accepted as a match). In both cases the line fails right away instead of after one more decide.\n- **Hover lookup runs only in the main frame,** as before. It calls label() on every hidden actionable, but only when a line fails and reveal is called.\n- **_JS_NEAREST walks every node, text included,** on each nearest() call.\n- **`modal` is not used yet.** It is only carried through so far; a group that owns plan_lang.py must use it for finding 2.\n- **Docs not updated.** I did not update RESEARCH.md, PROGRESS.md or HANDOFF.md, which are outside the group's files; the E39 entry is still to be written.\n- **Nothing pushed.** D:\\re-light\\minor-project was not touched."
+      },
+      "rv": {
+        "verdict": "approve",
+        "findings": [
+          {
+            "severity": "minor",
+            "file": "dompilot/collect.js",
+            "issue": "Hover-menu fix (findings 24/29) still has a gap, though it is not a regression. findHidden() stops at the first hidden item with the target label whose nearest shown ancestor is not <body>. When that item is hidden for good (for example a responsive mobile nav inside the visible header that repeats the label), the header gets the stamp. reveal() then sees nothing after the hover and returns False, and the real hover-menu item further down the page is never tried. The E38 code also took the first match (and then returned True blindly), so the outcome is the same as before. But it is the same symptom finding 29 describes: other hidden links stop the real target from being found.",
+            "scenario": "<header><nav class=mobile style=display:none><a>Settings</a><a>Sign out</a></nav></header> followed by <div class=wrap> whose .menu (display:none until .wrap:hover) holds <button>Sign out</button>. PlaywrightEnv.reveal('Sign out') stamps <header>, the hover shows nothing, and it returns False. Verified in headless Chromium on d2492a9: reveal -> False, stamp on HEADER.",
+            "fix": "Let reveal() try the candidates in turn. For example, pass an exclude count or index to __dompilotCollect(0, text, skip), or return all candidate anchors in order. In Python, hover each one and stop at the first where the post-hover check finds the label. Cap it at about 3 tries so the 3 s hover timeouts cannot add up."
+          },
+          {
+            "severity": "minor",
+            "file": "dompilot/collect.js",
+            "issue": "Dialog fix (finding 25) has a gap from the deliberate 'box OR element on screen' rule in dialogOf(). A dialog closed by collapsing it (height:0 or max-height:0 with overflow:hidden) has a zero-size box, so it fails inView(box). But its clipped children still have on-screen rects, and visible() collects them, so they pass inView(target) and get dialog=True (and modal=True with aria-modal). This is the same geometry the rule accepts for Headless UI, except that here the content is clipped. The finding-25 consequence remains for this variant: a correct `if found` 'no' raises StepFailed, and dialog-first decisions go to buttons nobody can see.",
+            "scenario": "<div role=dialog aria-modal=true style='position:fixed;top:0;left:0;right:0;max-height:0;overflow:hidden'><button>Collapsed accept</button></div>. extract() gives 'Collapsed accept' dialog=True, modal=True. <div role=dialog style='position:fixed;top:0;height:0;overflow:hidden'><button>Height zero</button></div> gives dialog=True. Verified in headless Chromium on d2492a9.",
+            "fix": "Use the target-in-view fallback only when nothing clips the target. For example, if the box (or an ancestor between target and box) has a zero-area rect and computed overflow other than 'visible', treat it as not shown. Or hit-test the target centre with elementFromPoint and accept only if the result is the target or inside it. Headless UI's wrapper has overflow:visible, so it stays flagged."
+          }
+        ]
+      },
+      "refix": null
+    }
+  ],
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Fix"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 2,
+      "title": "Review"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 3,
+      "title": "Refix"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "fix:G1",
+      "phaseIndex": 1,
+      "phaseTitle": "Fix",
+      "agentId": "af88fc346b2a1de59",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795819170966,
+      "queuedAt": 1795819170940,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "D:\\re-light\\mp-fix-G1",
+      "promptPreview": "You fix confirmed review findings in DOMPilot (D:\\re-light\\minor-project, git repo, branch master; RESEARCH.md E37/E38 and\nbench/findings.md explain the features). The findings, with reproduced scenarios and suggested fixes, are in\nD:\\re-light\\minor-project\\research_notes\\autopilot\\review_e37_e38.json (\"result\" -> \"confirmed\": a list; finding N = the N-th entry, 1-based). Read your findings in ful…",
+      "promptFramed": true,
+      "lastProgressAt": 1795820811382,
+      "tokens": 274593,
+      "toolCalls": 94,
+      "durationMs": 1640415,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-fix-G1\",\"branch\":\"fix-G1\",\"commit\":\"a45e9e2\",\"per_finding\":[{\"n\":1,\"status\":\"fixed\",\"note\":\"Error checks now work on whole sentences, cut at line breaks and . ! ?. A sentence counts as new only if it was not in the text before the last action; numbers are ignored when comparing, so a ticking counter no longer looks new. The done-check only fires when the page did not cha…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "fix:G2",
+      "phaseIndex": 1,
+      "phaseTitle": "Fix",
+      "agentId": "af7e89afb16e08f7d",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795819170966,
+      "queuedAt": 1795819170940,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "D:\\re-light\\mp-fix-G2",
+      "promptPreview": "You fix confirmed review findings in DOMPilot (D:\\re-light\\minor-project, git repo, branch master; RESEARCH.md E37/E38 and\nbench/findings.md explain the features). The findings, with reproduced scenarios and suggested fixes, are in\nD:\\re-light\\minor-project\\research_notes\\autopilot\\review_e37_e38.json (\"result\" -> \"confirmed\": a list; finding N = the N-th entry, 1-based). Read your findings in ful…",
+      "promptFramed": true,
+      "lastProgressAt": 1795820445422,
+      "tokens": 212721,
+      "toolCalls": 66,
+      "durationMs": 1272266,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-fix-G2\",\"branch\":\"fix-G2\",\"commit\":\"0c89e5b\",\"per_finding\":[{\"n\":4,\"status\":\"fixed\",\"note\":\"Particles are now PARTICLES (in/out/up/down/on/off/to/from/into/onto/over), dropped from FILLER and excluded from _quiet. So 'sign up', 'log out' and 'sign out' compare as [log, up] / [log, out], which is not [log, in]. fuzzy_fill and recall both return None for every scenario in …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "fix:G3",
+      "phaseIndex": 1,
+      "phaseTitle": "Fix",
+      "agentId": "a1396f09ae4bb6b0c",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795819170967,
+      "queuedAt": 1795819170940,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "D:\\re-light\\mp-fix-G3",
+      "promptPreview": "You fix confirmed review findings in DOMPilot (D:\\re-light\\minor-project, git repo, branch master; RESEARCH.md E37/E38 and\nbench/findings.md explain the features). The findings, with reproduced scenarios and suggested fixes, are in\nD:\\re-light\\minor-project\\research_notes\\autopilot\\review_e37_e38.json (\"result\" -> \"confirmed\": a list; finding N = the N-th entry, 1-based). Read your findings in ful…",
+      "promptFramed": true,
+      "lastProgressAt": 1795820250580,
+      "tokens": 150888,
+      "toolCalls": 39,
+      "durationMs": 1077412,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-fix-G3\",\"branch\":\"fix-G3\",\"commit\":\"d2492a9 fix(collector): review findings 7, 23, 24, 25, 27, 28, 29, 30 (E39)\",\"per_finding\":[{\"n\":7,\"status\":\"fixed\",\"note\":\"collect.js now collects in rendered order with one walk instead of ROOTS.flatMap. A host's shadow tree goes where the host sits, and light children go where their slots show them. The web-component cards now come …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 4,
+      "label": "review:G3",
+      "phaseIndex": 2,
+      "phaseTitle": "Review",
+      "agentId": "aebdd51a26eb6e56c",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795820250609,
+      "queuedAt": 1795820250592,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "approve",
+      "promptPreview": "Adversarial re-review of DOMPilot fix branch fix-G3 in clone D:\\re-light\\mp-fix-G3 (commit d2492a9 fix(collector): review findings 7, 23, 24, 25, 27, 28, 29, 30 (E39)),\ngroup G3, which claims to fix review findings 7, 23, 24, 25, 27, 28, 29, 30 from D:\\re-light\\minor-project\\research_notes\\autopilot\\review_e37_e38.json (\"result\".\"confirmed\", 1-based).\nTheir report: [{\"n\":7,\"status\":\"fixed\",\"note\":…",
+      "promptFramed": true,
+      "lastProgressAt": 1795820931608,
+      "tokens": 150723,
+      "toolCalls": 30,
+      "durationMs": 680998,
+      "resultPreview": "{\"verdict\":\"approve\",\"findings\":[{\"severity\":\"minor\",\"file\":\"dompilot/collect.js\",\"issue\":\"Hover-menu fix (findings 24/29) still has a gap, though it is not a regression. findHidden() stops at the first hidden item with the target label whose nearest shown ancestor is not <body>. When that item is hidden for good (for example a responsive mobile nav inside the visible header that repeats the label…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 5,
+      "label": "review:G2",
+      "phaseIndex": 2,
+      "phaseTitle": "Review",
+      "agentId": "a91fe90cac58ebdd0",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795820445443,
+      "queuedAt": 1795820445429,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "fix-needed",
+      "promptPreview": "Adversarial re-review of DOMPilot fix branch fix-G2 in clone D:\\re-light\\mp-fix-G2 (commit 0c89e5b),\ngroup G2, which claims to fix review findings 4, 9, 10, 16, 17, 19, 21, 22 from D:\\re-light\\minor-project\\research_notes\\autopilot\\review_e37_e38.json (\"result\".\"confirmed\", 1-based).\nTheir report: [{\"n\":4,\"status\":\"fixed\",\"note\":\"Particles are now PARTICLES (in/out/up/down/on/off/to/from/into/onto…",
+      "promptFramed": true,
+      "lastProgressAt": 1795821001627,
+      "tokens": 172676,
+      "toolCalls": 38,
+      "durationMs": 556182,
+      "resultPreview": "{\"verdict\":\"fix-needed\",\"findings\":[{\"severity\":\"major\",\"file\":\"dompilot/memory.py\",\"issue\":\"Finding 10 is only partly fixed. The guard is a fixed word list (NEGATIONS). The fix the finding asked for first, 'do not let the value grow', was not done, so _slot_fits still accepts the original's words + 2. Exclusion words that are not in the list ('besides', 'bar', 'save', 'non', 'minus') still go int…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 6,
+      "label": "review:G1",
+      "phaseIndex": 2,
+      "phaseTitle": "Review",
+      "agentId": "a07281724d2e24e80",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795820811405,
+      "queuedAt": 1795820811392,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "fix-needed",
+      "promptPreview": "Adversarial re-review of DOMPilot fix branch fix-G1 in clone D:\\re-light\\mp-fix-G1 (commit a45e9e2),\ngroup G1, which claims to fix review findings 1, 2, 3, 5, 6, 8, 11, 12, 13, 14, 15, 18, 20, 26 from D:\\re-light\\minor-project\\research_notes\\autopilot\\review_e37_e38.json (\"result\".\"confirmed\", 1-based).\nTheir report: [{\"n\":1,\"status\":\"fixed\",\"note\":\"Error checks now work on whole sentences, cut at…",
+      "promptFramed": true,
+      "lastProgressAt": 1795821792995,
+      "tokens": 252139,
+      "toolCalls": 76,
+      "durationMs": 981589,
+      "resultPreview": "{\"verdict\":\"fix-needed\",\"findings\":[{\"severity\":\"major\",\"file\":\"dompilot/plan_lang.py\",\"issue\":\"Finding-2 fix regresses F9: _decide (line ~716) skips dialog-first whenever _exact_on_page finds a label exactly one page element has, even when the dialog is MODAL and the page behind it is blocked. Once G3's collector `modal` flag is merged, dialog-first only runs for modal dialogs, so this override c…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 7,
+      "label": "refix:G2",
+      "phaseIndex": 3,
+      "phaseTitle": "Refix",
+      "agentId": "ad2aaeddf4ef0ffbc",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795821001645,
+      "queuedAt": 1795821001634,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "D:\\re-light\\mp-fix-G2",
+      "promptPreview": "You fix confirmed review findings in DOMPilot (D:\\re-light\\minor-project, git repo, branch master; RESEARCH.md E37/E38 and\nbench/findings.md explain the features). The findings, with reproduced scenarios and suggested fixes, are in\nD:\\re-light\\minor-project\\research_notes\\autopilot\\review_e37_e38.json (\"result\" -> \"confirmed\": a list; finding N = the N-th entry, 1-based). Read your findings in ful…",
+      "promptFramed": true,
+      "lastProgressAt": 1795821758644,
+      "tokens": 144354,
+      "toolCalls": 48,
+      "durationMs": 756998,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-fix-G2\",\"branch\":\"fix-G2\",\"commit\":\"ab3a8108d02613a4932a23cb89a8f04c05bc7992 fix(memory): review findings 4, 9, 10, 16, 17, 21 (E39)\",\"per_finding\":[{\"n\":1,\"status\":\"fixed\",\"note\":\"Re-review #1 (finding 10 only partly fixed): confirmed. All five scenarios returned the opposite anchor (\\\"everything besides Red Lamp\\\", \\\"non Red Lamp items\\\" and so on). I took the reviewer…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 8,
+      "label": "refix:G1",
+      "phaseIndex": 3,
+      "phaseTitle": "Refix",
+      "agentId": "abeca43700080c4b6",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795821793027,
+      "queuedAt": 1795821793007,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "D:\\re-light\\mp-fix-G1",
+      "promptPreview": "You fix confirmed review findings in DOMPilot (D:\\re-light\\minor-project, git repo, branch master; RESEARCH.md E37/E38 and\nbench/findings.md explain the features). The findings, with reproduced scenarios and suggested fixes, are in\nD:\\re-light\\minor-project\\research_notes\\autopilot\\review_e37_e38.json (\"result\" -> \"confirmed\": a list; finding N = the N-th entry, 1-based). Read your findings in ful…",
+      "promptFramed": true,
+      "lastProgressAt": 1795822981784,
+      "tokens": 194718,
+      "toolCalls": 66,
+      "durationMs": 1188755,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-fix-G1\",\"branch\":\"fix-G1\",\"commit\":\"2ce1e02 fix(plan_lang): re-review of G1 findings 2, 3, 5, 13, 18 (E39) (on top of a45e9e2; not pushed; master of D:\\\\re-light\\\\minor-project not touched)\",\"per_finding\":[{\"n\":1,\"status\":\"fixed\",\"note\":\"Re-review 1 (major, F9 regression of the finding-2 fix): confirmed. In _decide the full-page exact-label override now applies only when…"
+    }
+  ],
+  "totalTokens": 1552812,
+  "totalToolCalls": 457
+}

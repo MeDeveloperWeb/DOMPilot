@@ -448,7 +448,9 @@ def test_a_given_program_that_does_not_parse_stops_and_counts_as_a_fail(tmp_path
                         memory=m)
     res = it.run('search ""red shoes""')
     assert res["status"] == "stopped" and "parse" in res["message"]
-    recalled = {"goal": "search for {0}", "wins": 1, "fails": 0}
+    # a real recalled item (the memory's own, as run_task passes it - a bare dict reads as a fuzzy fit since E39 G2)
+    m.learn_program("search for red shoes", 'search "red shoes"', ok=True, verified=True)
+    _, recalled = m.recall("search for red shoes")
     it.learn(res["status"] == "done", recalled)
     assert recalled["fails"] == 1
 
