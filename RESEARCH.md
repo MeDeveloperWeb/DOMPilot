@@ -548,6 +548,12 @@ Hypotheses for run 5 (E18):
 - **Fixes:** collector roles + hidden-input-through-label + dialog flag; `select` on custom dropdowns (open, or type into an autocomplete, then click the option); `if found` sees page text; effective-program rule for loops; input re-arms submit; `if found` = no while a dialog is open → planner; prompt: `if found` only for optional things. 312 tests.
 - **H37 (before the re-run):** on the same 35 tasks, cold verified ≥ 28/35 and calls/run ≤ 2.5; warm ≥ cold and ≤ 0.5 calls/run; variants ≥ 55/70.
 
+
+### E38 — More false-"done" guards + fuzzy recall (hypothesis written before measuring, 2026-11-28)
+- **Changes after E37's run started (found in its logs):** F7 a guessed error check (`if found "Invalid coupon"`) that is "no" while the page shows an error-like sentence ("This coupon has expired") goes to the planner; F8 `done` right after an action that made a NEW error appear ("You must accept the Terms of Service") goes to the planner once; patches are told about fresh form errors; F9 with a dialog open its elements are decided first; F10 the custom-dropdown path also runs when a native `<select>` elsewhere was picked; ticking a checkbox / choosing an option re-arms submit buttons; F2 fuzzy recall (word alignment, synonyms only, ≥ half the content words exact, slot guards). 321 tests.
+- **H38 (localhost suite, same 35 tasks):** cold ≥ 30/35 verified with ≤ 1.8 calls/run; warm ≥ 30/35 with ≤ 0.3 calls/run; variants ≥ 60/70 with ≤ 0.8 calls/run (fuzzy recall turns paraphrase variants into 0-call replays).
+- **H38-public (45 public tasks, first measurement, no baseline):** cold ≥ 30/45 verified; warm needs ≤ 0.5 calls/run where cold succeeded.
+
 ---
 
 ## 6. Threats to validity (things that could make our numbers wrong)
