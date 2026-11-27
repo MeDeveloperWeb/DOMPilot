@@ -118,3 +118,11 @@ Each: where it showed up (bench run / task / phase), the mechanism, the fix, sta
   and visible fixed-position overlays above the page.
 - **Status:** queued. (Also `yt-open-first-video` variant: the first result was a Short (/shorts/), the check wants
   /watch - arguably a correct answer; not a DOMPilot defect.)
+
+## F13 — inputs without a <label> are dropped (the-internet checkboxes)
+- **Seen:** e38_public `ti-checkboxes` cold (5 calls, stuck): `<input type="checkbox"> checkbox 1<br>` - the text is a
+  sibling text node, not a label; `label()` finds nothing and the collector drops unlabeled elements.
+- **Fix:** label a checkbox/radio by the text right after it (next sibling text / inline element), a text field by the
+  text right before it ("Name: <input>"), short and trimmed; only when no other label exists.
+- **Status:** queued (collect.js is being edited by fix group G3).
+- Also failing in all phases, to analyse after the run: ak-dub, pst-cart-quantity, ws-static-pagination.
