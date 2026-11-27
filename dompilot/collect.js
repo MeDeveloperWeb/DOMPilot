@@ -85,9 +85,11 @@ globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a
     const img = el.querySelector('img[alt]');
     if (img) candidates.push(clean(img.getAttribute('alt')));
     const found = candidates.find(c => c.length > 0) || '';
+    // a field's own text is its content (a select's options "1 2", typed digits), not a badge: as before E36
+    if (el.matches('input, select, textarea')) return found;
     // RESEARCH E36: visible text that is empty or only digits/symbols ("1", "99+", a close or menu glyph) names
-    // nothing: the saucedemo cart link read "1" (its badge) or was dropped when empty, and "open shopping cart"
-    // went to Laya, which picked Login / Add to cart. Real words in the text: the label is unchanged.
+    // nothing: a cart link read "1" (its badge; live saucedemo now has aria-label "Cart, 1 items") and an
+    // unnamed icon link was dropped. Real words in the text: the label is unchanged.
     const text = clean(el.innerText);
     if (text && !/^[^\p{L}]{1,3}$/u.test(text)) return found;
     if (!text) return found || codeName(el);
@@ -103,25 +105,38 @@ globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a
     return code ? `${code} (${count || text})` : found;   // keep the symbol: "qty plus (+)" vs "qty minus (-)"
   }
 
-  // The words a developer gave an unnamed icon control (E36): data-test, id, name, its classes, its icon's
-  // classes, then the link's last path part. "shopping_cart_link" -> "shopping cart", "fa fa-trash" -> "trash".
-  // Utility classes (Tailwind, Bootstrap), hashes (css-1x2y3z) and words like btn/icon/link name nothing.
+  // The words a developer gave an unnamed icon control (E36): data-test, id, name, its icon (data-testid,
+  // data-icon, classes), its own classes, then the link's last path part. "shopping_cart_link" -> "shopping
+  // cart", "fa fa-trash" -> "trash", MUI's <svg data-testid="DeleteIcon"> -> "delete". The icon comes before the
+  // element's classes: those say how it looks ("btn btn-danger"), the icon says what it does.
+  // Utility and style classes (Tailwind, Bootstrap btn-*, Font Awesome fa-solid), framework classes (Mui*, ant-*,
+  // chakra-), hashes (css-1x2y3z, styled-components "sc-dlfnbm hDzZsr") and words like btn/icon/link name nothing.
   const GENERIC = new Set(['link', 'links', 'btn', 'button', 'buttons', 'icon', 'icons', 'ico', 'svg', 'img',
     'image', 'wrapper', 'wrap', 'container', 'inner', 'outer', 'item', 'element', 'component', 'root', 'base',
     'react', 'css', 'jsx', 'lucide', 'material', 'symbols', 'outlined', 'filled', 'rounded', 'glyphicon', 'fas',
     'far', 'fab', 'mdi', 'ion', 'ios', 'primary', 'secondary', 'default', 'small', 'large', 'active', 'selected',
-    'disabled', 'badge', 'count', 'nav']);
+    'disabled', 'badge', 'count', 'nav', 'mui', 'ant', 'anticon', 'chakra', 'inline', 'solid', 'regular', 'brands',
+    'duotone', 'outline']);
+  // not info/warning/success/danger/light/dark: those also name icons ("fa-circle-info", MUI "WarningIcon"), so
+  // Bootstrap's btn-danger etc. go by their class pattern below instead
   const UTILITY = new RegExp('^(p[xytblrse]?|m[xytblrse]?|w|h|size|min|max|text|bg|border|rounded|flex|grid|items|'
     + 'justify|content|self|place|gap|space|shadow|font|leading|tracking|transition|duration|ease|delay|animate|inline|'
     + 'block|hidden|absolute|relative|fixed|sticky|static|top|left|right|bottom|inset|z|overflow|cursor|select|opacity|'
     + 'ring|outline|sr|d|col|row|align|float|order|visible|invisible|pointer|transform|scale|rotate|translate|fill|'
-    + 'stroke|object|aspect|shrink|grow|basis|truncate|whitespace|underline|uppercase|group|peer|dark)(-|$)');
+    + 'stroke|object|aspect|shrink|grow|basis|truncate|whitespace|underline|uppercase|group|peer|dark)(-|$)'
+    + '|^btn-(primary|secondary|success|danger|warning|info|light|dark|link|outline-\\w+|sm|lg|block)$'
+    + '|^fa-(solid|regular|brands|light|thin|duotone|sharp|xs|sm|lg|\\dx|fw|spin|pulse|border|inverse|beat|bounce|'
+    + 'fade|shake|flip\\S*|rotate\\S*)$');
+  const FRAMEWORK = /^(Mui[A-Z]|ant-|chakra-|css-|sc-|jss\d|makeStyles-)/;
+  // styled-components' second class: 5-8 letters, capitals at most one letter apart ("hDzZsr", "kHOjZu")
+  const hashed = (c) => /^[A-Za-z]{5,8}$/.test(c) && /[A-Z][a-z]?[A-Z]|^[a-z][A-Z]/.test(c);
 
   function codeWords(s) {
     const out = [];
     for (let w of (s || '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/)) {
       w = w.replace(/\d+$/, '');                                  // "cart3" -> "cart"; "1x2y3z" stays out
-      if (w.length > 2 && !/\d/.test(w) && !GENERIC.has(w) && !out.includes(w)) out.push(w);
+      if (w.length > 2 && !/\d/.test(w) && !/^[^aeiouy]{5,}$/.test(w)          // no vowels: a hash ("dlfnbm")
+          && !GENERIC.has(w) && !out.includes(w)) out.push(w);
     }
     return out.slice(0, 4).join(' ');
   }
@@ -129,13 +144,16 @@ globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a
   function codeName(el) {
     const r = el.getBoundingClientRect();
     if (r.width > 100 || r.height > 100) return '';       // an icon is small; a big empty box is a card/overlay
-    const classes = (n) => (n ? [...n.classList] : []).filter(c => !/[:[]/.test(c) && !UTILITY.test(c));
+    const classes = (n) => (n ? [...n.classList] : [])
+      .filter(c => !/[:[]/.test(c) && !UTILITY.test(c) && !FRAMEWORK.test(c) && !hashed(c));
     const raw = el.getAttribute('href') || '';
     const path = raw && !/^(#|javascript:)/i.test(raw) && typeof el.pathname === 'string'
       ? (el.pathname.split('/').filter(Boolean).pop() || '').replace(/\.\w+$/, '') : '';
+    const icon = el.querySelector('svg[class], svg[data-icon], svg[data-testid], i[class], span[class*="icon"]');
+    const glyph = icon && (icon.matches('[data-icon], [data-testid]') ? icon : icon.querySelector('[data-icon]'));
     const sources = [...['data-test', 'data-testid', 'data-test-id', 'data-cy', 'data-qa'].map(a => el.getAttribute(a)),
-                     el.id, el.getAttribute('name'), ...classes(el),
-                     ...classes(el.querySelector('svg[class], i[class], span[class*="icon"]')), path];
+                     el.id, el.getAttribute('name'), glyph && glyph.getAttribute('data-testid'),
+                     glyph && glyph.getAttribute('data-icon'), ...classes(icon), ...classes(el), path];
     for (const s of sources) {
       const w = codeWords(s);
       if (w) return w;

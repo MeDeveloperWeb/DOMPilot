@@ -302,7 +302,7 @@ class Runtime:
         loc.scroll_into_view_if_needed(timeout=5000)
         # RESEARCH E36: note what the action starts in the page itself - a document request (navigation) and
         # fetch/XHR calls - so the settle below waits for those and for nothing that was already running
-        main, navs, commits, calls = page.main_frame, [], [], set()
+        main, navs, commits, calls, asked = page.main_frame, [], [], set(), set()
 
         def on_request(r):
             try:
@@ -313,7 +313,12 @@ class Runtime:
             if r.is_navigation_request():
                 navs.append(r)
             elif r.resource_type in ("fetch", "xhr"):
-                calls.add(r)
+                # E36 review: the same call again within one wait (address without its cache-busting query, same
+                # body) is the page polling or reporting progress, not this action: only the first one holds it
+                key = (r.method, r.url.split("?")[0], r.post_data_buffer)
+                if key not in asked:
+                    asked.add(key)
+                    calls.add(r)
 
         def on_end(r):
             calls.discard(r)
@@ -331,13 +336,16 @@ class Runtime:
                     # the events of a real click at the element's centre), instead of failing into an LLM patch
                     if "intercepts pointer events" not in str(e):
                         raise
-                    loc.evaluate("""el => { const r = el.getBoundingClientRect();
-                      const o = { bubbles: true, cancelable: true, composed: true, view: window, button: 0,
-                                  clientX: r.x + r.width / 2, clientY: r.y + r.height / 2,
-                                  pointerType: 'mouse', pointerId: 1, isPrimary: true };
-                      el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', o));
-                      el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', o));
-                      el.dispatchEvent(new MouseEvent('click', o)); }""")
+                    try:                               # 2 s, not Playwright's 30 s: the element may be gone
+                        loc.evaluate("""el => { const r = el.getBoundingClientRect();
+                          const o = { bubbles: true, cancelable: true, composed: true, view: window, button: 0,
+                                      clientX: r.x + r.width / 2, clientY: r.y + r.height / 2,
+                                      pointerType: 'mouse', pointerId: 1, isPrimary: true };
+                          el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', o));
+                          el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', o));
+                          el.dispatchEvent(new MouseEvent('click', o)); }""", timeout=2000)
+                    except Exception:                  # re-rendered meanwhile (it lost its stamp): the planner
+                        raise e from None              # gets the click's own error, not the fallback's
             elif op == "TYPE":
                 loc.fill(value, timeout=5000)
                 if result.get("press_enter"):          # plan language `search`: type + Enter
@@ -367,6 +375,9 @@ class Runtime:
                 # E36: settle = the navigation this action started has loaded, then no DOM mutation and no busy
                 # spinner on screen for 300 ms, with none of this action's fetch/XHR calls open; at most 3 s.
                 # The old wait (networkidle <= 3 s, then 300 ms) waited for silence on every new page.
+                # E36 review: the page's own live parts do not count. An element that already changed twice in
+                # this wait is a clock (a countdown, a player's time, a carousel, a poller's output); after 1 s no
+                # DOM change holds the wait, only a spinner on screen does (many elements changing, animations).
                 end = time.monotonic() + 3.0
                 while (left := end - time.monotonic()) > 0:
                     nav_open = len(navs) > (commits[-1] if commits else 0) and navs[-1].failure is None
@@ -376,19 +387,32 @@ class Runtime:
                     seen = len(navs)
                     try:
                         page.wait_for_load_state("load", timeout=max(1, int(left * 1000)))
-                        page.evaluate("""([quiet, cap]) => new Promise((done) => {
+                        page.evaluate("""([quiet, cap, domCap]) => new Promise((done) => {
                           const busy = () => [...document.querySelectorAll('[aria-busy="true"], .loading, .loader, '
                               + '[class*="spinner"], [role="progressbar"]:not([aria-valuenow])')].some((e) => {
-                            const r = e.getBoundingClientRect();     // on screen, and not a number input's arrows
-                            return !e.matches('input, select, textarea') && r.width > 0 && r.bottom > 0
-                              && r.top < innerHeight && getComputedStyle(e).visibility !== 'hidden'; });
+                            // shown on screen, not a number input's arrows. E36 review: a loader faded out (opacity
+                            // 0, also on a parent) or 0 high is not shown. aria-hidden says nothing: visible spinners
+                            // carry it on purpose (Bootstrap's spinner-border, Font Awesome's fa-spinner)
+                            const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+                            return !e.matches('input, select, textarea') && r.width > 1 && r.height > 1 && r.bottom > 0
+                              && r.top < innerHeight && s.visibility !== 'hidden' && s.opacity !== '0'
+                              && (!e.checkVisibility || e.checkVisibility({ opacityProperty: true })); });
+                          const t0 = performance.now(), changes = new Map();     // element -> times it changed
                           let t = 0;
                           const finish = () => { obs.disconnect(); clearTimeout(t); clearTimeout(stop); done(); };
                           const arm = () => { clearTimeout(t); t = setTimeout(() => (busy() ? arm() : finish()), quiet); };
-                          const obs = new MutationObserver(arm);
+                          const obs = new MutationObserver((records) => {
+                            let fresh = false;
+                            for (const n of new Set(records.map((m) => m.target))) {
+                              const k = changes.get(n) || 0;
+                              changes.set(n, k + 1);
+                              fresh = fresh || k < 2;
+                            }
+                            if (fresh && performance.now() - t0 < domCap) arm();
+                          });
                           obs.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
                           const stop = setTimeout(finish, cap);
-                          arm(); })""", [300, int(left * 1000)])
+                          arm(); })""", [300, int(left * 1000), 1000])
                     except Exception:                  # a navigation replaced the page meanwhile: look again
                         page.wait_for_timeout(50)
                         continue
