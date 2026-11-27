@@ -1,0 +1,63 @@
+# Benchmark findings (fix queue for the next round)
+
+Each: where it showed up (bench run / task / phase), the mechanism, the fix, status.
+
+## F1 — custom dropdown options are invisible (collector) and `select` fails on them
+- **Seen:** e33_local_v1, `shop-category-sort` cold + warm (6 and 8 LLM calls, stuck).
+- **Mechanism:** the app's dropdown (like headless component libraries) is a `role="combobox"` div trigger plus a
+  `role="listbox"` popup of `role="option"` divs with `tabindex="-1"`. `collect.js` SELECTOR has no `option` /
+  `menuitem` / `tab` roles and excludes `tabindex=-1`, so after opening the menu "Price: High to Low" is not in the
+  element list; Laya picks the trigger again. `select "X" from "Sort by"` fails "needs a select" because the trigger is
+  an input-like combobox, not a `<select>`.
+- **Fix:** (1) collector: add `[role=option]`, `[role=menuitem]`, `[role=menuitemradio]`, `[role=menuitemcheckbox]`,
+  `[role=tab]`, `[role=radio]`, `[role=switch]`, `[role=treeitem]`; (2) interpreter: SELECT on a non-`<select>`
+  element = click it, re-read, click the option whose label matches the value (exact, then contains); fail clearly
+  if no such option.
+- **Status:** queued (files under Phase 2 edits: collect.js = package A, plan_lang.py = package B).
+
+## Early learning-curve signal (e33_local_v1, first 3 tasks)
+- shop-search-open: cold 1 call 10.9 s → warm 0 calls 4.9 s → variants 0 + 0 calls.
+- shop-category: cold 1 → warm 0 (3.3 s) → variants 1, 1 (goal phrasing differed from the template).
+
+## F2 — paraphrased variants miss the template (1 planner call instead of 0)
+- **Seen:** e33_local_v1 `shop-category` variants ("show me the Clothing category", "go to Home & Kitchen" after
+  "open the Bags category"); the bench's variants are often paraphrases, not same-shape goals.
+- **Today:** template regex is exact on the literal words → miss → planner write WITH the site's examples (1 call,
+  usually no patch) → the new phrasing is stored as its own template, so the phrasing is learned for next time.
+- **Fix idea (strict, measured):** word alignment of the new goal against stored templates (difflib on tokens that keep
+  emails / codes whole): slots = the gaps between aligned literals, trimmed of edge stopwords ("as", "with", ","),
+  accepted only if every slot is non-empty, slot lengths pass the E33 guards, and the aligned literal content words
+  cover >= 60% of the template's (verb synonyms: open/show/go to, log in/sign in). Safety: non-exact fills are flagged
+  `fuzzy` in the log; a fuzzy recall that fails demotes the template like any other.
+- **Status:** queued until more bench evidence (count how many variant runs would hit).
+
+## F3 — a loop-round patch was stored for every round; `if found` misses plain-text names
+- **Seen:** e33_local_v1 `shop-load-more` warm FAIL (replay of the cold run's program).
+- **Mechanism:** cold program `repeat 10: if found "Milton Thermosteel Flask 1L": click "Add to cart" near ...; done
+  ... else: click "Load more products"`. Round 3: `if found` said NO although the product was on the page - the name is
+  plain text, not an element, and `_found` only checks elements -> else branch -> "Load more products" (gone) failed ->
+  patch `click "Add to cart" near ...; done`. The effective program then REPLACED the else-branch's "Load more" with
+  that patch for every round -> replay round 1 has no "Load more" -> fail.
+- **Fix:** (a) `_found(X)`: if no element matches, the page's visible text containing X (normalised) counts as found;
+  (b) `_effective`: a statement that also ran successfully on its own (in another loop round) keeps its original
+  form; only statements that never succeeded are replaced by their patch.
+- **Status:** queued (plan_lang.py, after package B merges).
+
+## F4 — visually-hidden radios / checkboxes inside styled labels are invisible
+- **Seen:** e33_local_v1 `shop-checkout` cold/warm/variants (5-8 calls, stuck on "Express delivery").
+- **Mechanism:** `<label class="radio-card"><input type="radio" class="sr-only">Express delivery ...</label>`: the input
+  is 1x1 px (sr-only), `visible()` drops it (needs > 1 px), and `<label>` is not in the SELECTOR -> the option is not in
+  the element list; Laya picks "City". Very common pattern (radio cards, toggle switches, styled checkboxes).
+- **Fix:** collector: a radio/checkbox input that is not visible but has a visible label (wrapping `<label>` or
+  `label[for=id]`) is collected through that label (stamp on the label, role radio/checkbox, label text).
+- Same run: the mobile number was typed into the site search box (field "Mobile number" absent from the planner's
+  guess) -> package B's TYPE field-word guard.
+- **Status:** queued (collect.js after package A merges).
+
+## F5 — "pressed twice" guard blocks a legitimate retry with new input
+- **Seen:** e33_local_v1 `shop-coupon-recovery` cold: "stopped before pressing Apply a second time on this page" - the
+  task is to try a second coupon after the first is rejected.
+- **Fix:** a COMMIT press is "the same submit again" only if nothing was typed/selected on that page since the last
+  press; typing new input re-arms the button.
+- **Status:** queued (plan_lang.py, after package B merges). Warm/variant runs of this task said done but failed the
+  check - look at them after F5.

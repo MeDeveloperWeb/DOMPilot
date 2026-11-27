@@ -16,15 +16,12 @@ task's sequence when --fresh-memory, the default), so runs never learn from each
 """
 
 import argparse
-import functools
-import http.server
 import json
 import os
 import re
 import shutil
 import statistics
 import sys
-import threading
 import time
 from pathlib import Path
 
@@ -51,17 +48,15 @@ def load_tasks(suite: str, port: int | None) -> list[dict]:
     return out
 
 
-def serve_local() -> tuple[int, object]:
-    apps = BENCH / "local" / "apps"
-    handler = functools.partial(QuietHandler, directory=str(apps))
-    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    return httpd.server_address[1], httpd
-
-
-class QuietHandler(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, *a):
-        pass
+def serve_local():
+    """The local apps through bench/local/serve.py: SPA fallback (client routes like /admin/users serve the app's
+    index.html - a plain static server answers 404 there) and IPv4 + IPv6 loopback (Chromium may try ::1 first)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("bench_local_serve", BENCH / "local" / "serve.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    servers, port = mod.start(0, quiet=True)
+    return port, (mod, servers)
 
 
 # ----------------------------------------------------------------------------- checks
@@ -204,7 +199,7 @@ def main() -> None:
     md = summarize(rows)
     out_md.write_text(md + "\n", encoding="utf-8")
     print("\n" + md)
-    httpd.shutdown()
+    httpd[0].stop(httpd[1])
 
 
 if __name__ == "__main__":
