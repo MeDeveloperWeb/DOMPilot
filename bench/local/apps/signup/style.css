@@ -1,0 +1,34 @@
+:root { --accent: #0f766e; --accent-dark: #115e59; }
+body { background: #f4f7f6; }
+.top { display: flex; align-items: center; padding: 14px 28px; background: #fff; border-bottom: 1px solid #e5e7eb; }
+.logo { font-weight: 800; font-size: 22px; color: var(--accent); letter-spacing: -.03em; }
+.wizard { max-width: 620px; margin: 28px auto; }
+.stepper { display: flex; list-style: none; padding: 0; margin: 0 0 14px; gap: 6px; }
+.stepper li { flex: 1; padding: 8px 10px; border-radius: 6px; background: #e5e7eb; color: #6b7280; font-weight: 500; font-size: 13px; }
+.stepper li.done { background: #ccfbf1; }
+.stepper li.done a { color: #115e59; }
+.stepper li.current { background: var(--accent); color: #fff; }
+.step-card { padding: 24px 28px; }
+.step-card h1 { margin: 4px 0 16px; }
+.pw { display: flex; gap: 4px; } .pw input { flex: 1; }
+.actions { display: flex; align-items: center; gap: 10px; margin-top: 18px; }
+.combo { position: relative; }
+.combo-list { position: absolute; top: 62px; left: 0; right: 0; z-index: 20; list-style: none; margin: 0; padding: 4px 0; background: #fff; border: 1px solid #d1d5db; border-radius: 6px; box-shadow: 0 8px 20px rgba(0,0,0,.1); max-height: 240px; overflow: auto; }
+.combo-opt { padding: 6px 12px; cursor: pointer; }
+.combo-opt.active, .combo-opt:hover { background: #f0fdfa; }
+.combo-empty { padding: 6px 12px; }
+.radios { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.radios label { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; }
+.billing { display: inline-flex; border: 1px solid #cbd2d9; border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+.seg { border: 0; background: #fff; padding: 7px 16px; font: inherit; cursor: pointer; }
+.seg[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.plan-card { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; padding: 14px; border: 1px solid #d1d5db; border-radius: 10px; background: #fff; cursor: pointer; font: inherit; }
+.plan-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.plan-name { font-weight: 700; font-size: 16px; }
+.plan-price { font-size: 18px; font-weight: 600; }
+.review { display: grid; grid-template-columns: 120px 1fr; gap: 8px; margin: 0 0 16px; }
+.review dt { color: #6b7280; } .review dd { margin: 0; }
+.review dd a { margin-left: 8px; font-size: 12px; }
+.check { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.center { text-align: center; }

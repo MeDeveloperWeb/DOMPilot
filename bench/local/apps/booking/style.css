@@ -1,0 +1,52 @@
+:root { --accent: #0e7490; --accent-dark: #155e75; }
+.top { display: flex; align-items: center; gap: 24px; padding: 12px 28px; background: #fff; border-bottom: 1px solid #e5e7eb; }
+.logo { font-weight: 700; font-size: 19px; color: var(--accent); }
+.logo:hover { text-decoration: none; }
+.cross { display: inline-flex; width: 22px; height: 22px; border-radius: 5px; background: var(--accent); color: #fff; align-items: center; justify-content: center; font-weight: 800; }
+.topnav { display: flex; gap: 18px; } .topnav a { color: #374151; font-weight: 500; }
+.wrap { max-width: 980px; margin: 22px auto; padding: 0 24px; display: flex; flex-direction: column; gap: 16px; }
+.hero { padding: 24px; }
+.search-row { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; }
+.ac { position: relative; flex: 1; } .ac input { width: 100%; }
+.ac-list { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #fff; border: 1px solid #d1d5db; border-radius: 6px; box-shadow: 0 8px 20px rgba(0,0,0,.1); z-index: 20; display: flex; flex-direction: column; padding: 4px 0; }
+.sugg { text-align: left; border: 0; background: none; padding: 8px 12px; font: inherit; cursor: pointer; }
+.sugg:hover { background: #ecfeff; }
+.ac-empty { padding: 8px 12px; }
+.dept-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.dept-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; color: #111827; font-weight: 500; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { border: 1px solid #cbd2d9; background: #fff; border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.doc-list { display: flex; flex-direction: column; gap: 10px; }
+.doc-card, .doc-summary { display: flex; align-items: center; gap: 14px; }
+.doc-avatar { width: 46px; height: 46px; border-radius: 50%; background: #cffafe; color: #155e75; display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+.doc-avatar.big { width: 80px; height: 80px; font-size: 28px; }
+.doc-info { flex: 1; } .doc-name { font-weight: 600; font-size: 15px; }
+.profile { display: flex; gap: 20px; }
+.kv { display: grid; grid-template-columns: 160px 1fr; gap: 6px 12px; margin: 14px 0; }
+.kv dt { color: #6b7280; } .kv dd { margin: 0; }
+.date-field { display: flex; gap: 6px; width: 260px; } .date-field input { flex: 1; cursor: pointer; }
+.cal { position: absolute; z-index: 30; margin-top: 6px; background: #fff; border: 1px solid #d1d5db; border-radius: 10px; box-shadow: 0 10px 24px rgba(0,0,0,.12); padding: 12px; width: 300px; }
+#dp, #dp2 { position: relative; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-title { font-weight: 600; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-bottom: 8px; }
+.dow { text-align: center; font-size: 11px; color: #6b7280; }
+.day { height: 34px; border: 0; border-radius: 6px; background: #f0fdfa; cursor: pointer; font: inherit; }
+.day:hover:not(:disabled) { background: #ccfbf1; }
+.day:disabled { background: none; color: #c0c4cc; cursor: not-allowed; }
+.day.empty { background: none; }
+.day.today { font-weight: 700; }
+.day.selected { background: var(--accent); color: #fff; }
+.slot-group { margin: 8px 0; }
+.slots { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.slot { min-width: 88px; padding: 6px 10px; border: 1px solid #99f6e4; background: #fff; border-radius: 6px; cursor: pointer; font: inherit; }
+.slot.selected { background: var(--accent); color: #fff; border-color: var(--accent); }
+.slot.booked { text-decoration: line-through; color: #9ca3af; border-color: #e5e7eb; cursor: not-allowed; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.check { display: flex; gap: 8px; align-items: center; margin: 4px 0 12px; }
+.narrow { max-width: 420px; }
+.reasons { border: 0; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+.reasons legend { font-weight: 600; margin-bottom: 6px; }
+.done h1 { color: #166534; }
+.foot { text-align: center; padding: 20px; }

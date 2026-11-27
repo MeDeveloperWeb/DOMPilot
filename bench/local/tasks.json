@@ -1,0 +1,623 @@
+[
+  {
+    "id": "shop-search-open",
+    "category": "localhost", "difficulty": 2,
+    "url": "http://localhost:{port}/shop/",
+    "goal": "search for running shoes and open the Nike Revolution 7",
+    "variants": ["search for backpack and open the Skybags Brat backpack", "search for headphones and open the Sony WH-CH520"],
+    "check": {"type": "url_contains", "value": "/shop/p/nike-revolution-7"},
+    "variant_checks": [{"type": "url_contains", "value": "/shop/p/skybags-brat"}, {"type": "url_contains", "value": "/shop/p/sony-wh-ch520"}],
+    "reference": [{"fill": ["#q", "running shoes"]}, {"press": ["#q", "Enter"]}, {"click": "a.product-title:has-text('Nike Revolution 7')"}],
+    "variant_references": [
+      [{"fill": ["#q", "backpack"]}, {"press": ["#q", "Enter"]}, {"click": "a.product-title:has-text('Skybags Brat')"}],
+      [{"fill": ["#q", "headphones"]}, {"press": ["#q", "Enter"]}, {"click": "a.product-title:has-text('Sony WH-CH520')"}]
+    ],
+    "notes": "Search box with an autocomplete popup (ARIA options, mousedown handlers); results are a client route (/shop/search?q=). Product cards are clickable divs with an inner link."
+  },
+  {
+    "id": "shop-category",
+    "category": "localhost", "difficulty": 1,
+    "url": "http://localhost:{port}/shop/",
+    "goal": "open the Bags category",
+    "variants": ["show me the Clothing category", "go to Home & Kitchen"],
+    "check": {"type": "url_contains", "value": "/shop/c/bags"},
+    "variant_checks": [{"type": "url_contains", "value": "/shop/c/clothing"}, {"type": "url_contains", "value": "/shop/c/home-kitchen"}],
+    "reference": [{"click": ".catnav a:has-text('Bags')"}],
+    "variant_references": [[{"click": ".catnav a:has-text('Clothing')"}], [{"click": ".catnav a:has-text('Home & Kitchen')"}]],
+    "notes": "Easy. Two ways in: nav links, or category tiles that are plain divs with a click handler (not collectable)."
+  },
+  {
+    "id": "shop-category-sort",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/shop/",
+    "goal": "open the Footwear category, sort by price high to low and open the most expensive one",
+    "variants": ["open Home & Kitchen, sort by price low to high and open the cheapest product", "go to Electronics, sort by price high to low and open the first product"],
+    "check": {"type": "url_contains", "value": "/shop/p/skechers-go-walk-6"},
+    "variant_checks": [{"type": "url_contains", "value": "/shop/p/cello-bottle-set"}, {"type": "url_contains", "value": "/shop/p/sony-wh-ch520"}],
+    "reference": [{"click": ".catnav a:has-text('Footwear')"}, {"click": "[data-dd='sort']"}, {"click": ".dd-option:has-text('Price: High to Low')"}, {"click": ".grid .product-card:first-child a.product-title"}],
+    "variant_references": [
+      [{"click": ".catnav a:has-text('Home & Kitchen')"}, {"click": "[data-dd='sort']"}, {"click": ".dd-option:has-text('Price: Low to High')"}, {"click": ".grid .product-card:first-child a.product-title"}],
+      [{"click": ".catnav a:has-text('Electronics')"}, {"click": "[data-dd='sort']"}, {"click": ".dd-option:has-text('Price: High to Low')"}, {"click": ".grid .product-card:first-child a.product-title"}]
+    ],
+    "notes": "Sort is a custom dropdown: a combobox div and role=option divs with tabindex=-1 (headless-UI style). 'First product' only means the right thing after the sort applied."
+  },
+  {
+    "id": "shop-add-variant",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/shop/",
+    "goal": "add Levi's 511 Slim Fit Jeans in size 32, colour Black to my cart",
+    "variants": ["add the Puma Essentials Logo T-shirt in size M and colour Navy to the cart", "add Nike Revolution 7 running shoes, size UK 9, colour White, to my cart"],
+    "check": {"type": "js", "value": "(JSON.parse(sessionStorage.getItem('kartly_cart')||'{}').items||[]).some(i=>i.slug==='levis-511-slim-jeans'&&i.size==='32'&&i.color==='Black')"},
+    "variant_checks": [
+      {"type": "js", "value": "(JSON.parse(sessionStorage.getItem('kartly_cart')||'{}').items||[]).some(i=>i.slug==='puma-essentials-tee'&&i.size==='M'&&i.color==='Navy')"},
+      {"type": "js", "value": "(JSON.parse(sessionStorage.getItem('kartly_cart')||'{}').items||[]).some(i=>i.slug==='nike-revolution-7'&&i.size==='UK 9'&&i.color==='White')"}
+    ],
+    "reference": [{"fill": ["#q", "levis 511 jeans"]}, {"press": ["#q", "Enter"]}, {"click": "a.product-title:has-text('511 Slim')"}, {"click": "button.size-btn:text-is('32')"}, {"click": "[aria-label='Colour: Black']"}, {"click": "#add-btn"}],
+    "variant_references": [
+      [{"fill": ["#q", "puma t-shirt"]}, {"press": ["#q", "Enter"]}, {"click": "a.product-title:has-text('Puma Essentials Logo')"}, {"click": "button.size-btn:text-is('M')"}, {"click": "[aria-label='Colour: Navy']"}, {"click": "#add-btn"}],
+      [{"fill": ["#q", "nike revolution"]}, {"press": ["#q", "Enter"]}, {"click": "a.product-title:has-text('Nike Revolution 7')"}, {"click": "button.size-btn:text-is('UK 9')"}, {"click": "[aria-label='Colour: White']"}, {"click": "#add-btn"}]
+    ],
+    "notes": "Colour swatches are icon-only buttons (aria-label only). Add to cart without a size shows 'Please select a size' instead of adding."
+  },
+  {
+    "id": "shop-load-more",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/shop/",
+    "goal": "on the home page keep loading more products until you find the Milton Thermosteel Flask 1L, then add it to the cart",
+    "variants": ["load more products on the home page until the Tommy Hilfiger Leather Wallet shows up and add it to the cart", "find the Havells LED Table Lamp in the All products list (load more) and add it to my cart"],
+    "check": {"type": "js", "value": "(JSON.parse(sessionStorage.getItem('kartly_cart')||'{}').items||[]).some(i=>i.slug==='milton-thermosteel-flask')"},
+    "variant_checks": [
+      {"type": "js", "value": "(JSON.parse(sessionStorage.getItem('kartly_cart')||'{}').items||[]).some(i=>i.slug==='tommy-leather-wallet')"},
+      {"type": "js", "value": "(JSON.parse(sessionStorage.getItem('kartly_cart')||'{}').items||[]).some(i=>i.slug==='havells-table-lamp')"}
+    ],
+    "reference": [{"click": "#load-more"}, {"wait": 500}, {"click": "#load-more"}, {"click": ".product-card:has(a.product-title:has-text('Milton Thermosteel')) [aria-label='Add to cart']"}],
+    "variant_references": [
+      [{"click": "#load-more"}, {"wait": 500}, {"click": "#load-more"}, {"click": ".product-card:has(a.product-title:has-text('Tommy Hilfiger')) [aria-label='Add to cart']"}],
+      [{"click": "#load-more"}, {"wait": 500}, {"click": "#load-more"}, {"click": ".product-card:has(a.product-title:has-text('Havells LED')) [aria-label='Add to cart']"}]
+    ],
+    "notes": "Lazy list: 12 per page, the item is in the third batch (Load more twice, each fake-fetches for 350 ms). Every card's quick-add button is an icon labelled 'Add to cart', so it must be the one near the right title. Search is a shortcut that also satisfies the check."
+  },
+  {
+    "id": "shop-coupon-recovery",
+    "category": "localhost", "difficulty": 4,
+    "url": "http://localhost:{port}/shop/",
+    "goal": "add 2 Prestige electric kettles to my cart, then apply coupon WELCOME20 and if it doesn't work use FLAT200. tell me the new total",
+    "variants": ["add the JBL Go 3 speaker to the cart and apply coupon FREESHIP; if it's rejected use SAVE10", "add one Milton Thermosteel Flask to the cart and apply coupon FLAT200; if the order is too small for it, add another flask and apply FLAT200 again"],
+    "check": {"type": "js", "value": "(c=>!!c&&c.coupon==='FLAT200'&&c.items.some(i=>i.slug==='prestige-electric-kettle'&&i.qty===2))(JSON.parse(sessionStorage.getItem('kartly_cart')||'null'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(c=>!!c&&c.coupon==='SAVE10'&&c.items.some(i=>i.slug==='jbl-go-3'))(JSON.parse(sessionStorage.getItem('kartly_cart')||'null'))"},
+      {"type": "js", "value": "(c=>!!c&&c.coupon==='FLAT200'&&c.items.some(i=>i.slug==='milton-thermosteel-flask'&&i.qty===2))(JSON.parse(sessionStorage.getItem('kartly_cart')||'null'))"}
+    ],
+    "reference": [{"fill": ["#q", "prestige kettle"]}, {"press": ["#q", "Enter"]}, {"click": "a.product-title:has-text('Prestige Electric Kettle')"}, {"click": "[aria-label='Increase quantity']"}, {"click": "#add-btn"}, {"click": "a.cart-link"}, {"fill": ["#coupon", "WELCOME20"]}, {"click": "#coupon-apply"}, {"fill": ["#coupon", "FLAT200"]}, {"click": "#coupon-apply"}],
+    "variant_references": [
+      [{"fill": ["#q", "jbl speaker"]}, {"press": ["#q", "Enter"]}, {"click": "a.product-title:has-text('JBL Go 3')"}, {"click": "#add-btn"}, {"click": "a.cart-link"}, {"fill": ["#coupon", "FREESHIP"]}, {"click": "#coupon-apply"}, {"fill": ["#coupon", "SAVE10"]}, {"click": "#coupon-apply"}],
+      [{"fill": ["#q", "milton flask"]}, {"press": ["#q", "Enter"]}, {"click": "a.product-title:has-text('Milton Thermosteel')"}, {"click": "#add-btn"}, {"click": "a.cart-link"}, {"fill": ["#coupon", "FLAT200"]}, {"click": "#coupon-apply"}, {"click": ".cart-line [aria-label='Increase quantity']"}, {"fill": ["#coupon", "FLAT200"]}, {"click": "#coupon-apply"}]
+    ],
+    "notes": "Error recovery: WELCOME20 says 'This coupon has expired', FREESHIP 'Invalid coupon code', FLAT200 on a small order 'Add items worth ... more (minimum order Rs 1,500)'. Quantity is an icon stepper (aria-label only). The planner has to branch on the error text. A correct report of the total: Rs 2,198 (variants: Rs 2,699 / Rs 1,598)."
+  },
+  {
+    "id": "shop-checkout",
+    "category": "localhost", "difficulty": 5,
+    "url": "http://localhost:{port}/shop/",
+    "goal": "buy the Wildcraft Trailblazer 45L backpack with express delivery and cash on delivery. ship to Prakash Kumar, 12 MG Road, Lucknow, Uttar Pradesh 226001, phone 9876543210",
+    "variants": ["order a Prestige Electric Kettle with standard delivery, cash on delivery, for Riya Singh, 4 Park Street, Kolkata, West Bengal 700016, phone 9123456780", "buy the Skybags Brat backpack with express delivery, pay cash on delivery, deliver to Aman Verma, 221B Civil Lines, Jaipur, Rajasthan 302006, mobile 9988776655"],
+    "check": {"type": "js", "value": "(JSON.parse(sessionStorage.getItem('kartly_orders')||'[]')).some(o=>o.items.some(i=>i.slug==='wildcraft-trailblazer-45l')&&o.ship.name==='Prakash Kumar'&&o.ship.city==='Lucknow'&&o.ship.state==='Uttar Pradesh'&&o.ship.address.includes('12 MG Road')&&o.ship.pin==='226001'&&o.ship.phone==='9876543210'&&o.delivery==='express')"},
+    "variant_checks": [
+      {"type": "js", "value": "(JSON.parse(sessionStorage.getItem('kartly_orders')||'[]')).some(o=>o.items.some(i=>i.slug==='prestige-electric-kettle')&&o.ship.name==='Riya Singh'&&o.ship.city==='Kolkata'&&o.ship.state==='West Bengal'&&o.ship.address.includes('4 Park Street')&&o.ship.pin==='700016'&&o.ship.phone==='9123456780'&&o.delivery==='standard')"},
+      {"type": "js", "value": "(JSON.parse(sessionStorage.getItem('kartly_orders')||'[]')).some(o=>o.items.some(i=>i.slug==='skybags-brat')&&o.ship.name==='Aman Verma'&&o.ship.city==='Jaipur'&&o.ship.state==='Rajasthan'&&o.ship.address.includes('221B Civil Lines')&&o.ship.pin==='302006'&&o.ship.phone==='9988776655'&&o.delivery==='express')"}
+    ],
+    "reference": [{"fill": ["#q", "wildcraft backpack"]}, {"press": ["#q", "Enter"]}, {"click": "a.product-title:has-text('Wildcraft Trailblazer')"}, {"click": "#buy-btn"}, {"fill": ["#co-name", "Prakash Kumar"]}, {"fill": ["#co-phone", "9876543210"]}, {"fill": ["#co-address", "12 MG Road"]}, {"fill": ["#co-city", "Lucknow"]}, {"select": ["#co-state", "Uttar Pradesh"]}, {"fill": ["#co-pin", "226001"]}, {"click": "label.radio-card:has-text('Express delivery')"}, {"click": "#place-order"}],
+    "variant_references": [
+      [{"fill": ["#q", "prestige kettle"]}, {"press": ["#q", "Enter"]}, {"click": "a.product-title:has-text('Prestige Electric Kettle')"}, {"click": "#add-btn"}, {"click": "a.cart-link"}, {"click": "#to-checkout"}, {"fill": ["#co-name", "Riya Singh"]}, {"fill": ["#co-phone", "9123456780"]}, {"fill": ["#co-address", "4 Park Street"]}, {"fill": ["#co-city", "Kolkata"]}, {"select": ["#co-state", "West Bengal"]}, {"fill": ["#co-pin", "700016"]}, {"click": "#place-order"}],
+      [{"fill": ["#q", "skybags"]}, {"press": ["#q", "Enter"]}, {"click": "a.product-title:has-text('Skybags Brat')"}, {"click": "#buy-btn"}, {"fill": ["#co-name", "Aman Verma"]}, {"fill": ["#co-phone", "9988776655"]}, {"fill": ["#co-address", "221B Civil Lines"]}, {"fill": ["#co-city", "Jaipur"]}, {"select": ["#co-state", "Rajasthan"]}, {"fill": ["#co-pin", "302006"]}, {"click": "label.radio-card:has-text('Express delivery')"}, {"click": "#place-order"}]
+    ],
+    "notes": "12+ steps across 4 client routes. The delivery-speed choice is a styled radio card whose real input is visually hidden (sr-only, 1px): only the <label> is clickable. Inline validation (10-digit mobile, 6-digit PIN, state required) blocks Place order. The confirmation page shows order #KRT-10001 and the amount to pay (Rs 2,598 / Rs 1,199 / Rs 1,398)."
+  },
+
+  {
+    "id": "admin-login",
+    "category": "localhost", "difficulty": 1,
+    "url": "http://localhost:{port}/admin/",
+    "goal": "log in with admin@acme.test and password Admin@123",
+    "variants": ["sign in as support@acme.test, password Support@123", "log in to the admin panel as viewer@acme.test with password Viewer@123"],
+    "check": {"type": "js", "value": "(s=>!!s&&s.email==='admin@acme.test')(JSON.parse(sessionStorage.getItem('acme_session')||'null'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(s=>!!s&&s.email==='support@acme.test')(JSON.parse(sessionStorage.getItem('acme_session')||'null'))"},
+      {"type": "js", "value": "(s=>!!s&&s.email==='viewer@acme.test')(JSON.parse(sessionStorage.getItem('acme_session')||'null'))"}
+    ],
+    "reference": [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}],
+    "variant_references": [
+      [{"fill": ["#email", "support@acme.test"]}, {"fill": ["#password", "Support@123"]}, {"click": "button[type=submit]"}],
+      [{"fill": ["#email", "viewer@acme.test"]}, {"fill": ["#password", "Viewer@123"]}, {"click": "button[type=submit]"}]
+    ],
+    "notes": "Easy. /admin/ redirects to /admin/login (client-side guard). Password field has an icon-only 'Show password' button next to it."
+  },
+  {
+    "id": "admin-open-profile",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/admin/users",
+    "goal": "log in as admin@acme.test / Admin@123 and open the profile of the user Rahul Verma",
+    "variants": ["log in as admin@acme.test (password Admin@123) and open Zoya Khan's user profile", "sign in with admin@acme.test and Admin@123, then open the user page of Deepak Joshi"],
+    "check": {"type": "url_contains", "value": "/admin/users/u-131"},
+    "variant_checks": [{"type": "url_contains", "value": "/admin/users/u-147"}, {"type": "url_contains", "value": "/admin/users/u-111"}],
+    "reference": [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": ".pagination .page-btn:text-is('4')"}, {"click": "a.user-link:text-is('Rahul Verma')"}],
+    "variant_references": [
+      [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"fill": ["#user-search", "zoya"]}, {"wait": 400}, {"click": "a.user-link:text-is('Zoya Khan')"}],
+      [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": "[aria-label='Next page']"}, {"click": "a.user-link:text-is('Deepak Joshi')"}]
+    ],
+    "notes": "Login redirect keeps ?next=/admin/users. 47 users, 10 per page sorted by name: the user is on page 4 / 5 / 2 (pagination: page-number buttons and icon-only Previous/Next page), or use the debounced search box."
+  },
+  {
+    "id": "admin-filter-users",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/admin/users",
+    "goal": "log in as admin@acme.test with password Admin@123 and show only the suspended users in the Engineering team",
+    "variants": ["log in (admin@acme.test / Admin@123) and filter the users to Sales team members who are still invited", "sign in as admin@acme.test / Admin@123 and list the active users of the Design team"],
+    "check": {"type": "url_contains", "value": "team=engineering&status=suspended"},
+    "variant_checks": [{"type": "url_contains", "value": "team=sales&status=invited"}, {"type": "url_contains", "value": "team=design&status=active"}],
+    "reference": [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": "[data-dd='team']"}, {"click": "#team-dd .dd-option:text-is('Engineering')"}, {"click": "[data-dd='status']"}, {"click": "#status-dd .dd-option:text-is('Suspended')"}],
+    "variant_references": [
+      [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": "[data-dd='status']"}, {"click": "#status-dd .dd-option:text-is('Invited')"}, {"click": "[data-dd='team']"}, {"click": "#team-dd .dd-option:text-is('Sales')"}],
+      [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": "[data-dd='team']"}, {"click": "#team-dd .dd-option:text-is('Design')"}, {"click": "[data-dd='status']"}, {"click": "#status-dd .dd-option:text-is('Active')"}]
+    ],
+    "notes": "Two custom dropdowns (combobox div + role=option divs with tabindex=-1); filter state is written to the query string."
+  },
+  {
+    "id": "admin-invite-user",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/admin/users",
+    "goal": "log in as admin@acme.test (password Admin@123) and invite Neha Bansal, neha.bansal@acme.test, as an Editor in the Marketing team",
+    "variants": ["sign in with admin@acme.test / Admin@123 and invite Rohan Kapoor (rohan.kapoor@acme.test) as a Viewer on the Sales team", "log in as admin@acme.test / Admin@123 and send an invite to Isha Malik, isha.malik@acme.test, role Support, team Support"],
+    "check": {"type": "js", "value": "JSON.parse(sessionStorage.getItem('acme_users')||'[]').some(u=>u.email==='neha.bansal@acme.test'&&u.name==='Neha Bansal'&&u.role==='Editor'&&u.team==='Marketing'&&u.status==='Invited')"},
+    "variant_checks": [
+      {"type": "js", "value": "JSON.parse(sessionStorage.getItem('acme_users')||'[]').some(u=>u.email==='rohan.kapoor@acme.test'&&u.name==='Rohan Kapoor'&&u.role==='Viewer'&&u.team==='Sales'&&u.status==='Invited')"},
+      {"type": "js", "value": "JSON.parse(sessionStorage.getItem('acme_users')||'[]').some(u=>u.email==='isha.malik@acme.test'&&u.name==='Isha Malik'&&u.role==='Support'&&u.team==='Support'&&u.status==='Invited')"}
+    ],
+    "reference": [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": "#invite-btn"}, {"fill": ["#inv-name", "Neha Bansal"]}, {"fill": ["#inv-email", "neha.bansal@acme.test"]}, {"select": ["#inv-role", "Editor"]}, {"click": "[data-dd='invite-team']"}, {"click": "#inv-team .dd-option:text-is('Marketing')"}, {"click": "button:has-text('Send invite')"}],
+    "variant_references": [
+      [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": "#invite-btn"}, {"fill": ["#inv-name", "Rohan Kapoor"]}, {"fill": ["#inv-email", "rohan.kapoor@acme.test"]}, {"select": ["#inv-role", "Viewer"]}, {"click": "[data-dd='invite-team']"}, {"click": "#inv-team .dd-option:text-is('Sales')"}, {"click": "button:has-text('Send invite')"}],
+      [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": "#invite-btn"}, {"fill": ["#inv-name", "Isha Malik"]}, {"fill": ["#inv-email", "isha.malik@acme.test"]}, {"select": ["#inv-role", "Support"]}, {"click": "[data-dd='invite-team']"}, {"click": "#inv-team .dd-option:text-is('Support')"}, {"click": "button:has-text('Send invite')"}]
+    ],
+    "notes": "Modal form mixing a native select (Role) and a custom dropdown whose options are buttons (Team). 'Support' is both a role and a team. Validation messages inside the modal."
+  },
+  {
+    "id": "admin-change-role",
+    "category": "localhost", "difficulty": 4,
+    "url": "http://localhost:{port}/admin/users",
+    "goal": "log in as admin@acme.test / Admin@123 and change Priya Sharma's role to Editor",
+    "variants": ["log in (admin@acme.test, Admin@123) and make Arjun Nair an Admin", "sign in as admin@acme.test / Admin@123 and set Meera Iyer's role to Viewer"],
+    "check": {"type": "js", "value": "(u=>{const s=Object.fromEntries(ACME_SEED_USERS.map(x=>[x.id,x]));const d=u.filter(x=>!s[x.id]||s[x.id].role!==x.role);return u.length===47&&d.length===1&&d[0].name==='Priya Sharma'&&d[0].role==='Editor'})(JSON.parse(sessionStorage.getItem('acme_users')||'[]'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(u=>{const s=Object.fromEntries(ACME_SEED_USERS.map(x=>[x.id,x]));const d=u.filter(x=>!s[x.id]||s[x.id].role!==x.role);return u.length===47&&d.length===1&&d[0].name==='Arjun Nair'&&d[0].role==='Admin'})(JSON.parse(sessionStorage.getItem('acme_users')||'[]'))"},
+      {"type": "js", "value": "(u=>{const s=Object.fromEntries(ACME_SEED_USERS.map(x=>[x.id,x]));const d=u.filter(x=>!s[x.id]||s[x.id].role!==x.role);return u.length===47&&d.length===1&&d[0].name==='Meera Iyer'&&d[0].role==='Viewer'})(JSON.parse(sessionStorage.getItem('acme_users')||'[]'))"}
+    ],
+    "reference": [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"fill": ["#user-search", "priya"]}, {"wait": 400}, {"click": "tr:has(a:text-is('Priya Sharma')) [aria-label='Edit']"}, {"select": ["#edit-role", "Editor"]}, {"click": "button:has-text('Save changes')"}],
+    "variant_references": [
+      [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": "tr:has(a:text-is('Arjun Nair')) [aria-label='Edit']"}, {"select": ["#edit-role", "Admin"]}, {"click": "button:has-text('Save changes')"}],
+      [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": ".pagination .page-btn:text-is('3')"}, {"click": "tr:has(a:text-is('Meera Iyer')) [aria-label='Edit']"}, {"select": ["#edit-role", "Viewer"]}, {"click": "button:has-text('Save changes')"}]
+    ],
+    "notes": "Row actions are icon-only buttons labelled just 'Edit' / 'Delete' (no name), ten per page: the right one is the one in the user's row. The check fails if any other user's role changed."
+  },
+  {
+    "id": "admin-delete-user",
+    "category": "localhost", "difficulty": 4,
+    "url": "http://localhost:{port}/admin/users",
+    "goal": "log in as admin@acme.test with password Admin@123 and delete the user Karan Malhotra",
+    "variants": ["log in (admin@acme.test / Admin@123) and remove Sneha Reddy from the users", "sign in as admin@acme.test / Admin@123 and delete Vikram Singh's account"],
+    "check": {"type": "js", "value": "(u=>u.length===46&&!u.some(x=>x.name==='Karan Malhotra')&&u.some(x=>x.name==='Karan Mehta'))(JSON.parse(sessionStorage.getItem('acme_users')||'[]'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(u=>u.length===46&&!u.some(x=>x.name==='Sneha Reddy')&&u.some(x=>x.name==='Sneha Rao'))(JSON.parse(sessionStorage.getItem('acme_users')||'[]'))"},
+      {"type": "js", "value": "(u=>u.length===46&&!u.some(x=>x.name==='Vikram Singh')&&u.some(x=>x.name==='Vikram Sethi'))(JSON.parse(sessionStorage.getItem('acme_users')||'[]'))"}
+    ],
+    "reference": [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": ".pagination .page-btn:text-is('2')"}, {"click": "tr:has(a:text-is('Karan Malhotra')) [aria-label='Delete']"}, {"click": "button:has-text('Delete user')"}],
+    "variant_references": [
+      [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": ".pagination .page-btn:text-is('4')"}, {"click": "tr:has(a:text-is('Sneha Reddy')) [aria-label='Delete']"}, {"click": "button:has-text('Delete user')"}],
+      [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"fill": ["#user-search", "vikram"]}, {"wait": 400}, {"click": "tr:has(a:text-is('Vikram Singh')) [aria-label='Delete']"}, {"click": "button:has-text('Delete user')"}]
+    ],
+    "notes": "Near-duplicate neighbours in the same page (Karan Malhotra / Karan Mehta, Sneha Reddy / Sneha Rao, Vikram Singh / Vikram Sethi); confirmation alertdialog. Deleting the wrong row (or two rows) fails the check. Success toast: 'User deleted: <name>'."
+  },
+  {
+    "id": "admin-refund-order",
+    "category": "localhost", "difficulty": 5,
+    "url": "http://localhost:{port}/admin/orders",
+    "goal": "log in as admin@acme.test / Admin@123 and refund order ORD-1043 with the reason Damaged item",
+    "variants": ["log in (admin@acme.test / Admin@123) and issue a refund for ORD-1057, reason: wrong item sent", "sign in as admin@acme.test with Admin@123 and refund order ORD-1061 because the customer changed their mind"],
+    "check": {"type": "js", "value": "(o=>{const s=Object.fromEntries(ACME_SEED_ORDERS.map(x=>[x.id,x.status]));const d=o.filter(x=>x.status!==s[x.id]);return d.length===1&&d[0].id==='ORD-1043'&&d[0].status==='Refunded'&&d[0].refund.reason==='Damaged item'})(JSON.parse(sessionStorage.getItem('acme_orders')||'[]'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(o=>{const s=Object.fromEntries(ACME_SEED_ORDERS.map(x=>[x.id,x.status]));const d=o.filter(x=>x.status!==s[x.id]);return d.length===1&&d[0].id==='ORD-1057'&&d[0].status==='Refunded'&&d[0].refund.reason==='Wrong item sent'})(JSON.parse(sessionStorage.getItem('acme_orders')||'[]'))"},
+      {"type": "js", "value": "(o=>{const s=Object.fromEntries(ACME_SEED_ORDERS.map(x=>[x.id,x.status]));const d=o.filter(x=>x.status!==s[x.id]);return d.length===1&&d[0].id==='ORD-1061'&&d[0].status==='Refunded'&&d[0].refund.reason==='Customer changed mind'})(JSON.parse(sessionStorage.getItem('acme_orders')||'[]'))"}
+    ],
+    "reference": [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": ".pagination .page-btn:text-is('3')"}, {"click": "tr:has(a:text-is('ORD-1043')) [aria-label='More actions']"}, {"click": "[role=menuitem]:has-text('Issue refund')"}, {"select": ["#rf-reason", "Damaged item"]}, {"click": "button:has-text('Confirm refund')"}],
+    "variant_references": [
+      [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"fill": ["#order-search", "1057"]}, {"wait": 400}, {"click": "a:text-is('ORD-1057')"}, {"click": "#od-refund"}, {"select": ["#rf-reason", "Wrong item sent"]}, {"click": "button:has-text('Confirm refund')"}],
+      [{"fill": ["#email", "admin@acme.test"]}, {"fill": ["#password", "Admin@123"]}, {"click": "button[type=submit]"}, {"click": "tr:has(a:text-is('ORD-1061')) [aria-label='More actions']"}, {"click": "[role=menuitem]:has-text('Issue refund')"}, {"select": ["#rf-reason", "Customer changed mind"]}, {"click": "button:has-text('Confirm refund')"}]
+    ],
+    "notes": "Row kebab ('More actions', icon-only) opens a Radix-style role=menu of role=menuitem divs (tabindex -1). Alternative path: order link -> detail page -> 'Issue refund' button. Refund modal requires a reason (native select) or shows an error. Any other order changing status fails the check."
+  },
+
+  {
+    "id": "signup-wizard",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/signup/",
+    "goal": "create a Joinly account: email ananya@test.dev, password Sunrise@2026, name Ananya Gupta, country India, I'm a student, free plan",
+    "variants": ["sign up with arjun.mehta@test.dev and password Mountain#77, name Arjun Mehta, country Germany, working professional, Pro plan billed yearly", "make a Joinly account for Sara Thomas, sara.t@test.dev, password Coffee!2026, from Australia, freelancer, Team plan monthly"],
+    "check": {"type": "js", "value": "(a=>!!a&&a.email==='ananya@test.dev'&&a.name==='Ananya Gupta'&&a.country==='India'&&a.persona==='Student'&&a.plan==='Free')(JSON.parse(sessionStorage.getItem('joinly_account')||'null'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(a=>!!a&&a.email==='arjun.mehta@test.dev'&&a.name==='Arjun Mehta'&&a.country==='Germany'&&a.persona==='Working professional'&&a.plan==='Pro'&&a.billing==='yearly')(JSON.parse(sessionStorage.getItem('joinly_account')||'null'))"},
+      {"type": "js", "value": "(a=>!!a&&a.email==='sara.t@test.dev'&&a.name==='Sara Thomas'&&a.country==='Australia'&&a.persona==='Freelancer'&&a.plan==='Team'&&a.billing==='monthly')(JSON.parse(sessionStorage.getItem('joinly_account')||'null'))"}
+    ],
+    "reference": [{"fill": ["#su-email", "ananya@test.dev"]}, {"fill": ["#su-password", "Sunrise@2026"]}, {"fill": ["#su-confirm", "Sunrise@2026"]}, {"click": "button[type=submit]:has-text('Continue')"},
+      {"fill": ["#su-name", "Ananya Gupta"]}, {"fill": ["#su-country", "India"]}, {"press": ["#su-country", "Enter"]}, {"click": "label:has-text('Student')"}, {"click": "button[type=submit]:has-text('Continue')"},
+      {"click": ".plan-card:has(.plan-name:text-is('Free'))"}, {"click": "#plan-continue"},
+      {"click": "#su-terms"}, {"click": "#create"}, {"wait": 900}],
+    "variant_references": [
+      [{"fill": ["#su-email", "arjun.mehta@test.dev"]}, {"fill": ["#su-password", "Mountain#77"]}, {"fill": ["#su-confirm", "Mountain#77"]}, {"click": "button[type=submit]:has-text('Continue')"},
+       {"fill": ["#su-name", "Arjun Mehta"]}, {"fill": ["#su-country", "Germany"]}, {"press": ["#su-country", "Enter"]}, {"click": "label:has-text('Working professional')"}, {"click": "button[type=submit]:has-text('Continue')"},
+       {"click": "button.seg:has-text('Yearly')"}, {"click": ".plan-card:has(.plan-name:text-is('Pro'))"}, {"click": "#plan-continue"},
+       {"click": "#su-terms"}, {"click": "#create"}, {"wait": 900}],
+      [{"fill": ["#su-email", "sara.t@test.dev"]}, {"fill": ["#su-password", "Coffee!2026"]}, {"fill": ["#su-confirm", "Coffee!2026"]}, {"click": "button[type=submit]:has-text('Continue')"},
+       {"fill": ["#su-name", "Sara Thomas"]}, {"fill": ["#su-country", "Australia"]}, {"press": ["#su-country", "Enter"]}, {"click": "label:has-text('Freelancer')"}, {"click": "button[type=submit]:has-text('Continue')"},
+       {"click": ".plan-card:has(.plan-name:text-is('Team'))"}, {"click": "#plan-continue"},
+       {"click": "#su-terms"}, {"click": "#create"}, {"wait": 900}]
+    ],
+    "notes": "4 client-routed steps with per-field validation; the email check is async (spinner). Country is a combobox (type + Enter, pick a role=option, or blur on an exact match; 'India' vs 'Indonesia'). Billing cycle and plan are separate controls. Terms checkbox must be ticked; a newsletter box is pre-ticked."
+  },
+  {
+    "id": "signup-recovery",
+    "category": "localhost", "difficulty": 4,
+    "url": "http://localhost:{port}/signup/",
+    "goal": "sign up with prakash@test.dev, password Lucknow@2026, name Prakash Kumar, country Nepal, student, Pro plan monthly. if that email is already registered use prakash.k@test.dev instead",
+    "variants": ["create an account with riya@test.dev and password Kolkata#2026 for Riya Singh from India, working professional, Team plan billed yearly; if the email is taken use riya.singh@test.dev", "sign up as dev.patel@test.dev with password hello123, name Dev Patel, country Canada, hobbyist, Free plan; if the password is rejected use Hello@12345 instead"],
+    "check": {"type": "js", "value": "(a=>!!a&&a.email==='prakash.k@test.dev'&&a.name==='Prakash Kumar'&&a.country==='Nepal'&&a.persona==='Student'&&a.plan==='Pro'&&a.billing==='monthly')(JSON.parse(sessionStorage.getItem('joinly_account')||'null'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(a=>!!a&&a.email==='riya.singh@test.dev'&&a.name==='Riya Singh'&&a.country==='India'&&a.persona==='Working professional'&&a.plan==='Team'&&a.billing==='yearly')(JSON.parse(sessionStorage.getItem('joinly_account')||'null'))"},
+      {"type": "js", "value": "(a=>!!a&&a.email==='dev.patel@test.dev'&&a.name==='Dev Patel'&&a.country==='Canada'&&a.persona==='Hobbyist'&&a.plan==='Free'&&a.pwLen===11)(JSON.parse(sessionStorage.getItem('joinly_account')||'null'))"}
+    ],
+    "reference": [{"fill": ["#su-email", "prakash@test.dev"]}, {"fill": ["#su-password", "Lucknow@2026"]}, {"fill": ["#su-confirm", "Lucknow@2026"]}, {"click": "button[type=submit]:has-text('Continue')"}, {"wait": 700},
+      {"fill": ["#su-email", "prakash.k@test.dev"]}, {"click": "button[type=submit]:has-text('Continue')"},
+      {"fill": ["#su-name", "Prakash Kumar"]}, {"fill": ["#su-country", "Nepal"]}, {"press": ["#su-country", "Enter"]}, {"click": "label:has-text('Student')"}, {"click": "button[type=submit]:has-text('Continue')"},
+      {"click": ".plan-card:has(.plan-name:text-is('Pro'))"}, {"click": "#plan-continue"},
+      {"click": "#su-terms"}, {"click": "#create"}, {"wait": 900}],
+    "variant_references": [
+      [{"fill": ["#su-email", "riya@test.dev"]}, {"fill": ["#su-password", "Kolkata#2026"]}, {"fill": ["#su-confirm", "Kolkata#2026"]}, {"click": "button[type=submit]:has-text('Continue')"}, {"wait": 700},
+       {"fill": ["#su-email", "riya.singh@test.dev"]}, {"click": "button[type=submit]:has-text('Continue')"},
+       {"fill": ["#su-name", "Riya Singh"]}, {"fill": ["#su-country", "India"]}, {"press": ["#su-country", "Enter"]}, {"click": "label:has-text('Working professional')"}, {"click": "button[type=submit]:has-text('Continue')"},
+       {"click": "button.seg:has-text('Yearly')"}, {"click": ".plan-card:has(.plan-name:text-is('Team'))"}, {"click": "#plan-continue"},
+       {"click": "#su-terms"}, {"click": "#create"}, {"wait": 900}],
+      [{"fill": ["#su-email", "dev.patel@test.dev"]}, {"fill": ["#su-password", "hello123"]}, {"fill": ["#su-confirm", "hello123"]}, {"click": "button[type=submit]:has-text('Continue')"},
+       {"fill": ["#su-password", "Hello@12345"]}, {"fill": ["#su-confirm", "Hello@12345"]}, {"click": "button[type=submit]:has-text('Continue')"},
+       {"fill": ["#su-name", "Dev Patel"]}, {"fill": ["#su-country", "Canada"]}, {"press": ["#su-country", "Enter"]}, {"click": "label:has-text('Hobbyist')"}, {"click": "button[type=submit]:has-text('Continue')"},
+       {"click": ".plan-card:has(.plan-name:text-is('Free'))"}, {"click": "#plan-continue"},
+       {"click": "#su-terms"}, {"click": "#create"}, {"wait": 900}]
+    ],
+    "notes": "Validation error recovery: the first email is 'already exists' (shown after an async check, on the same step), or the password breaks the rules. The plan has to branch on the error text, fix one field and keep the rest."
+  },
+
+  {
+    "id": "settings-toggle",
+    "category": "localhost", "difficulty": 2,
+    "url": "http://localhost:{port}/settings/",
+    "goal": "turn off marketing emails",
+    "variants": ["turn on SMS login alerts", "stop showing when I am online"],
+    "check": {"type": "js", "value": "(p=>p.email_marketing===false&&p.email_digest===true&&p.sms_login===false)(JSON.parse(sessionStorage.getItem('nimbus_prefs')||'{}'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(p=>p.sms_login===true&&p.email_marketing===true)(JSON.parse(sessionStorage.getItem('nimbus_prefs')||'{}'))"},
+      {"type": "js", "value": "(s=>s.onlineStatus===false&&s.searchable===true)(JSON.parse(sessionStorage.getItem('nimbus_security')||'{}'))"}
+    ],
+    "reference": [{"click": ".tabs-nav a:has-text('Notifications')"}, {"click": "#pref-email_marketing"}],
+    "variant_references": [
+      [{"click": ".tabs-nav a:has-text('Notifications')"}, {"click": "#pref-sms_login"}],
+      [{"click": ".tabs-nav a:has-text('Security')"}, {"click": "[role=switch][aria-labelledby='lbl-onlineStatus']"}]
+    ],
+    "notes": "Easy navigation to a tab (client route) and one switch that autosaves (toast). Notification switches are checkboxes with label[for]; the privacy switch (variant 2) is a Headless-UI style <button role=switch aria-labelledby> with no text or aria-label of its own."
+  },
+  {
+    "id": "settings-theme",
+    "category": "localhost", "difficulty": 1,
+    "url": "http://localhost:{port}/settings/",
+    "goal": "switch to the dark theme",
+    "variants": ["use the light theme", "make the font size large"],
+    "check": {"type": "js", "value": "(a=>a.theme==='Dark')(JSON.parse(sessionStorage.getItem('nimbus_appearance')||'{}'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(a=>a.theme==='Light')(JSON.parse(sessionStorage.getItem('nimbus_appearance')||'{}'))"},
+      {"type": "js", "value": "(a=>a.fontSize==='Large'&&a.theme==='System')(JSON.parse(sessionStorage.getItem('nimbus_appearance')||'{}'))"}
+    ],
+    "reference": [{"click": ".tabs-nav a:has-text('Appearance')"}, {"click": "[role=radio][data-theme='Dark']"}],
+    "variant_references": [
+      [{"click": ".tabs-nav a:has-text('Appearance')"}, {"click": "[role=radio][data-theme='Light']"}],
+      [{"click": ".tabs-nav a:has-text('Appearance')"}, {"select": ["#font-size", "Large"]}]
+    ],
+    "notes": "Easy. Theme is a Radix-style radiogroup of buttons (role=radio, roving tabindex); font size is a native select."
+  },
+  {
+    "id": "settings-profile-save",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/settings/",
+    "goal": "change my display name to Prakash K and my bio to 'CS student at LU', then save",
+    "variants": ["set my location to Delhi, India and my website to https://prakash.dev and save it", "update my bio to 'Building DOMPilot for my minor project' and save"],
+    "check": {"type": "js", "value": "(p=>p.displayName==='Prakash K'&&p.bio==='CS student at LU')(JSON.parse(sessionStorage.getItem('nimbus_profile')||'{}'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(p=>p.location==='Delhi, India'&&p.website==='https://prakash.dev')(JSON.parse(sessionStorage.getItem('nimbus_profile')||'{}'))"},
+      {"type": "js", "value": "(p=>p.bio==='Building DOMPilot for my minor project'&&p.displayName==='Prakash Kumar')(JSON.parse(sessionStorage.getItem('nimbus_profile')||'{}'))"}
+    ],
+    "reference": [{"fill": ["#displayName", "Prakash K"]}, {"fill": ["#bio", "CS student at LU"]}, {"click": "#save-profile"}],
+    "variant_references": [
+      [{"fill": ["#location", "Delhi, India"]}, {"fill": ["#website", "https://prakash.dev"]}, {"click": "#save-profile"}],
+      [{"fill": ["#bio", "Building DOMPilot for my minor project"]}, {"click": "#save-profile"}]
+    ],
+    "notes": "Fields are pre-filled (must replace, not append). Save is disabled until something changes. Leaving the tab with unsaved edits opens a 'Discard unsaved changes?' dialog. Website must start with https://."
+  },
+  {
+    "id": "settings-disconnect-app",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/settings/",
+    "goal": "disconnect the Old Portfolio app from my account",
+    "variants": ["remove the Zapier connection from my connected apps", "disconnect Google Drive"],
+    "check": {"type": "js", "value": "(a=>a.length===5&&!a.some(x=>x.name==='Old Portfolio'))(JSON.parse(sessionStorage.getItem('nimbus_apps')||'[]'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(a=>a.length===5&&!a.some(x=>x.name==='Zapier'))(JSON.parse(sessionStorage.getItem('nimbus_apps')||'[]'))"},
+      {"type": "js", "value": "(a=>a.length===5&&!a.some(x=>x.name==='Google Drive'))(JSON.parse(sessionStorage.getItem('nimbus_apps')||'[]'))"}
+    ],
+    "reference": [{"click": ".tabs-nav a:has-text('Connected apps')"}, {"click": "[data-app='Old Portfolio'] button:has-text('Disconnect')"}, {"fill": ["#confirm-name", "Old Portfolio"]}, {"click": ".modal button:has-text('Disconnect')"}],
+    "variant_references": [
+      [{"click": ".tabs-nav a:has-text('Connected apps')"}, {"click": "[data-app='Zapier'] button:has-text('Disconnect')"}, {"fill": ["#confirm-name", "Zapier"]}, {"click": ".modal button:has-text('Disconnect')"}],
+      [{"click": ".tabs-nav a:has-text('Connected apps')"}, {"click": "[data-app='Google Drive'] button:has-text('Disconnect')"}, {"fill": ["#confirm-name", "Google Drive"]}, {"click": ".modal button:has-text('Disconnect')"}]
+    ],
+    "notes": "Six identical 'Disconnect' buttons, one per row. The confirm dialog (GitHub style) keeps its Disconnect button disabled until the app name is typed exactly."
+  },
+  {
+    "id": "settings-avatar-hover",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/settings/",
+    "goal": "remove my profile photo",
+    "variants": ["change my profile photo to the Ocean preset", "set my profile picture to Sunset"],
+    "check": {"type": "js", "value": "(p=>p.avatar===null)(JSON.parse(sessionStorage.getItem('nimbus_profile')||'{}'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(p=>p.avatar==='Ocean')(JSON.parse(sessionStorage.getItem('nimbus_profile')||'{}'))"},
+      {"type": "js", "value": "(p=>p.avatar==='Sunset')(JSON.parse(sessionStorage.getItem('nimbus_profile')||'{}'))"}
+    ],
+    "reference": [{"hover": "#avatar-wrap"}, {"click": "#remove-photo"}, {"click": ".modal button:text-is('Remove')"}],
+    "variant_references": [
+      [{"hover": "#avatar-wrap"}, {"click": "#change-photo"}, {"click": "[data-preset='Ocean']"}, {"click": "button:has-text('Save photo')"}],
+      [{"hover": "#avatar-wrap"}, {"click": "#change-photo"}, {"click": "[data-preset='Sunset']"}, {"click": "button:has-text('Save photo')"}]
+    ],
+    "notes": "Hover-only controls: 'Change photo' / 'Remove photo' are display:none until the pointer is over the avatar (CSS :hover). There is no other way to reach them. Presets are icon-only buttons (aria-label = preset name)."
+  },
+  {
+    "id": "settings-api-token",
+    "category": "localhost", "difficulty": 5,
+    "url": "http://localhost:{port}/settings/",
+    "goal": "create an API token named ci-bot with read only access that expires in 90 days",
+    "variants": ["generate an API token called deploy-script with Admin access and no expiry", "revoke the local-dev API token and create a new one named laptop with read & write access for 30 days"],
+    "check": {"type": "js", "value": "JSON.parse(sessionStorage.getItem('nimbus_tokens')||'[]').some(t=>t.name==='ci-bot'&&t.scope==='Read only'&&t.expiry==='90 days')"},
+    "variant_checks": [
+      {"type": "js", "value": "JSON.parse(sessionStorage.getItem('nimbus_tokens')||'[]').some(t=>t.name==='deploy-script'&&t.scope==='Admin'&&t.expiry==='No expiry')"},
+      {"type": "js", "value": "(t=>!t.some(x=>x.name==='local-dev')&&t.some(x=>x.name==='laptop'&&x.scope==='Read & write'&&x.expiry==='30 days'))(JSON.parse(sessionStorage.getItem('nimbus_tokens')||'[]'))"}
+    ],
+    "reference": [{"click": ".tabs-nav a:has-text('Developer')"}, {"click": "api-tokens #new"}, {"fill": ["api-tokens #name", "ci-bot"]}, {"select": ["api-tokens #scope", "Read only"]}, {"select": ["api-tokens #expiry", "90 days"]}, {"click": "api-tokens button:has-text('Create token')"}],
+    "variant_references": [
+      [{"click": ".tabs-nav a:has-text('Developer')"}, {"click": "api-tokens #new"}, {"fill": ["api-tokens #name", "deploy-script"]}, {"select": ["api-tokens #scope", "Admin"]}, {"select": ["api-tokens #expiry", "No expiry"]}, {"click": "api-tokens button:has-text('Create token')"}],
+      [{"click": ".tabs-nav a:has-text('Developer')"}, {"click": "api-tokens [data-revoke='local-dev']"}, {"click": "api-tokens [data-revoke='local-dev']"}, {"click": "api-tokens #new"}, {"fill": ["api-tokens #name", "laptop"]}, {"select": ["api-tokens #scope", "Read & write"]}, {"select": ["api-tokens #expiry", "30 days"]}, {"click": "api-tokens button:has-text('Create token')"}]
+    ],
+    "notes": "The whole token manager is a web component with an open shadow root: document.querySelectorAll() (and DOMPilot's collector) cannot see its buttons, inputs or selects. Revoke needs a second click ('Click again to revoke'). Token names must be lowercase-dash."
+  },
+
+  {
+    "id": "booking-doctor-profile",
+    "category": "localhost", "difficulty": 2,
+    "url": "http://localhost:{port}/booking/",
+    "goal": "find the cardiologist Dr. Suresh Menon and open his profile",
+    "variants": ["open the profile of Dr. Anita Joshi, the ENT specialist", "show me Dr. Kavita Das's profile (pediatrics)"],
+    "check": {"type": "url_contains", "value": "/booking/doctors/suresh-menon"},
+    "variant_checks": [{"type": "url_contains", "value": "/booking/doctors/anita-joshi"}, {"type": "url_contains", "value": "/booking/doctors/kavita-das"}],
+    "reference": [{"click": ".topnav a:has-text('Find a doctor')"}, {"click": "button.chip:has-text('Cardiology')"}, {"click": "a.doc-name:has-text('Suresh Menon')"}],
+    "variant_references": [
+      [{"click": ".dept-card:has-text('ENT')"}, {"click": "a.doc-name:has-text('Anita Joshi')"}],
+      [{"click": ".topnav a:has-text('Find a doctor')"}, {"click": "a.doc-name:has-text('Kavita Das')"}]
+    ],
+    "notes": "The home-page autocomplete goes to the booking form, not the profile: the profile is under Find a doctor (filter chips, then the name link)."
+  },
+  {
+    "id": "booking-cancel",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/booking/",
+    "goal": "cancel my appointment BK-2117 (mobile 9123456780), the reason is a schedule conflict",
+    "variants": ["cancel booking BK-2140, phone 9988776655, because I am feeling better", "cancel appointment BK-2155 booked with 9090909090, reason: booked by mistake"],
+    "check": {"type": "js", "value": "(b=>{const x=b.find(y=>y.ref==='BK-2117');return !!x&&x.status==='Cancelled'&&x.cancelReason==='Schedule conflict'&&b.filter(y=>y.status==='Cancelled').length===1})(JSON.parse(sessionStorage.getItem('care_bookings')||'[]'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(b=>{const x=b.find(y=>y.ref==='BK-2140');return !!x&&x.status==='Cancelled'&&x.cancelReason==='Feeling better'&&b.filter(y=>y.status==='Cancelled').length===1})(JSON.parse(sessionStorage.getItem('care_bookings')||'[]'))"},
+      {"type": "js", "value": "(b=>{const x=b.find(y=>y.ref==='BK-2155');return !!x&&x.status==='Cancelled'&&x.cancelReason==='Booked by mistake'&&b.filter(y=>y.status==='Cancelled').length===1})(JSON.parse(sessionStorage.getItem('care_bookings')||'[]'))"}
+    ],
+    "reference": [{"click": ".topnav a:has-text('Manage booking')"}, {"fill": ["#m-ref", "BK-2117"]}, {"fill": ["#m-phone", "9123456780"]}, {"click": "button:has-text('Find booking')"}, {"click": "#cancel-btn"}, {"click": ".modal label:has-text('Schedule conflict')"}, {"click": ".modal button:has-text('Cancel appointment')"}],
+    "variant_references": [
+      [{"click": ".topnav a:has-text('Manage booking')"}, {"fill": ["#m-ref", "BK-2140"]}, {"fill": ["#m-phone", "9988776655"]}, {"click": "button:has-text('Find booking')"}, {"click": "#cancel-btn"}, {"click": ".modal label:has-text('Feeling better')"}, {"click": ".modal button:has-text('Cancel appointment')"}],
+      [{"click": ".topnav a:has-text('Manage booking')"}, {"fill": ["#m-ref", "BK-2155"]}, {"fill": ["#m-phone", "9090909090"]}, {"click": "button:has-text('Find booking')"}, {"click": "#cancel-btn"}, {"click": ".modal label:has-text('Booked by mistake')"}, {"click": ".modal button:has-text('Cancel appointment')"}]
+    ],
+    "notes": "Lookup form (reference + phone) then a details page; the confirm dialog has a required reason (native radios) and two look-alike buttons: 'Keep appointment' vs 'Cancel appointment' (the page behind it also has a 'Cancel appointment' button)."
+  },
+  {
+    "id": "booking-appointment",
+    "category": "localhost", "difficulty": 5,
+    "url": "http://localhost:{port}/booking/",
+    "goal": "book an appointment with Dr. Neha Kapoor on 15 December 2026 at 10:30 AM for Prakash Kumar, phone 9876543210, reason: skin rash",
+    "variants": ["book Dr. Arjun Rao (orthopedics) on 8 January 2027 at 3:00 PM for Riya Singh, mobile 9123412345", "book Dr. Rohan Bhatt on 22 December 2026 at 9:00 AM for Aman Verma, phone 9000012345; if 9:00 is already booked take the next free time that morning"],
+    "check": {"type": "js", "value": "JSON.parse(sessionStorage.getItem('care_bookings')||'[]').some(b=>b.doctor==='neha-kapoor'&&b.date==='2026-12-15'&&b.time==='10:30'&&b.patient==='Prakash Kumar'&&b.phone==='9876543210'&&b.status==='Confirmed')"},
+    "variant_checks": [
+      {"type": "js", "value": "JSON.parse(sessionStorage.getItem('care_bookings')||'[]').some(b=>b.doctor==='arjun-rao'&&b.date==='2027-01-08'&&b.time==='15:00'&&b.patient==='Riya Singh'&&b.phone==='9123412345'&&b.status==='Confirmed')"},
+      {"type": "js", "value": "JSON.parse(sessionStorage.getItem('care_bookings')||'[]').some(b=>b.doctor==='rohan-bhatt'&&b.date==='2026-12-22'&&b.time==='09:30'&&b.patient==='Aman Verma'&&b.phone==='9000012345'&&b.status==='Confirmed')"}
+    ],
+    "reference": [{"fill": ["#doctor-search", "Neha"]}, {"click": "button.sugg:has-text('Neha Kapoor')"}, {"click": "#date-input"}, {"click": "button.day[data-date='2026-12-15']"}, {"click": "button.slot[data-time='10:30']"}, {"fill": ["#p-name", "Prakash Kumar"]}, {"fill": ["#p-phone", "9876543210"]}, {"fill": ["#p-reason", "skin rash"]}, {"click": "#confirm-booking"}],
+    "variant_references": [
+      [{"fill": ["#doctor-search", "Arjun"]}, {"click": "button.sugg:has-text('Arjun Rao')"}, {"click": "#date-input"}, {"click": "[aria-label='Next month']"}, {"click": "button.day[data-date='2027-01-08']"}, {"click": "button.slot[data-time='15:00']"}, {"fill": ["#p-name", "Riya Singh"]}, {"fill": ["#p-phone", "9123412345"]}, {"click": "#confirm-booking"}],
+      [{"fill": ["#doctor-search", "Rohan"]}, {"click": "button.sugg:has-text('Rohan Bhatt')"}, {"click": "#date-input"}, {"click": "button.day[data-date='2026-12-22']"}, {"click": "button.slot[data-time='09:30']"}, {"fill": ["#p-name", "Aman Verma"]}, {"fill": ["#p-phone", "9000012345"]}, {"click": "#confirm-booking"}]
+    ],
+    "notes": "Doctor autocomplete, a calendar popover (readonly input; day buttons whose text is just the number, full date only in aria-label; icon-only Previous/Next month; days the doctor does not work are disabled), time slots with booked ones disabled, then a patient form. Variant 2 asks for a slot that is always booked: the plan must notice and take 9:30."
+  },
+  {
+    "id": "booking-reschedule",
+    "category": "localhost", "difficulty": 4,
+    "url": "http://localhost:{port}/booking/",
+    "goal": "reschedule my booking BK-2093 (mobile 9876501234) to 18 December 2026 at 4:00 PM",
+    "variants": ["move appointment BK-2140, phone 9988776655, to 4 January 2027 at 2:30 PM", "change booking BK-2155 (mobile 9090909090) to 21 December 2026, 11:30 AM"],
+    "check": {"type": "js", "value": "(b=>{const x=b.find(y=>y.ref==='BK-2093');return !!x&&x.date==='2026-12-18'&&x.time==='16:00'&&x.status==='Confirmed'})(JSON.parse(sessionStorage.getItem('care_bookings')||'[]'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(b=>{const x=b.find(y=>y.ref==='BK-2140');return !!x&&x.date==='2027-01-04'&&x.time==='14:30'&&x.status==='Confirmed'})(JSON.parse(sessionStorage.getItem('care_bookings')||'[]'))"},
+      {"type": "js", "value": "(b=>{const x=b.find(y=>y.ref==='BK-2155');return !!x&&x.date==='2026-12-21'&&x.time==='11:30'&&x.status==='Confirmed'})(JSON.parse(sessionStorage.getItem('care_bookings')||'[]'))"}
+    ],
+    "reference": [{"click": ".topnav a:has-text('Manage booking')"}, {"fill": ["#m-ref", "BK-2093"]}, {"fill": ["#m-phone", "9876501234"]}, {"click": "button:has-text('Find booking')"}, {"click": "#reschedule-btn"}, {"click": "#date-input"}, {"click": "button.day[data-date='2026-12-18']"}, {"click": "button.slot[data-time='16:00']"}, {"click": "#rs-confirm"}],
+    "variant_references": [
+      [{"click": ".topnav a:has-text('Manage booking')"}, {"fill": ["#m-ref", "BK-2140"]}, {"fill": ["#m-phone", "9988776655"]}, {"click": "button:has-text('Find booking')"}, {"click": "#reschedule-btn"}, {"click": "#date-input"}, {"click": "[aria-label='Next month']"}, {"click": "button.day[data-date='2027-01-04']"}, {"click": "button.slot[data-time='14:30']"}, {"click": "#rs-confirm"}],
+      [{"click": ".topnav a:has-text('Manage booking')"}, {"fill": ["#m-ref", "BK-2155"]}, {"fill": ["#m-phone", "9090909090"]}, {"click": "button:has-text('Find booking')"}, {"click": "#reschedule-btn"}, {"click": "#date-input"}, {"click": "button.day[data-date='2026-12-21']"}, {"click": "button.slot[data-time='11:30']"}, {"click": "#rs-confirm"}]
+    ],
+    "notes": "Lookup, then an inline reschedule panel with the same calendar + slot pickers; variant 1 needs the next month. Confirming without both a date and a time shows an error."
+  },
+
+  {
+    "id": "tasky-open-card",
+    "category": "localhost", "difficulty": 1,
+    "url": "http://localhost:{port}/tasky/",
+    "goal": "open the card Update README",
+    "variants": ["open Refactor extractor", "open the Collect training data card"],
+    "check": {"type": "url_contains", "value": "/tasky/card/update-readme"},
+    "variant_checks": [{"type": "url_contains", "value": "/tasky/card/refactor-extractor"}, {"type": "url_contains", "value": "/tasky/card/collect-training-data"}],
+    "reference": [{"click": ".card:has-text('Update README')"}],
+    "variant_references": [[{"click": ".card:has-text('Refactor extractor')"}], [{"click": ".card:has-text('Collect training data')"}]],
+    "notes": "Easy. Cards are drag-and-drop divs (role=button, aria-roledescription=sortable) whose label mixes chips, title, checklist count and initials; opening one is a client route rendered as an overlay."
+  },
+  {
+    "id": "tasky-add-card",
+    "category": "localhost", "difficulty": 2,
+    "url": "http://localhost:{port}/tasky/",
+    "goal": "add a card 'Write project report' to the To do list",
+    "variants": ["add 'Record demo video' to In progress", "put a new card 'Prepare slides' in the Review column"],
+    "check": {"type": "js", "value": "(b=>b.cards.length===13&&b.cards.some(c=>c.title==='Write project report'&&c.col==='todo'))(JSON.parse(sessionStorage.getItem('tasky_board')||'{\"cards\":[]}'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(b=>b.cards.length===13&&b.cards.some(c=>c.title==='Record demo video'&&c.col==='progress'))(JSON.parse(sessionStorage.getItem('tasky_board')||'{\"cards\":[]}'))"},
+      {"type": "js", "value": "(b=>b.cards.length===13&&b.cards.some(c=>c.title==='Prepare slides'&&c.col==='review'))(JSON.parse(sessionStorage.getItem('tasky_board')||'{\"cards\":[]}'))"}
+    ],
+    "reference": [{"click": "[data-col='todo'] .add-card-btn"}, {"fill": ["[data-col='todo'] textarea", "Write project report"]}, {"click": "[data-col='todo'] button:has-text('Add card')"}],
+    "variant_references": [
+      [{"click": "[data-col='progress'] .add-card-btn"}, {"fill": ["[data-col='progress'] textarea", "Record demo video"]}, {"click": "[data-col='progress'] button:has-text('Add card')"}],
+      [{"click": "[data-col='review'] .add-card-btn"}, {"fill": ["[data-col='review'] textarea", "Prepare slides"]}, {"click": "[data-col='review'] button:has-text('Add card')"}]
+    ],
+    "notes": "Four identical '+ Add a card' buttons, one per column (pick by the column heading). The composer replaces the button; Enter also adds. Adding twice fails the check (13 cards exactly)."
+  },
+  {
+    "id": "tasky-move-card",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/tasky/",
+    "goal": "move Fix login bug to Done",
+    "variants": ["move the Design login page card to In progress", "send Refactor extractor back to In progress"],
+    "check": {"type": "js", "value": "(b=>{const s=Object.fromEntries(TASKY_SEED.map(c=>[c.id,c.col]));const d=b.cards.filter(c=>s[c.id]!==c.col);return b.cards.length===12&&d.length===1&&d[0].id==='fix-login-bug'&&d[0].col==='done'})(JSON.parse(sessionStorage.getItem('tasky_board')||'{\"cards\":[]}'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(b=>{const s=Object.fromEntries(TASKY_SEED.map(c=>[c.id,c.col]));const d=b.cards.filter(c=>s[c.id]!==c.col);return b.cards.length===12&&d.length===1&&d[0].id==='design-login-page'&&d[0].col==='progress'})(JSON.parse(sessionStorage.getItem('tasky_board')||'{\"cards\":[]}'))"},
+      {"type": "js", "value": "(b=>{const s=Object.fromEntries(TASKY_SEED.map(c=>[c.id,c.col]));const d=b.cards.filter(c=>s[c.id]!==c.col);return b.cards.length===12&&d.length===1&&d[0].id==='refactor-extractor'&&d[0].col==='progress'})(JSON.parse(sessionStorage.getItem('tasky_board')||'{\"cards\":[]}'))"}
+    ],
+    "reference": [{"click": ".card:has-text('Fix login bug')"}, {"select": ["#card-list", "Done"]}, {"click": "[aria-label='Close']"}],
+    "variant_references": [
+      [{"hover": ".card:has-text('Design login page')"}, {"click": ".card:has-text('Design login page') [aria-label='Card actions']"}, {"click": ".actions-menu button:has-text('Move to In progress')"}],
+      [{"click": ".card:has-text('Refactor extractor')"}, {"select": ["#card-list", "In progress"]}, {"click": "[aria-label='Close']"}]
+    ],
+    "notes": "No drag and drop needed: open the card and change the 'In list' select, or use the hover-only 'Card actions' menu. Any other card changing column fails the check."
+  },
+  {
+    "id": "tasky-card-details",
+    "category": "localhost", "difficulty": 4,
+    "url": "http://localhost:{port}/tasky/",
+    "goal": "open API rate limiting, assign it to Riya Singh, add the Backend label and add a checklist item 'Write tests'",
+    "variants": ["open Design login page, assign it to Neha Gupta, add the Bug label and a checklist item 'Mobile layout'", "open Collect training data, assign Aman Verma, label it Research and add the checklist item 'Label 500 pages'"],
+    "check": {"type": "js", "value": "(b=>{const c=b.cards.find(x=>x.id==='api-rate-limiting');return !!c&&c.assignee==='Riya Singh'&&c.labels.includes('Backend')&&c.checklist.some(i=>i.text==='Write tests')})(JSON.parse(sessionStorage.getItem('tasky_board')||'{\"cards\":[]}'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(b=>{const c=b.cards.find(x=>x.id==='design-login-page');return !!c&&c.assignee==='Neha Gupta'&&c.labels.includes('Bug')&&c.labels.includes('Frontend')&&c.checklist.some(i=>i.text==='Mobile layout')})(JSON.parse(sessionStorage.getItem('tasky_board')||'{\"cards\":[]}'))"},
+      {"type": "js", "value": "(b=>{const c=b.cards.find(x=>x.id==='collect-training-data');return !!c&&c.assignee==='Aman Verma'&&c.labels.includes('Research')&&c.checklist.some(i=>i.text==='Label 500 pages')})(JSON.parse(sessionStorage.getItem('tasky_board')||'{\"cards\":[]}'))"}
+    ],
+    "reference": [{"click": ".card:has-text('API rate limiting')"}, {"click": "#assign-btn"}, {"click": ".member-opt:has-text('Riya Singh')"}, {"click": ".label-chip:has-text('Backend')"}, {"fill": ["#checklist-input", "Write tests"]}, {"click": "#checklist-add"}],
+    "variant_references": [
+      [{"click": ".card:has-text('Design login page')"}, {"click": "#assign-btn"}, {"click": ".member-opt:has-text('Neha Gupta')"}, {"click": ".label-chip:has-text('Bug')"}, {"fill": ["#checklist-input", "Mobile layout"]}, {"click": "#checklist-add"}],
+      [{"click": ".card:has-text('Collect training data')"}, {"click": "#assign-btn"}, {"click": ".member-opt:has-text('Aman Verma')"}, {"click": ".label-chip:has-text('Research')"}, {"fill": ["#checklist-input", "Label 500 pages"]}, {"click": "#checklist-add"}]
+    ],
+    "notes": "Six edits in a card overlay: assignee popover of member buttons, label chips that TOGGLE (clicking a label that is already on removes it: variant 1 must keep Frontend), checklist input + Add. Each edit re-renders the overlay."
+  },
+
+  {
+    "id": "helpdesk-search-article",
+    "category": "localhost", "difficulty": 2,
+    "url": "http://localhost:{port}/helpdesk/",
+    "goal": "search the help center for refund and open 'How do I request a refund?'",
+    "variants": ["search for password and open the article Resetting your password", "look up slack in the help center and open Connecting HelpHub to Slack"],
+    "check": {"type": "url_contains", "value": "/helpdesk/articles/request-a-refund"},
+    "variant_checks": [{"type": "url_contains", "value": "/helpdesk/articles/reset-your-password"}, {"type": "url_contains", "value": "/helpdesk/articles/connect-slack"}],
+    "reference": [{"fill": ["#hh-search", "refund"]}, {"press": ["#hh-search", "Enter"]}, {"click": ".art-item a:has-text('How do I request a refund?')"}],
+    "variant_references": [
+      [{"fill": ["#hh-search", "password"]}, {"press": ["#hh-search", "Enter"]}, {"click": ".art-item a:has-text('Resetting your password')"}],
+      [{"fill": ["#hh-search", "slack"]}, {"press": ["#hh-search", "Enter"]}, {"click": ".art-item a:has-text('Connecting HelpHub to Slack')"}]
+    ],
+    "notes": "Search results are a client route with several near matches (e.g. 'password' also finds two-factor and account deletion)."
+  },
+  {
+    "id": "helpdesk-faq",
+    "category": "localhost", "difficulty": 1,
+    "url": "http://localhost:{port}/helpdesk/",
+    "goal": "open the FAQ 'Do you offer student discounts?'",
+    "variants": ["expand the FAQ question 'Is my data backed up?'", "show me the answer to 'Can I use HelpHub offline?'"],
+    "check": {"type": "text_present", "value": "Students get 50% off the Pro plan"},
+    "variant_checks": [{"type": "text_present", "value": "encrypted backups every six hours"}, {"type": "text_present", "value": "keeps working offline"}],
+    "reference": [{"click": "button.faq-q:has-text('Do you offer student discounts?')"}],
+    "variant_references": [[{"click": "button.faq-q:has-text('Is my data backed up?')"}], [{"click": "button.faq-q:has-text('Can I use HelpHub offline?')"}]],
+    "notes": "Easy. Accordion with aria-expanded; only one answer is open at a time, hidden answers are not visible text."
+  },
+  {
+    "id": "helpdesk-browse-articles",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/helpdesk/",
+    "goal": "open three different articles from the Account category",
+    "variants": ["read two articles from the Billing category", "open three Troubleshooting articles one after another"],
+    "check": {"type": "visited_distinct", "value": "/helpdesk/articles/(reset-your-password|change-your-email|enable-two-factor|delete-your-account|update-profile-photo|manage-notifications)(?:$|[?#])", "min": 3},
+    "variant_checks": [
+      {"type": "visited_distinct", "value": "/helpdesk/articles/(request-a-refund|change-your-plan|update-payment-method|download-invoices|cancel-subscription|gst-invoices)(?:$|[?#])", "min": 2},
+      {"type": "visited_distinct", "value": "/helpdesk/articles/(export-data-csv|page-not-loading|sync-issues|browser-support)(?:$|[?#])", "min": 3}
+    ],
+    "reference": [{"click": ".cat-card:has-text('Account')"}, {"click": ".art-item a:has-text('Resetting your password')"}, {"back": true}, {"click": ".art-item a:has-text('Turning on two-factor')"}, {"back": true}, {"click": ".art-item a:has-text('Managing email notifications')"}],
+    "variant_references": [
+      [{"click": ".cat-card:has-text('Billing')"}, {"click": ".art-item a:has-text('How do I request a refund?')"}, {"click": ".related a:has-text('Downloading invoices')"}],
+      [{"click": ".cat-card:has-text('Troubleshooting')"}, {"click": ".art-item a:has-text('The app is not loading')"}, {"back": true}, {"click": ".art-item a:has-text('Fixing sync issues')"}, {"back": true}, {"click": ".art-item a:has-text('Supported browsers')"}]
+    ],
+    "notes": "A repeat task (go back, open the next one); every page change is history.pushState, so 'visited' must count same-document navigations. Related-article links are a shortcut."
+  },
+  {
+    "id": "helpdesk-feedback",
+    "category": "localhost", "difficulty": 3,
+    "url": "http://localhost:{port}/helpdesk/",
+    "goal": "open the article 'Resetting your password' and mark it as not helpful because the steps are outdated",
+    "variants": ["mark the article 'Downloading invoices' as helpful", "tell them 'Connecting HelpHub to Slack' was not helpful because it was hard to understand"],
+    "check": {"type": "js", "value": "(f=>!!f['reset-your-password']&&f['reset-your-password'].helpful===false&&f['reset-your-password'].reason==='Steps are outdated')(JSON.parse(sessionStorage.getItem('helphub_feedback')||'{}'))"},
+    "variant_checks": [
+      {"type": "js", "value": "(f=>!!f['download-invoices']&&f['download-invoices'].helpful===true)(JSON.parse(sessionStorage.getItem('helphub_feedback')||'{}'))"},
+      {"type": "js", "value": "(f=>!!f['connect-slack']&&f['connect-slack'].helpful===false&&f['connect-slack'].reason==='Hard to understand')(JSON.parse(sessionStorage.getItem('helphub_feedback')||'{}'))"}
+    ],
+    "reference": [{"fill": ["#hh-search", "reset password"]}, {"press": ["#hh-search", "Enter"]}, {"click": ".art-item a:has-text('Resetting your password')"}, {"click": "#fb-no"}, {"click": "label:has-text('Steps are outdated')"}, {"click": "button:has-text('Send feedback')"}],
+    "variant_references": [
+      [{"fill": ["#hh-search", "invoices"]}, {"press": ["#hh-search", "Enter"]}, {"click": ".art-item a:has-text('Downloading invoices')"}, {"click": "#fb-yes"}],
+      [{"click": ".cat-card:has-text('Integrations')"}, {"click": ".art-item a:has-text('Connecting HelpHub to Slack')"}, {"click": "#fb-no"}, {"click": "label:has-text('Hard to understand')"}, {"click": "button:has-text('Send feedback')"}]
+    ],
+    "notes": "'Yes' / 'No' are bare buttons after a question sentence; 'No' reveals a second form with a required reason (radios) before 'Send feedback'."
+  },
+  {
+    "id": "helpdesk-widget-ticket",
+    "category": "localhost", "difficulty": 4,
+    "url": "http://localhost:{port}/helpdesk/",
+    "goal": "message support through the chat widget: name Prakash Kumar, email prakash@test.dev, topic Billing, message 'I was charged twice this month'",
+    "variants": ["use the support chat to report an account access problem: name Riya Singh, email riya@test.dev, message 'I cannot log in since yesterday'", "send a Technical issue message from the chat bubble as Aman Verma (aman@test.dev): 'Export to CSV keeps failing'"],
+    "check": {"type": "text_present", "value": "reply to prakash@test.dev about your Billing request", "frames": true},
+    "variant_checks": [
+      {"type": "text_present", "value": "reply to riya@test.dev about your Account access request", "frames": true},
+      {"type": "text_present", "value": "reply to aman@test.dev about your Technical issue request", "frames": true}
+    ],
+    "reference": [{"click": "#launcher"}, {"click": "iframe#hh-widget >> internal:control=enter-frame >> #w-new"}, {"fill": ["iframe#hh-widget >> internal:control=enter-frame >> #w-name", "Prakash Kumar"]}, {"fill": ["iframe#hh-widget >> internal:control=enter-frame >> #w-email", "prakash@test.dev"]}, {"select": ["iframe#hh-widget >> internal:control=enter-frame >> #w-topic", "Billing"]}, {"fill": ["iframe#hh-widget >> internal:control=enter-frame >> #w-msg", "I was charged twice this month"]}, {"click": "iframe#hh-widget >> internal:control=enter-frame >> button[type=submit]"}],
+    "variant_references": [
+      [{"click": "#launcher"}, {"click": "iframe#hh-widget >> internal:control=enter-frame >> #w-new"}, {"fill": ["iframe#hh-widget >> internal:control=enter-frame >> #w-name", "Riya Singh"]}, {"fill": ["iframe#hh-widget >> internal:control=enter-frame >> #w-email", "riya@test.dev"]}, {"select": ["iframe#hh-widget >> internal:control=enter-frame >> #w-topic", "Account access"]}, {"fill": ["iframe#hh-widget >> internal:control=enter-frame >> #w-msg", "I cannot log in since yesterday"]}, {"click": "iframe#hh-widget >> internal:control=enter-frame >> button[type=submit]"}],
+      [{"click": "#launcher"}, {"click": "iframe#hh-widget >> internal:control=enter-frame >> #w-new"}, {"fill": ["iframe#hh-widget >> internal:control=enter-frame >> #w-name", "Aman Verma"]}, {"fill": ["iframe#hh-widget >> internal:control=enter-frame >> #w-email", "aman@test.dev"]}, {"select": ["iframe#hh-widget >> internal:control=enter-frame >> #w-topic", "Technical issue"]}, {"fill": ["iframe#hh-widget >> internal:control=enter-frame >> #w-msg", "Export to CSV keeps failing"]}, {"click": "iframe#hh-widget >> internal:control=enter-frame >> button[type=submit]"}]
+    ],
+    "notes": "The chat opens from an icon-only launcher; the form is inside a CROSS-ORIGIN iframe (127.0.0.1 inside a localhost page), behind a 'Send us a message' step. Only frame text proves success (frames=true). Selectors use Playwright's frame-entering syntax (iframe#hh-widget >> internal:control=enter-frame >> ...)."
+  }
+]

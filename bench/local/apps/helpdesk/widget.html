@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>HelpHub support chat</title>
+  <!-- Loaded in a CROSS-ORIGIN iframe by the help center (127.0.0.1 vs localhost), like Intercom or Zendesk. -->
+  <link rel="stylesheet" href="/_kit/kit.css">
+  <style>
+    :root { --accent: #7c3aed; --accent-dark: #6d28d9; }
+    html, body { height: 100%; background: #fff; }
+    .w { display: flex; flex-direction: column; height: 100%; }
+    .w-head { background: var(--accent); color: #fff; padding: 14px 16px; display: flex; align-items: flex-start; gap: 8px; }
+    .w-head h1 { color: #fff; font-size: 16px; margin: 0; }
+    .w-head p { margin: 2px 0 0; opacity: .85; font-size: 12px; }
+    .w-head .icon-btn { color: #fff; margin-left: auto; }
+    .w-body { flex: 1; overflow: auto; padding: 14px 16px; }
+    .bubble { background: #f3f0ff; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+    .opt { display: block; width: 100%; text-align: left; margin-bottom: 8px; }
+    .field input, .field select, .field textarea { width: 100%; }
+    .ok { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 12px; }
+    .w-foot { padding: 8px 16px; font-size: 11px; color: #9ca3af; border-top: 1px solid #f1f1f1; }
+  </style>
+</head>
+<body>
+  <div class="w">
+    <div class="w-head"><div><h1>HelpHub Support</h1><p>We usually reply within a day</p></div>
+      <button type="button" class="icon-btn" id="w-close" aria-label="Close chat">&times;</button></div>
+    <div class="w-body" id="w-body"></div>
+    <div class="w-foot">Powered by HelpHub Chat</div>
+  </div>
+  <script>
+    (function () {
+      'use strict';
+      var ticket = 4821;
+      var body = document.getElementById('w-body');
+      var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+      document.getElementById('w-close').addEventListener('click', function () { parent.postMessage({ type: 'hh-close' }, '*'); });
+      function start() {
+        body.innerHTML = '<div class="bubble">Hi there! How can we help?</div>' +
+          '<button type="button" class="btn opt" id="w-new">Send us a message</button>' +
+          '<button type="button" class="btn opt" id="w-docs">Search our help articles</button>' +
+          '<p class="muted small" id="w-docs-hint" hidden>Use the search box on the help center page behind this chat.</p>';
+        document.getElementById('w-new').addEventListener('click', form);
+        document.getElementById('w-docs').addEventListener('click', function () { document.getElementById('w-docs-hint').hidden = false; });
+      }
+      function form() {
+        body.innerHTML = '<form id="w-form" novalidate>' +
+          '<div class="field"><label for="w-name">Your name</label><input type="text" id="w-name" autocomplete="name"></div>' +
+          '<div class="field"><label for="w-email">Email</label><input type="email" id="w-email" autocomplete="email"></div>' +
+          '<div class="field"><label for="w-topic">Topic</label><select id="w-topic"><option value="">Choose a topic</option>' +
+          '<option>General question</option><option>Billing</option><option>Technical issue</option><option>Account access</option></select></div>' +
+          '<div class="field"><label for="w-msg">Message</label><textarea id="w-msg" placeholder="Describe your issue"></textarea></div>' +
+          '<div class="form-error" id="w-err" hidden></div>' +
+          '<button type="submit" class="btn btn-primary">Send message</button> <button type="button" class="btn-link" id="w-back">Back</button></form>';
+        document.getElementById('w-back').addEventListener('click', start);
+        document.getElementById('w-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          var name = document.getElementById('w-name').value.trim();
+          var email = document.getElementById('w-email').value.trim();
+          var topic = document.getElementById('w-topic').value;
+          var msg = document.getElementById('w-msg').value.trim();
+          var errs = [];
+          if (!name) errs.push('Tell us your name.');
+          if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) errs.push('Enter a valid email so we can reply.');
+          if (!topic) errs.push('Choose a topic.');
+          if (msg.length < 10) errs.push('Please describe your issue (at least 10 characters).');
+          var box = document.getElementById('w-err');
+          if (errs.length) { box.innerHTML = errs.map(esc).join('<br>'); box.hidden = false; return; }
+          var id = 'HD-' + (ticket++);
+          body.innerHTML = '<div class="bubble">' + esc(msg) + '</div><div class="ok"><b>Thanks, ' + esc(name) + '!</b> Ticket ' + id + ' is open. ' +
+            'We\'ll reply to ' + esc(email) + ' about your ' + esc(topic) + ' request within 24 hours.</div>' +
+            '<p><button type="button" class="btn-link" id="w-again">Start another conversation</button></p>';
+          document.getElementById('w-again').addEventListener('click', start);
+        });
+      }
+      start();
+    })();
+  </script>
+</body>
+</html>
