@@ -121,6 +121,16 @@ class Runtime:
             elements = extract(page)
         if not elements:
             return {"status": "defer", "reason": "no interactive elements on the page"}
+        if self.laya is not None:
+            hit = self.exact_match(command, elements)
+            if hit is not None:
+                op, el = hit
+                value = value_from(command) if op in ("TYPE", "SELECT") else ""
+                return {"command": command, "status": "act", "op": op, "value": value, "element": el,
+                        "confidence": 1.0, "model": "exact", "model_ms": 0, "elements_on_page": len(elements),
+                        "elements_scored": 0, "top": [(el, 1.0)], "ranking": [(el, 1.0)], "p_op": 1.0,
+                        "top_logit": 99.0, "mismatch": False, "p_done": None, "p_none": None,
+                        "reason": "exact label match"}
         lines = element_lines(elements)
         idx = list(range(len(elements)))
         k = LAYA_SHORTLIST_K if self.laya is not None else SHORTLIST_K
@@ -184,6 +194,31 @@ class Runtime:
             else:
                 result["reason"] = "not sure enough"
         return result
+
+    @staticmethod
+    def exact_match(command: str, elements) -> tuple | None:
+        """RESEARCH E34: the command names a label that exactly ONE element has (or several copies that lead to the
+        same place) with a fitting role -> that element, no model needed. (op, element) or None."""
+        m = re.match(r"\s*(click|open|type|select)\s+(.+)$", command, re.I | re.S)
+        if not m or os.environ.get("DOMPILOT_EXACT", "1") == "0":
+            return None
+        verb, rest = m.group(1).lower(), m.group(2)
+        if verb == "type":
+            parts = re.split(r"\s+into\s+", rest, maxsplit=1, flags=re.I)
+            target, op, roles = (parts[1] if len(parts) == 2 else ""), "TYPE", {"input"}
+        elif verb == "select":
+            parts = re.split(r"\s+from\s+", rest, maxsplit=1, flags=re.I)
+            target, op, roles = (parts[1] if len(parts) == 2 else ""), "SELECT", {"select"}
+        else:
+            target, op, roles = rest, "CLICK", None                 # anything but a text field
+        norm = lambda s: " ".join(s.lower().split()).strip(' "')     # noqa: E731
+        t = norm(target)
+        if not t or t in ("the search box", "search box"):
+            return None
+        hits = [e for e in elements if norm(e.label) == t and (e.role in roles if roles else e.role != "input")]
+        if not hits or len({e.href or f"#{e.index}" for e in hits}) != 1:
+            return None
+        return op, hits[0]
 
     def _decide_laya(self, page, command: str, elements, sub) -> dict:
         """Laya (laya-browser) picks the element: one pass over the shortlisted elements. If the command
