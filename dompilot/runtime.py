@@ -346,32 +346,127 @@ class Runtime:
         el, op, value = result["element"], result["op"], result["value"]
         loc = locate(page, el)                         # in its frame; wakes a video player (E31)
         loc.scroll_into_view_if_needed(timeout=5000)
-        if op == "CLICK":
-            loc.click(timeout=5000)
-        elif op == "TYPE":
-            loc.fill(value, timeout=5000)
-            if result.get("press_enter"):              # plan language `search`: type + Enter
-                before = page.url
-                loc.press("Enter", timeout=5000)
-                try:                                   # search pages change address, then render
-                    page.wait_for_url(lambda u: u != before, timeout=8000)    # lazily (YouTube):
-                except Exception:                      # wait for both (RESEARCH E21)
-                    pass
-                page.wait_for_timeout(1500)
-        elif op == "SELECT":
+        # RESEARCH E36: note what the action starts in the page itself - a document request (navigation) and
+        # fetch/XHR calls - so the settle below waits for those and for nothing that was already running
+        main, navs, commits, calls, asked = page.main_frame, [], [], set(), set()
+
+        def on_request(r):
             try:
-                loc.select_option(label=value, timeout=5000)
-            except Exception:                          # option text differs in case/spacing
-                options = loc.evaluate("s => Array.from(s.options || []).map(o => o.label)")
-                match = next((o for o in options if value.lower() in o.lower()), None)
-                if match is None:
-                    raise
-                loc.select_option(label=match, timeout=5000)
+                if r.frame != main:
+                    return
+            except Exception:                          # service-worker requests have no frame
+                return
+            if r.is_navigation_request():
+                navs.append(r)
+            elif r.resource_type in ("fetch", "xhr"):
+                # E36 review: the same call again within one wait (address without its cache-busting query, same
+                # body) is the page polling or reporting progress, not this action: only the first one holds it
+                key = (r.method, r.url.split("?")[0], r.post_data_buffer)
+                if key not in asked:
+                    asked.add(key)
+                    calls.add(r)
+
+        def on_end(r):
+            calls.discard(r)
+        listeners = [("request", on_request), ("requestfinished", on_end), ("requestfailed", on_end),
+                     ("framenavigated", lambda f: f == main and commits.append(len(navs)))]
+        for event, fn in listeners:
+            page.on(event, fn)
         try:
-            page.wait_for_load_state("networkidle", timeout=3000)
-        except Exception:
-            pass                                       # some pages never go quiet
-        page.wait_for_timeout(300)
+            if op == "CLICK":
+                try:
+                    loc.click(timeout=5000)
+                except Exception as e:
+                    # E36: an ad overlay or an open dropdown covers the element (demoqa ads, YouTube suggestions)
+                    # and Playwright will not click through it -> click it once like the extension does (actInPage:
+                    # the events of a real click at the element's centre), instead of failing into an LLM patch
+                    if "intercepts pointer events" not in str(e):
+                        raise
+                    try:                               # 2 s, not Playwright's 30 s: the element may be gone
+                        loc.evaluate("""el => { const r = el.getBoundingClientRect();
+                          const o = { bubbles: true, cancelable: true, composed: true, view: window, button: 0,
+                                      clientX: r.x + r.width / 2, clientY: r.y + r.height / 2,
+                                      pointerType: 'mouse', pointerId: 1, isPrimary: true };
+                          el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', o));
+                          el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', o));
+                          el.dispatchEvent(new MouseEvent('click', o)); }""", timeout=2000)
+                    except Exception:                  # re-rendered meanwhile (it lost its stamp): the planner
+                        raise e from None              # gets the click's own error, not the fallback's
+            elif op == "TYPE":
+                loc.fill(value, timeout=5000)
+                if result.get("press_enter"):          # plan language `search`: type + Enter
+                    before = page.url
+                    loc.press("Enter", timeout=5000)
+                    try:                               # search pages change address, then render
+                        page.wait_for_url(lambda u: u != before, timeout=8000)    # lazily (YouTube):
+                    except Exception:                  # wait for both (RESEARCH E21)
+                        pass
+                    page.wait_for_timeout(1500)
+            elif op == "SELECT":
+                try:
+                    loc.select_option(label=value, timeout=5000)
+                except Exception:                      # option text differs in case/spacing
+                    options = loc.evaluate("s => Array.from(s.options || []).map(o => o.label)")
+                    match = next((o for o in options if value.lower() in o.lower()), None)
+                    if match is None:
+                        raise
+                    loc.select_option(label=match, timeout=5000)
+            if os.environ.get("DOMPILOT_SETTLE") == "networkidle":     # the wait before E36, for A/B runs
+                try:
+                    page.wait_for_load_state("networkidle", timeout=3000)
+                except Exception:
+                    pass                               # some pages never go quiet
+                page.wait_for_timeout(300)
+            else:
+                # E36: settle = the navigation this action started has loaded, then no DOM mutation and no busy
+                # spinner on screen for 300 ms, with none of this action's fetch/XHR calls open; at most 3 s.
+                # The old wait (networkidle <= 3 s, then 300 ms) waited for silence on every new page.
+                # E36 review: the page's own live parts do not count. An element that already changed twice in
+                # this wait is a clock (a countdown, a player's time, a carousel, a poller's output); after 1 s no
+                # DOM change holds the wait, only a spinner on screen does (many elements changing, animations).
+                end = time.monotonic() + 3.0
+                while (left := end - time.monotonic()) > 0:
+                    nav_open = len(navs) > (commits[-1] if commits else 0) and navs[-1].failure is None
+                    if nav_open or calls:
+                        page.wait_for_timeout(50)
+                        continue
+                    seen = len(navs)
+                    try:
+                        page.wait_for_load_state("load", timeout=max(1, int(left * 1000)))
+                        page.evaluate("""([quiet, cap, domCap]) => new Promise((done) => {
+                          const busy = () => [...document.querySelectorAll('[aria-busy="true"], .loading, .loader, '
+                              + '[class*="spinner"], [role="progressbar"]:not([aria-valuenow])')].some((e) => {
+                            // shown on screen, not a number input's arrows. E36 review: a loader faded out (opacity
+                            // 0, also on a parent) or 0 high is not shown. aria-hidden says nothing: visible spinners
+                            // carry it on purpose (Bootstrap's spinner-border, Font Awesome's fa-spinner)
+                            const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+                            return !e.matches('input, select, textarea') && r.width > 1 && r.height > 1 && r.bottom > 0
+                              && r.top < innerHeight && s.visibility !== 'hidden' && s.opacity !== '0'
+                              && (!e.checkVisibility || e.checkVisibility({ opacityProperty: true })); });
+                          const t0 = performance.now(), changes = new Map();     // element -> times it changed
+                          let t = 0;
+                          const finish = () => { obs.disconnect(); clearTimeout(t); clearTimeout(stop); done(); };
+                          const arm = () => { clearTimeout(t); t = setTimeout(() => (busy() ? arm() : finish()), quiet); };
+                          const obs = new MutationObserver((records) => {
+                            let fresh = false;
+                            for (const n of new Set(records.map((m) => m.target))) {
+                              const k = changes.get(n) || 0;
+                              changes.set(n, k + 1);
+                              fresh = fresh || k < 2;
+                            }
+                            if (fresh && performance.now() - t0 < domCap) arm();
+                          });
+                          obs.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+                          const stop = setTimeout(finish, cap);
+                          arm(); })""", [300, int(left * 1000), 1000])
+                    except Exception:                  # a navigation replaced the page meanwhile: look again
+                        page.wait_for_timeout(50)
+                        continue
+                    if len(navs) == seen and not calls:
+                        break
+        finally:
+            for event, fn in listeners:
+                page.remove_listener(event, fn)
         role = REPR_ROLE.get(el.role, el.role)
         self.history.append(f"[{role}] {el.label} -> {op}" + (f": {value}" if op != "CLICK" else ""))
 
