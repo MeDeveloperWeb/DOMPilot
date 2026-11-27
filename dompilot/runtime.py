@@ -83,6 +83,23 @@ def is_laya(ckpt) -> bool:
     return Path(ckpt).is_dir() and (Path(ckpt) / "model.safetensors").exists()
 
 
+# RESEARCH E36: the no-overlap defer's score - as low as a masked option in Laya's head, so every score gate
+# (act_logit, found_logit) reads it as "not on the page". Finite: results are sent as JSON (-inf is not JSON).
+NO_OVERLAP_LOGIT = -1e4
+
+
+def laya_stats(path: str, r: dict | None = None, model=None) -> dict:
+    """RESEARCH E36: what one decision cost Laya, for interpreter stats and run traces. path: exact / no-overlap
+    (no model call) / model / cache (every forward pass answered from Laya's cache). r: laya_adapter.decide's result."""
+    r = r or {}
+    if path == "model" and r.get("passes") and r.get("cached") == r.get("passes"):
+        path = "cache"
+    return {"laya_path": path, "laya_ms": r.get("ms", 0), "laya_questions": r.get("questions", 0),
+            "laya_seqs": r.get("seqs", 0), "laya_passes": r.get("passes", 0), "laya_tokens_sum": r.get("tokens_sum", 0),
+            "laya_tokens_max": r.get("tokens_max", 0), "laya_cached": r.get("cached", 0),
+            "laya_short": bool(r.get("short", False)), "laya_int8": bool(getattr(model, "int8", False))}
+
+
 class Runtime:
     def __init__(self, ckpt: Path = DEFAULT_CKPT, target_error: str = "0.05", int8: bool = False):
         ckpt = Path(ckpt)
@@ -130,7 +147,7 @@ class Runtime:
                         "confidence": 1.0, "model": "exact", "model_ms": 0, "elements_on_page": len(elements),
                         "elements_scored": 0, "top": [(el, 1.0)], "ranking": [(el, 1.0)], "p_op": 1.0,
                         "top_logit": 99.0, "mismatch": False, "p_done": None, "p_none": None,
-                        "reason": "exact label match"}
+                        "reason": "exact label match", **laya_stats("exact", model=self.laya)}
         lines = element_lines(elements)
         idx = list(range(len(elements)))
         k = LAYA_SHORTLIST_K if self.laya is not None else SHORTLIST_K
@@ -225,6 +242,10 @@ class Runtime:
         names its operation (plan language always does), only that operation's target question is asked.
         Laya writes no values: TYPE / SELECT values are read from the command (laya_adapter.value_from)."""
         hint = op_of(command)
+        rest = re.sub(r"^\s*\S+", "", command)
+        asked = words(rest)
+        if hint == "CLICK" and asked and self._shares_no_word(rest, sub):
+            return self._defer_no_overlap(command, elements, sub)
         url, title, text = self.page_url, self.page_title, self.page_text
         if page is not None:
             try:
@@ -232,8 +253,10 @@ class Runtime:
                 text = page.inner_text("body", timeout=3000)
             except Exception:
                 pass
+        # RESEARCH E36 A/B: DOMPILOT_LAYA_SHORT=1 / 0 forces the request without / with the rules text
+        short = {"1": True, "0": False}.get(os.environ.get("DOMPILOT_LAYA_SHORT", ""))
         r = laya_decide(self.laya, [(e.role, e.label) for e in sub], command, self.history,
-                        url=url, title=title, text=" ".join(text.split()), op_hint=hint)
+                        url=url, title=title, text=" ".join(text.split()), op_hint=hint, short=short)
         probs = r["elem_p"]
         order = sorted(range(len(sub)), key=lambda j: -probs[j])
         result = {"command": command, "threshold": round(self.tau, 3), "elements_on_page": len(elements),
@@ -241,7 +264,7 @@ class Runtime:
                   "top": [(sub[j], round(probs[j], 3)) for j in order[:3]],
                   "ranking": [(sub[j], probs[j]) for j in order],          # already includes p(op)
                   "p_op": 1.0, "p_op_laya": r["p_op"], "top_logit": round(r["top_logit"], 3),
-                  "p_done": None, "p_none": None}
+                  "p_done": None, "p_none": None, **laya_stats("model", r, self.laya)}
         if r["target"] is None:                                # laya: DONE / BLOCKED / WAIT / SCROLL_*
             result.update(op=r["op"], value="", element=sub[order[0]], confidence=round(r["p_op"], 3),
                           status="done" if r["op"] == "DONE" else "defer",
@@ -256,7 +279,6 @@ class Runtime:
         result.update(op=op, value=value, element=el, confidence=round(confidence, 3))
         # RESEARCH E28: Laya is a policy ("advance the goal"), not a finder: after a failed login,
         # "open shopping cart" clicked Login at 0.95. A click command must share a word with the label.
-        asked = words(re.sub(r"^\s*\S+", "", command))
         result["mismatch"] = bool(hint == "CLICK" and asked and not asked & words(el.label))
         if result["mismatch"]:
             result["status"] = "defer"
@@ -282,6 +304,30 @@ class Runtime:
             else:
                 result["reason"] = "not sure enough"
         return result
+
+    @staticmethod
+    def _shares_no_word(asked_text: str, sub) -> bool:
+        """RESEARCH E36: no candidate label shares a word with the CLICK's asked words -> the word guard (E28) refuses
+        whatever Laya picks, so the defer is known before the model runs (that run cost 4-11 s on big pages: with no
+        overlap there is no shortlist and every element is scored in chunks). Checked on every element of sub with
+        the guard's words() minus "it": plan_lang._found's own word check keeps "it", and a skip must be "not found"
+        there too. Pages with only <select>s keep the model: there Laya picks the operation itself."""
+        if os.environ.get("DOMPILOT_NOOVERLAP", "1") == "0" or not any(e.role != "select" for e in sub):
+            return False
+        both = lambda s: {w for w in re.findall(r"[a-z0-9]+", s.lower()) if w not in STOP_WORDS - {"it"}}  # noqa: E731
+        asked = both(asked_text)
+        return not any(asked & both(e.label) for e in sub)
+
+    def _defer_no_overlap(self, command: str, elements, sub) -> dict:
+        """The result the model path gives for such a CLICK (status defer, mismatch), with a score below every gate:
+        plan_lang._found says no, _next / _near / _act fail the same way, _near's anchor falls back to page text."""
+        return {"command": command, "threshold": round(self.tau, 3), "elements_on_page": len(elements),
+                "elements_scored": 0, "model_ms": 0, "model": "laya",
+                "top": [(e, 0.0) for e in sub[:3]], "ranking": [(e, 0.0) for e in sub],
+                "p_op": 1.0, "p_op_laya": 1.0, "top_logit": NO_OVERLAP_LOGIT, "p_done": None, "p_none": None,
+                "op": "CLICK", "value": "", "element": sub[0], "confidence": 0.0, "mismatch": True, "status": "defer",
+                "reason": "no element on the page shares a word with the command",
+                **laya_stats("no-overlap", model=self.laya)}
 
     def decide_on(self, command: str, element) -> dict:
         """Slow path: the planner chose the element itself (after a defer).
