@@ -2,7 +2,7 @@ r"""
 Phase 8: the plan language. The LLM writes a short program, this runtime runs it, DOMPilot
 does every action. Spec: docs/plan-language.md.
 
-    parse(text)            -> list[Stmt]          (strict grammar; never exec'd)
+    parse(text)            -> list[Stmt]          (strict grammar, obvious slips corrected - E36; never exec'd)
     Interpreter(...).run() -> result dict         (loops, memory, exceptions -> LLM patch)
 
 The interpreter talks to the browser and to the LLM only through two small interfaces,
@@ -81,6 +81,7 @@ model runs every line in ~0.1 s and remembers which elements it already used."""
 class Stmt:
     kind: str                      # search click open type select click_next open_next do
                                    # if_found repeat back report done pick
+                                   # (fail: internal only, a `do` expansion's failed check - drop_reports)
     args: list = field(default_factory=list)
     body: list = field(default_factory=list)
     orelse: list = field(default_factory=list)
@@ -103,8 +104,9 @@ PATTERNS = [
     ("type", re.compile(rf"^type\s+{STR}\s+into\s+{STR}$")),
     ("select", re.compile(rf"^select\s+{STR}\s+from\s+{STR}$")),
     ("do", re.compile(rf"^do\s+{STR}$")),
-    ("if_found", re.compile(rf"^if\s+found\s+{STR}\s*:$")),
-    ("if_text", re.compile(rf"^if\s+text\s+{STR}\s*:$")),
+    # `if text "A" or text "B":` = any of them (E36: the planner wrote it, and it was a parse retry)
+    ("if_found", re.compile(rf"^if\s+found\s+{STR}(?:\s+or\s+(?:found\s+)?{STR})*\s*:$")),
+    ("if_text", re.compile(rf"^if\s+text\s+{STR}(?:\s+or\s+(?:text\s+)?{STR})*\s*:$")),
     ("else", re.compile(r"^else\s*:$")),
     ("repeat", re.compile(r"^repeat\s+(\d+)\s*:$")),
     ("back", re.compile(r"^go\s+back$")),
@@ -114,6 +116,8 @@ PATTERNS = [
     ("pick", re.compile(rf"^pick\s+(\d+)\s+{STR}$")),
 ]
 BLOCKS = {"if_found", "if_text", "else", "repeat"}
+ACTIONS = {"search", "click", "open", "click_near", "open_near", "type", "select", "click_next", "open_next",
+           "next_result", "back", "pick"}                  # statements that change the page
 
 
 def _unescape(s: str) -> str:
@@ -137,42 +141,172 @@ def _strip_comment(line: str) -> str:
     return "".join(out).rstrip()
 
 
-def _parse_line(text: str, line_no: int) -> Stmt:
+def _match(text: str, line_no: int) -> Stmt | None:
     for kind, pat in PATTERNS:
         m = pat.match(text)
         if m:
-            # numbers only where the grammar has a bare number (repeat N, pick N); quoted text stays
-            # text even if it is digits - `click "1"` (a cart badge) crashed before (RESEARCH E19)
-            args = [int(g) if (kind in ("repeat", "pick") and k == 0) else _unescape(g)
-                    for k, g in enumerate(m.groups())]
+            if kind in ("if_found", "if_text"):
+                args = [_unescape(g) for g in re.findall(STR, text)]      # one or more (any of)
+            else:
+                # numbers only where the grammar has a bare number (repeat N, pick N); quoted text stays
+                # text even if it is digits - `click "1"` (a cart badge) crashed before (RESEARCH E19)
+                args = [int(g) if (kind in ("repeat", "pick") and k == 0) else _unescape(g)
+                        for k, g in enumerate(m.groups())]
             if kind == "repeat" and not 1 <= args[0] <= MAX_REPEAT:
                 raise PlanError(f"line {line_no}: repeat must be 1..{MAX_REPEAT}")
             return Stmt(kind, args, line=line_no, src=text)
-    raise PlanError(f"line {line_no}: not a statement of the plan language: {text!r}")
+    return None
 
 
-def parse(text: str) -> list[Stmt]:
+def _parse_line(text: str, line_no: int, fixes: list | None = None) -> Stmt:
+    st = _match(text, line_no)
+    if st is None:
+        fixed = _lenient(text)
+        st = _match(fixed, line_no) if fixed else None
+        if st is None:
+            raise PlanError(f"line {line_no}: not a statement of the plan language: {text!r}")
+        if fixes is not None:
+            fixes.append((line_no, text, fixed))
+    return st
+
+
+# ---- E36: obvious slips are corrected instead of costing a whole LLM re-call (audit: 15 parse retries
+# in 103 logged runs). Each rule turns a line into a strict statement; a line still unclear stays an error.
+ROLE_WORD = (r"(?:button|link|field|box|text\s*box|search\s*box|input|icon|tab|menu|drop-?down|item|option|"
+             r"checkbox|card|row|tile|entry|product|element)")
+# no `above`: `near` breaks a tie toward the copy AFTER the anchor (below it), so `above` would pick the
+# opposite of what was written - such a line stays an error and the LLM writes it again (review of E36)
+QUOTED_NEAR = r"(?:for|next\s+to|beside|below|under|underneath|(?:on|in)(?:\s+the)?)"   # + "Y"
+BARE_NEAR = r"(?:next\s+to|beside|below|under|underneath|near)"     # + bare words: "below the password field"
+# a quote left in bare words = mixed quote styles (unclear); an apostrophe inside a word (user's) is not one
+BARE_QUOTE = re.compile(r"[\"\u201c\u201d\u201e\u2018]|(?<!\w)['\u2019]|['\u2019](?!\w)")
+SMART = str.maketrans({"\u201c": '"', "\u201d": '"', "\u201e": '"', "\u2018": "'", "\u2019": "'"})
+SINGLE = re.compile(r"(?<![\w'])'((?:[^'\n]|(?<=\w)'(?=\w))*)'(?![\w'])")   # 'It's Only...' keeps its apostrophe
+HOLE = re.compile(r"\x01(\d+)\x01")
+INLINE = re.compile(rf"^(?P<head>(?:if\s+(?:found|text)\s+{STR}(?:\s+or\s+(?:(?:found|text)\s+)?{STR})*|repeat\s+\d+|"
+                    r"else)\s*:)\s*(?P<rest>\S.*)$")
+
+
+def _fix_quotes(line: str) -> str:
+    """Smart and single quotes -> double quotes; only on lines without straight double quotes (mixed = unclear).
+    Runs before comments are cut, so a '#' inside 'C#' stays text."""
+    if '"' in line:
+        return line
+    line = line.translate(SMART)
+    if '"' in line:
+        return line
+    return SINGLE.sub(lambda m: q(m.group(1)), line)
+
+
+def _mask(text: str) -> tuple[str, list[str]] | None:
+    """Quoted strings -> \\x01N\\x01, so the rules below never look inside quotes. None if a quote is unpaired."""
+    strs: list[str] = []
+
+    def hole(m):
+        strs.append(m.group(0))
+        return f"\x01{len(strs) - 1}\x01"
+    masked = re.sub(STR, hole, text)
+    return None if '"' in masked else (masked, strs)
+
+
+def _bare(words: str) -> str | None:
+    """Unquoted anchor / field words -> a label, if they are short and not prose."""
+    w = re.sub(rf"\s+{ROLE_WORD}$", "", re.sub(r"^the\s+", "", words.strip(), flags=re.I), flags=re.I)
+    toks = w.split()
+    if not 1 <= len(toks) <= 4 or {t.lower() for t in toks} & {"and", "then", "or", "if", "else"}:
+        return None
+    # `type "tom" into 'Username'`: _fix_quotes skips a line with a straight double quote, so the single
+    # quotes reached the label ("'Username'") - no exact-label match, no anchor text found (review of E36)
+    return None if BARE_QUOTE.search(w) else w
+
+
+def _lenient(text: str) -> str | None:
+    masked = _mask(text)
+    if masked is None:
+        return None
+    t, strs = masked
+    t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"\s*[.;,]+$", "", t)                                    # done "ok".
+    t = re.sub(r"^[A-Za-z]+", lambda m: m.group(0).lower(), t)            # Click "Login"
+    if re.match(r"(if|repeat|else)\b", t):
+        t = t.rstrip(" :") + ":"                                          # if found "x"  (no colon)
+        t = re.sub(r"^repeat (\d+) times?:$", r"repeat \1:", t)
+        # `if found "Remove" near "Bike Light":` - `if found` has no anchor form; the label alone is checked
+        t = re.sub(rf"^(if found \x01\d+\x01) (?:near|{QUOTED_NEAR}) \x01\d+\x01:$", r"\1:", t)
+    else:
+        t = t.rstrip(" :")                                                # click "Login":
+    t = re.sub(r"^(click|open) (?:on )?(?:the )?(?=\x01)", r"\1 ", t)    # click on the "Login" button
+    t = re.sub(r" (into|from) the (?=\x01)", r" \1 ", t)                 # into the "Username" field
+    t = re.sub(rf"(\x01\d+\x01) {ROLE_WORD}(?= |:|$)", r"\1", t, flags=re.I)   # "Login" button
+    t = re.sub(rf"^(click|open) (\x01\d+\x01) {QUOTED_NEAR} (\x01\d+\x01)$", r"\1 \2 near \3", t, flags=re.I)
+    m = (re.match(rf"^(click|open) (\x01\d+\x01) {BARE_NEAR} ([^\x01:]+)$", t, re.I)
+         or re.match(r"^(type|select) (\x01\d+\x01) (?:into|from) ([^\x01:]+)$", t))
+    if m:                                                                 # below the password field
+        w = _bare(m.group(3))
+        if w is None:
+            return None
+        strs.append(q(w))
+        sep = "near" if m.group(1) in ("click", "open") else ("into" if m.group(1) == "type" else "from")
+        t = f"{m.group(1)} {m.group(2)} {sep} \x01{len(strs) - 1}\x01"
+    return HOLE.sub(lambda h: strs[int(h.group(1))], t)
+
+
+def _split_inline(text: str) -> list[tuple[int, str]]:
+    """`if text "x": done "a" else: report "b"` on one line (E23) -> the block rows it means (extra indent, text)."""
+    m = INLINE.match(text)
+    if not m:
+        return [(0, text)]
+    head, rest = m.group("head"), m.group("rest")
+    masked = _mask(rest)
+    if masked is None:
+        return [(0, text)]
+    e = re.search(r"\s+else\s*:\s*", masked[0])
+    if e is None:
+        return [(0, head), (4, rest)]
+    a, b = (HOLE.sub(lambda h: masked[1][int(h.group(1))], s).strip()
+            for s in (masked[0][:e.start()], masked[0][e.end():]))
+    return [(0, head), (4, a), (0, "else:"), (4, b)] if a and b else [(0, text)]
+
+
+def parse(text: str, fixes: list | None = None) -> list[Stmt]:
+    """fixes: gets (line number, as written, as read) for every corrected line (E36)."""
     rows = []                                           # (indent, line_no, text)
     for n, raw in enumerate(text.replace("\t", "    ").splitlines(), 1):
-        body = _strip_comment(raw)
-        if body.strip():
-            rows.append((len(body) - len(body.lstrip(" ")), n, body.strip()))
-    stmts, i = _parse_block(rows, 0, rows[0][0] if rows else 0)
+        line = _fix_quotes(raw)
+        body = _strip_comment(line)
+        if not body.strip():
+            continue
+        indent = len(body) - len(body.lstrip(" "))
+        parts = _split_inline(body.strip())
+        # a quote fixed only inside the comment is not a fix of the statement (parse_fixes is a metric)
+        if fixes is not None and (body != _strip_comment(raw) or len(parts) > 1):
+            fixes.append((n, raw.strip(), " / ".join(p for _, p in parts)))
+        rows += [(indent + extra, n, part) for extra, part in parts]
+    stmts, i = _parse_block(rows, 0, rows[0][0] if rows else 0, fixes)
     if i != len(rows):
         raise PlanError(f"line {rows[i][1]}: unexpected indentation")
     return stmts
 
 
-def _parse_block(rows, i, indent):
+def _parse_block(rows, i, indent, fixes=None):
     out = []
     while i < len(rows) and rows[i][0] == indent:
         _, n, text = rows[i]
-        st = _parse_line(text, n)
+        st = _parse_line(text, n, fixes)
         i += 1
         if st.kind in BLOCKS:
             if i >= len(rows) or rows[i][0] <= indent:
                 raise PlanError(f"line {n}: '{text}' needs an indented block under it")
-            st.body, i = _parse_block(rows, i, rows[i][0])
+            st.body, i = _parse_block(rows, i, rows[i][0], fixes)
+        elif i < len(rows) and indent < rows[i][0] < indent + 4:
+            # E36: 1-3 spaces too many under a line that opens no block is a misalignment (e19b: a patch's
+            # `done` indented by 3), so that run of lines moves back; a full step (4+) may be a lost header
+            base, j = rows[i][0], i
+            while j < len(rows) and rows[j][0] >= base:
+                rows[j] = (rows[j][0] - (base - indent),) + rows[j][1:]
+                j += 1
+            if fixes is not None:
+                fixes.append((rows[i][1], rows[i][2], "(indentation)"))
         if st.kind == "else":
             if not out or out[-1].kind not in ("if_found", "if_text") or out[-1].orelse:
                 raise PlanError(f"line {n}: 'else:' must follow an 'if found' or 'if text' block")
@@ -280,9 +414,22 @@ class Interpreter:
         self.acted: list[tuple] = []                   # (url, command, role, label, nth, how) of each action
         self.examples: list[dict] = []                 # executor training examples (memory.log_training)
         self._pages_seen: set[str] = set()
+        self._last = ""                                # kind of the statement that ran last (E36: go back)
+        # every corrected line, as written and as read: an MCP caller sees how its program was read (a corrected
+        # `if found "X" near "Y":` checks X alone - review of E36)
+        self.parse_fixes: list[dict] = []
         self.stats = {"actions": 0, "fast": 0, "slow": 0, "llm_calls": 0, "llm_s": 0.0,
                       "dompilot_ms": 0, "patches": 0, "reports": 0, "expansions": 0, "skill_hits": 0,
-                      "memory_hits": 0}
+                      "memory_hits": 0, "parse_fixes": 0}
+
+    def _parse(self, text: str) -> list[Stmt]:
+        fixes: list = []
+        stmts = parse(text, fixes)
+        for n, before, after in fixes:                    # E36: corrected, not sent back to the LLM
+            self.say(f"  [parse] line {n}: read {before!r} as {after!r}")
+            self.parse_fixes.append({"line": n, "written": before, "read_as": after})
+        self.stats["parse_fixes"] += len({n for n, _, _ in fixes})
+        return stmts
 
     # --- LLM ---------------------------------------------------------------------------
     def _llm(self, kind: str, **kw) -> list[Stmt]:
@@ -305,7 +452,7 @@ class Interpreter:
             self.stats["llm_s"] += time.perf_counter() - t0
             self.say(f"  [LLM {kind}] {text.strip()[:300]}")
             try:
-                return parse(text)
+                return self._parse(text)
             except PlanError as e:
                 if attempt or self.stats["llm_calls"] >= self.max_llm:
                     raise Stop(f"LLM wrote an invalid program twice: {e}")
@@ -323,7 +470,7 @@ class Interpreter:
                 extra = {"known": known} if known else {}
                 self.program = self._llm("write", page=page_text(self.env, els), **extra)
             else:
-                self.program = parse(program_text)
+                self.program = self._parse(program_text)
             self.say("program:\n" + to_text(self.program))
             self._block(self.program)
             status, message = "finished", "program ended without done"
@@ -337,7 +484,7 @@ class Interpreter:
         if self._own_skills:
             save_skills(self.skills)
         return {"status": status, "message": message, "stats": self.stats, "log": self.log,
-                "url": self.env.url, "program": self.effective_program()}
+                "url": self.env.url, "program": self.effective_program(), "parse_fixes": self.parse_fixes}
 
     # --- what actually ran, for the site memory --------------------------------------------
     def _effective(self, stmts: list[Stmt], depth: int = 0) -> list[Stmt]:
@@ -386,13 +533,15 @@ class Interpreter:
 
     def _stmt(self, st: Stmt, ctx: Stmt | None = None) -> list[Stmt] | None:
         k = st.kind
+        prev, self._last = self._last, k
         if k == "repeat":
             for _ in range(st.args[0]):
                 self._block(st.body)
             return None
+        what = " or ".join(f'"{a}"' for a in st.args) if k in ("if_found", "if_text") else ""
         if k == "if_found":
-            found = self._found(st.args[0])
-            self.log.append(f'if found "{st.args[0]}" -> {"yes" if found else "no"}')
+            found = any(self._found(a) for a in st.args)        # any of them (E36)
+            self.log.append(f'if found {what} -> {"yes" if found else "no"}')
             self._block(st.body if found else st.orelse)
             return None
         if k == "if_text":
@@ -401,8 +550,9 @@ class Interpreter:
             if not hasattr(self.env, "text"):
                 raise StepFailed("this browser cannot read page text")
             norm = lambda x: " ".join(x.lower().split())       # noqa: E731
-            shown = norm(st.args[0]) in norm(self.env.text())
-            self.log.append(f'if text "{st.args[0]}" -> {"yes" if shown else "no"}')
+            page = norm(self.env.text())
+            shown = any(norm(a) in page for a in st.args)
+            self.log.append(f'if text {what} -> {"yes" if shown else "no"}')
             self._block(st.body if shown else st.orelse)
             return None
         if k == "back":
@@ -416,6 +566,8 @@ class Interpreter:
             return None
         if k == "done":
             raise Done(st.args[0])
+        if k == "fail":                                   # a `do` expansion's report under its own check
+            raise StepFailed(f"the expansion's own check failed: {st.args[0]}")
         if k == "ask":
             raise AskUser(st.args[0])
         if k == "report":
@@ -429,19 +581,21 @@ class Interpreter:
             return self._pick(st, ctx)
         if k == "search":
             return self._act(f"type {st.args[0]} into the search box", "TYPE", st.args[0], press_enter=True,
-                             want_role="input")
+                             want_role="input", field="search")
         if k in ("click_near", "open_near"):
             return self._near(st)
         if k in ("click", "open"):
             return self._act(f"{k} {st.args[0]}", "CLICK", "")
         if k == "type":
-            return self._act(f"type {st.args[0]} into {st.args[1]}", "TYPE", st.args[0], want_role="input")
+            return self._act(f"type {st.args[0]} into {st.args[1]}", "TYPE", st.args[0], want_role="input",
+                             field=st.args[1])
         if k == "select":
-            return self._act(f"select {st.args[0]} from {st.args[1]}", "SELECT", st.args[0], want_role="select")
+            return self._act(f"select {st.args[0]} from {st.args[1]}", "SELECT", st.args[0], want_role="select",
+                             field=st.args[1])
         if k in ("click_next", "open_next"):
             return self._next(st)
         if k == "next_result":
-            return self._next_result()
+            return self._next_result(after_back=prev == "back")
         raise StepFailed(f"cannot run {st.src!r}")
 
     # --- DOMPilot-backed primitives --------------------------------------------------------
@@ -459,7 +613,7 @@ class Interpreter:
         self.stats["dompilot_ms"] += r.get("model_ms", 0)
         return r, els
 
-    def _act(self, command: str, op: str, value: str, press_enter=False, want_role=None):
+    def _act(self, command: str, op: str, value: str, press_enter=False, want_role=None, field=""):
         el = self._remembered(command, want_role)
         if el is not None:                                # a decision verified on this site before: no model
             self._do_action(el, op, value, press_enter, command, how="memory")
@@ -472,6 +626,11 @@ class Interpreter:
             raise StepFailed(f'DOMPilot is unsure ({r["reason"]}, confidence {r["confidence"]:.2f})')
         if want_role and el.role != want_role:
             raise StepFailed(f'DOMPilot picked a {el.role} "{el.label}", but this needs a {want_role}')
+        # E36 (audit x12): with the field absent, Laya still types into SOME input at ~0.97 (a password into
+        # "Search This Site"); runtime's word check covers clicks only. An exact-label pick needs no check.
+        if field and op in ("TYPE", "SELECT") and r.get("model") != "exact" and not field_fits(field, el.label, op, value):
+            raise StepFailed(f'DOMPilot picked the {el.role} "{el.label[:50]}", which does not look like "{field}" '
+                             "(no shared word) - that field may not be on this page")
         self._do_action(el, op, value, press_enter, command, how=f"DOMPilot {r['confidence']:.2f}")
         self.stats["fast"] += 1
 
@@ -519,12 +678,38 @@ class Interpreter:
                 return None
         raise StepFailed(f'every element matching "{st.args[0]}" was already used in this run')
 
-    def _next_result(self):
+    def _next_result(self, after_back: bool = False):
         """`open next result`: the page's main result list = the group of links that share one
         place in the page structure (Element.path), point to >= 3 different addresses and have
         title-like labels; score = items x average words (books: titles beat the 50 one-word
         categories; YouTube/HN: video/story titles win). Walk it in page order, skipping links
         already opened in this run. No model call - plain page structure."""
+        best, els = self._result_list()
+        if best is None and after_back and hasattr(self.env, "reload"):
+            # E36 (audit: YouTube task 16, x6): after `go back` a single-page app may show the results address
+            # without rendering the list again; patches only repeated this line. Load the page again, once.
+            self.say("  [recover] no result list after go back: loading the page again")
+            self.log.append("reload (no result list after go back)")
+            try:
+                self.env.reload()
+            except Stop:
+                raise
+            except Exception as e:
+                raise StepFailed(f"no result list after go back, and the page did not load again: {type(e).__name__}")
+            best, els = self._result_list()
+        if best is None:
+            raise StepFailed("no result list found on this page (no group of >= 3 title-like links)")
+        for el in sorted(best, key=lambda e: e.index):
+            key = element_key(el, els)
+            if key not in self.used:
+                self.used.add(key)
+                self._do_action(el, "CLICK", "", False, "open next result", how=f"result list ({len(best)} items)")
+                self.stats["fast"] += 1
+                return None
+        raise StepFailed("every item of the result list was already opened in this run")
+
+    def _result_list(self):
+        """(the page's main result list or None, the elements read)."""
         for attempt in range(3):                          # lists often render late (YouTube): look again
             els = self.env.observe()
             groups: dict[str, list] = {}
@@ -547,16 +732,7 @@ class Interpreter:
             if best is not None or not hasattr(self.env, "wait"):
                 break
             self.env.wait(1500)
-        if best is None:
-            raise StepFailed("no result list found on this page (no group of >= 3 title-like links)")
-        for el in sorted(best, key=lambda e: e.index):
-            key = element_key(el, els)
-            if key not in self.used:
-                self.used.add(key)
-                self._do_action(el, "CLICK", "", False, "open next result", how=f"result list ({len(best)} items)")
-                self.stats["fast"] += 1
-                return None
-        raise StepFailed("every item of the result list was already opened in this run")
+        return best, els
 
     def _near(self, st: Stmt):
         """click "<what>" near "<anchor>": for identical elements (6 x "Add to cart"), take the
@@ -699,21 +875,38 @@ class Interpreter:
         if getattr(self.rt, "virtual", False) and self._do_by_dompilot(subgoal):
             return None
         key = f"{urlparse(self.env.url).netloc}|{subgoal.strip().lower()}"
+        staged = None
         if key in self.skills:
             self.stats["skill_hits"] += 1
-            body = parse(self.skills[key])
+            body = drop_reports(parse(self.skills[key]))
             self.say(f'  [skill] reusing "{subgoal}"')
         else:
             self.stats["expansions"] += 1
             els = self.env.observe()
             body = self._llm("expand", subgoal=subgoal, page=page_text(self.env, els))
-            if any(s.kind in ("do", "pick", "report") for s in walk(body)):
+            if any(s.kind in ("do", "pick") for s in walk(body)):
                 raise StepFailed(f'the expansion of "{subgoal}" may only use plain actions')
-            self.skills[key] = to_text(body)
+            # E36 (audit x6): a check like `if found "Remove": done ... else: report ...` made the whole
+            # expansion rejected (a wasted call + a patch). The check is fine; its report never asks the LLM:
+            # dropped, or under an if/else it fails the check (a patch, so the expansion is not stored)
+            n = sum(s.kind == "report" for s in walk(body))
+            body = drop_reports(body)
+            if n:
+                self.say(f'  [do] {n} report line(s) in the expansion: dropped, or a failed check under an if')
+            if not body:
+                raise StepFailed(f'the expansion of "{subgoal}" has no actions, only a report')
+            # a reply with no action (only `done`, or a check that ends in done) says how THIS page is: true
+            # now, not a way to do it later. Stored as written, so a reuse whose check fails is a patch too
+            staged = to_text(body) if any(s.kind in ACTIONS for s in walk(body)) else None
+        patches = self.stats["patches"]
         try:
             self._block(body)
         except Done as d:                                 # the SUB-goal is done, not the task (E32: an
             self.say(f'  [do] "{subgoal}" done: {d}')     # expansion's done ended a run before checkout)
+        # E36: stored only now, after the body ran with no failed line (a Stop or ask skips this). It used to
+        # be stored before it ran, so bodies that failed were reused (audit: 6 of 7 logged reuses did not help)
+        if staged is not None and self.stats["patches"] == patches and _parses(staged):
+            self.skills[key] = staged
         return None
 
     def _do_by_dompilot(self, subgoal: str) -> bool:
@@ -756,6 +949,92 @@ def walk(stmts):
         yield s
         yield from walk(s.body)
         yield from walk(s.orelse)
+
+
+def drop_reports(stmts: list[Stmt], checked: bool = False) -> list[Stmt]:
+    """A `do` expansion whose report lines never call the LLM (E36). Under an if/else a report means the
+    expansion's own check failed, so it becomes an internal `fail` (a patch when reached); dropping it hid
+    that failure and the expansion was stored as if it worked (review of E36). Elsewhere a report is only
+    a request to see the page: dropped, and a block left with nothing to run goes too. A `fail` keeps the
+    report's text as its src, so to_text() stores the check as written and a reuse fails the same way."""
+    out = []
+    for st in stmts:
+        if st.kind == "report":
+            if checked:
+                out.append(replace(st, kind="fail"))
+            continue
+        if st.kind in BLOCKS:
+            inner = checked or st.kind in ("if_found", "if_text")
+            body, orelse = drop_reports(st.body, inner), drop_reports(st.orelse, inner)
+            if not body and not orelse:
+                continue
+            st = replace(st, body=body, orelse=orelse)
+        out.append(st)
+    return out
+
+
+def _parses(text: str) -> bool:
+    try:
+        parse(text)
+        return True
+    except PlanError:                                 # e.g. an `if` whose only branch left is its else
+        return False
+
+
+# E36 (audit x12): the field a TYPE / SELECT names vs the label of the input DOMPilot chose
+FIELD_GENERIC = {"box", "field", "input", "textbox", "textarea", "area", "text", "dropdown", "drop", "down", "menu",
+                 "list", "select", "option", "options", "entry", "form", "here", "your", "my", "enter", "value"}
+# words many different fields share: alone they do not show it is the same field ("full name" vs "Username")
+FIELD_WEAK = {"name", "address", "number", "code", "date", "line", "id"}
+# "contact" (Contact number / Contact no.) is how the bench's Indian forms name the phone field
+FIELD_SYNONYMS = [{"email", "mail"}, {"username", "user", "login"}, {"password", "pass", "passcode"},
+                  {"search", "find", "query", "q", "filter"}, {"phone", "telephone", "mobile", "tel", "contact"}]
+FIELD_STEM = 6             # describe / description: words that start with the same 6+ letters
+
+
+def _runs(words: list[str]) -> set[tuple[str, int]]:
+    """(the letters of a run of 1-3 neighbouring words, how many words): "PIN code" -> pin, code, pincode."""
+    return {("".join(words[i:j]), j - i) for i in range(len(words)) for j in range(i + 1, min(i + 4, len(words) + 1))}
+
+
+def field_fits(field: str, label: str, op: str = "TYPE", value: str = "") -> bool:
+    """Does an input labelled `label` look like the field the command names? A shared word, a 4+ letter word
+    of one inside a word of the other (phone / Telephone), the same stem (describe / Description), the same
+    letters in neighbouring words (pincode / "Enter delivery PIN code"), a synonym (Login / Username,
+    q / search, contact / phone) when neither side also names another kind of field ("Login password" is
+    not the username), or a label made only of the field's words ("Your name" for "full name" - but not
+    "Address" for "email address": email is a field of its own). A <select> whose label lists the option
+    fits. Field words that say nothing ("the field", "dropdown") leave nothing to check (a SELECT of an
+    option that is not there fails in the browser); a label with no words gives nothing to compare and is
+    refused (the patch shows the element list). Replayed on the 37 TYPE/SELECT picks Laya acted on in
+    laya_gates.jsonl: keeps all 26 of the asked field, refuses the 10 TYPEs into another field (the 11th, a
+    SELECT into another dropdown, asks for an option that dropdown does not have)."""
+    norm = lambda s: " ".join(s.lower().split())                                  # noqa: E731
+    if op == "SELECT" and value and norm(value) in norm(label):
+        return True
+    # any letters, not only a-z: a non-ASCII field used to leave "nothing to check" (review of E36)
+    fw, lw = re.findall(r"[^\W_]+", field.lower()), re.findall(r"[^\W_]+", label.lower())
+    want = set(fw) - STOP - FIELD_GENERIC
+    got = set(lw) - STOP
+    if not want:
+        return True
+    strong = (want - FIELD_WEAK) or want
+    if strong & got:
+        return True
+    # the same letters split differently; one side must be 2+ words, else it is a plain shared (weak) word
+    rf, rl = _runs(fw), _runs(lw)
+    if any(len(s) >= 4 and (n > 1 or m > 1) for s, n in rf for t, m in rl if s == t):
+        return True
+    for a in strong - FIELD_WEAK:
+        for b in got - FIELD_WEAK:
+            short, long_ = sorted((a, b), key=len)
+            if (len(short) >= 4 and short in long_) or (len(short) >= FIELD_STEM and a[:FIELD_STEM] == b[:FIELD_STEM]):
+                return True
+    kinds = lambda ws: {i for i, g in enumerate(FIELD_SYNONYMS) if ws & g}      # noqa: E731
+    if kinds(want) and kinds(want) == kinds(got):
+        return True
+    core = got - FIELD_GENERIC
+    return bool(core) and core <= want and not kinds(strong)
 
 
 def load_skills() -> dict:

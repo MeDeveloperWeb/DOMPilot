@@ -49,9 +49,12 @@ Rules:
 - Use do "<sub-goal>" for a small multi-step goal on a page you have not seen; it is expanded once and reused.
 - If the user must act (sign in, captcha, a choice only they can make), use ask "..."; never use
   report for that - report only shows the page to you.
-- End with done "<summary>" when the goal will be complete. To verify the outcome, do not end with
-  report: use if text "<words you expect to see>": done "..." else: report "...".
+- End with done "<summary>" when the goal will be complete.
+- To verify the outcome, do not end with report:
+  use if text "<words you expect to see>": done "..." else: report "...".
 Reply with the program text only, in the "program" field."""
+# the done rule has a line of its own: if_text=False drops the verify lines, and the done rule used to share
+# one with them (review of E36: the default prompt had no "End with done"; MCP run_test passes only on done)
 
 SCHEMA = {"type": "object", "properties": {"program": {"type": "string"}}, "required": ["program"]}
 
@@ -64,7 +67,7 @@ class ClaudePlanner:
         # feature switches drop a statement from the prompt (baselines for RESEARCH E19 / E21)
         drop = ([] if near else ["near", "the copy closest to the anchor"]) + \
                ([] if next_result else ["next result", "no name needed"]) + \
-               ([] if if_text else ["if text", "message, a result) - use it", "To verify the outcome", "report: use if text"])
+               ([] if if_text else ["if text", "message, a result) - use it", "To verify the outcome"])
         self.system = "\n".join(line for line in SYSTEM.splitlines() if not any(d in line for d in drop))
         self.exe = shutil.which("claude")
         if self.exe is None:
@@ -99,13 +102,16 @@ class ClaudePlanner:
                          "when the goal will be complete." + (f"\n\nNote: {error}" if error else ""))
 
     def patch(self, goal, log, program, failing, error, page):
+        # E36 (audit x8): this used to say "You may also use report or done" - patches then answered with
+        # report to see a page they already had (one more call each). done stays.
         return self._ask(f"Goal: {goal}\n\nThe program (-> marks the line that failed):\n{program}\n\n"
                          f"Failed line: {failing}\nWhy: {error}\n\nWhat happened so far:\n{self._done(log)}\n\n"
                          f"Current {page}\n\nWrite ONLY the replacement for the failed line (usually 1 line). "
                          "Lines before it already ran - do NOT repeat them; lines after it will still run. "
                          "Usually: a clearer description with the exact label from the list, "
                          "click \"<label>\" near \"<anchor>\" when several elements share the label, or "
-                         "pick <number> \"...\" for the element you mean. You may also use report or done.")
+                         "pick <number> \"...\" for the element you mean. If the goal is already complete, "
+                         "write done \"...\". You already see the current page above, so do not use report.")
 
     def expand(self, goal, log, subgoal, page, error=""):
         return self._ask(f"Overall goal: {goal}\n\nSub-goal to expand: {subgoal}\n\nCurrent {page}\n\n"
@@ -217,6 +223,16 @@ class PlaywrightEnv:
     def back(self):
         self._cache = None
         self.page.go_back(wait_until="domcontentloaded", timeout=15000)
+        try:
+            self.page.wait_for_load_state("networkidle", timeout=3000)
+        except Exception:
+            pass
+        self.page.wait_for_timeout(300)
+
+    def reload(self):
+        """Load the page again (E36: after `go back` YouTube shows the results address but no result list)."""
+        self._cache = None
+        self.page.reload(wait_until="domcontentloaded", timeout=15000)
         try:
             self.page.wait_for_load_state("networkidle", timeout=3000)
         except Exception:
