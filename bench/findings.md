@@ -13,6 +13,7 @@ Each: where it showed up (bench run / task / phase), the mechanism, the fix, sta
   `[role=tab]`, `[role=radio]`, `[role=switch]`, `[role=treeitem]`; (2) interpreter: SELECT on a non-`<select>`
   element = click it, re-read, click the option whose label matches the value (exact, then contains); fail clearly
   if no such option.
+- **Also:** admin-filter-users (Team / Status dropdowns, all phases), admin-invite-user cold, and signup-wizard cold: "Country" is an AUTOCOMPLETE combobox - `select "India" from "Country"` became plain typing, the suggestion was never chosen, check failed. So the SELECT fallback must handle three kinds: native `<select>` (as now), click-to-open trigger (click, re-read, click the option), and autocomplete input (type the value, re-read, click the matching suggestion; Enter only if none shows).
 - **Status:** queued (files under Phase 2 edits: collect.js = package A, plan_lang.py = package B).
 
 ## Early learning-curve signal (e33_local_v1, first 3 tasks)
@@ -61,3 +62,16 @@ Each: where it showed up (bench run / task / phase), the mechanism, the fix, sta
   press; typing new input re-arms the button.
 - **Status:** queued (plan_lang.py, after package B merges). Warm/variant runs of this task said done but failed the
   check - look at them after F5.
+
+## F6 — a guessed `if found "<label>"` silently skips a REQUIRED step -> false "done"
+- **Seen:** e33_local_v2 `admin-delete-user` cold + warm: `click "Delete" near "Karan Malhotra"` opened a confirm
+  dialog whose button is "Delete user"; the planner had guessed `if found "Confirm": click "Confirm"` -> correctly
+  "no" -> skipped -> `done "Deleted user ..."` while the user still exists (the check caught it).
+- **Why it matters:** optimistic programs (E30) rely on wrong guesses FAILING so a patch fixes them; inside `if found`
+  a wrong guess never fails.
+- **Fix:** (1) planner prompt: use `if found` only for OPTIONAL things (cookie banners, pop-ups, "already logged in");
+  required steps (confirm dialogs, next/continue buttons) are written as plain lines so a wrong guess is patched;
+  (2) interpreter: `if found X` that is "no" while a dialog is open on the page (role=dialog/alertdialog, `<dialog
+  open>`, aria-modal) raises StepFailed("a dialog is open: <its buttons>") so the planner can fix it; (3) collector:
+  mark elements inside an open dialog (an `in_dialog` flag / path marker) so the interpreter can see it.
+- **Status:** queued (plan_run.py prompt, plan_lang.py, collect.js - after the Phase 2 merges).
