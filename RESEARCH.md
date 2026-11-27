@@ -554,6 +554,13 @@ Hypotheses for run 5 (E18):
 - **H38 (localhost suite, same 35 tasks):** cold ≥ 30/35 verified with ≤ 1.8 calls/run; warm ≥ 30/35 with ≤ 0.3 calls/run; variants ≥ 60/70 with ≤ 0.8 calls/run (fuzzy recall turns paraphrase variants into 0-call replays).
 - **H38-public (45 public tasks, first measurement, no baseline):** cold ≥ 30/45 verified; warm needs ≤ 0.5 calls/run where cold succeeded.
 
+
+### E39 — Adversarial review of the lead's own E37/E38 changes (2026-11-28)
+- **Why:** F1-F10, fuzzy recall, shadow DOM and hover reveal were written by the lead alone and only unit-tested.
+- **Review (35 agents: 4 lenses - correctness, safety, memory integrity, robustness - each finding attacked by an independent skeptic):** **30 of 31 findings confirmed** (`research_notes/autopilot/review_e37_e38.json`). The serious ones: the error-text checks (F7/F8) treat static or old page text as new errors ("If the information is wrong you should see error messages" on a login page, YouTube titles like "Can't Feel My Face") -> extra patch calls on correct runs, a stop when LLM help is off, a loop to "stuck"; the dialog-first rule takes non-modal cookie banners as on top and can beat an exact full-page label; fuzzy recall treats particles and negations as filler, so "sign up" / "log out" could replay a log-in program and "turn off" a "turn on" one, with no LLM; the custom-dropdown path can type into a wrong field or click any element containing the value; shadow-DOM elements are numbered after the light DOM (wrong copy for `near`/`next`); several hidden items in one hover menu overwrite each other's stamp; patched conditionals replace the whole block in the stored program.
+- **Lesson:** a feature that passes its own unit tests is not done - every one of these had tests; the adversarial reviewers found the scenarios the tests did not cover. Also: the E38 public run in progress measures the defective version (e.g. YouTube warm replays paid 1 patch call from false error checks).
+- **Action:** three fix groups (interpreter / memory / collector) in separate clones, each re-reviewed adversarially before merging; then the local and public suites are re-run (E40).
+
 ---
 
 ## 6. Threats to validity (things that could make our numbers wrong)
