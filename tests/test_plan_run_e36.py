@@ -5,6 +5,8 @@ a fake Playwright page and a ClaudePlanner whose CLI call is replaced.
 """
 
 import ast
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -66,3 +68,37 @@ def test_mcp_run_test_uses_the_default_planner_without_if_text(monkeypatch):
     assert not any(k.arg == "if_text" for c in calls for k in c.keywords)
     p, _ = planner(monkeypatch)
     assert "if text" not in p.system
+
+
+def test_the_default_prompt_still_says_end_with_done(monkeypatch):
+    # review of E36: the done rule shared a line with the `if text` advice, so dropping one dropped both,
+    # and mcp run_test without expect_text passes only on done
+    p, _ = planner(monkeypatch)
+    assert 'End with done "<summary>" when the goal will be complete.' in p.system
+    assert "To verify the outcome" not in p.system and "report: use if text" not in p.system
+    full, _ = planner(monkeypatch, if_text=True)
+    assert "End with done" in full.system and 'use if text "<words you expect to see>"' in full.system
+
+
+def test_mcp_result_reports_the_lines_read_differently(tmp_path):
+    # review of E36: a caller's `if found "X" near "Y":` is checked without the anchor - say so in the result.
+    # In a child process: importing mcp_server takes over fd 0 / 1 (the protocol's pipes)
+    code = r"""
+import json, sys
+from pathlib import Path
+from types import SimpleNamespace
+sys.path.insert(0, sys.argv[1])
+import mcp_server
+trace = SimpleNamespace(log=[], dir=Path(sys.argv[2]), final=None, reads=[])
+job = {"run_id": "r1", "expect_text": ""}
+fix = {"line": 2, "written": 'if found "Remove" near "Jacket":', "read_as": 'if found "Remove":'}
+r = {"status": "done", "message": "ok", "stats": {"actions": 1, "fast": 1, "slow": 0, "llm_calls": 0},
+     "parse_fixes": [fix]}
+Path(sys.argv[3]).write_text(json.dumps([mcp_server.Runs._result(job, trace, x) for x in (r, dict(r, parse_fixes=[]))]))
+"""
+    out = tmp_path / "out.json"
+    subprocess.run([sys.executable, "-c", code, str(ROOT / "dompilot"), str(tmp_path), str(out)],
+                   check=True, timeout=120, capture_output=True, stdin=subprocess.DEVNULL)
+    with_fix, without = json.loads(out.read_text())
+    assert with_fix["parse_fixes"] == ['line 2: read \'if found "Remove" near "Jacket":\' as \'if found "Remove":\'']
+    assert "parse_fixes" not in without

@@ -81,6 +81,7 @@ model runs every line in ~0.1 s and remembers which elements it already used."""
 class Stmt:
     kind: str                      # search click open type select click_next open_next do
                                    # if_found repeat back report done pick
+                                   # (fail: internal only, a `do` expansion's failed check - drop_reports)
     args: list = field(default_factory=list)
     body: list = field(default_factory=list)
     orelse: list = field(default_factory=list)
@@ -115,6 +116,8 @@ PATTERNS = [
     ("pick", re.compile(rf"^pick\s+(\d+)\s+{STR}$")),
 ]
 BLOCKS = {"if_found", "if_text", "else", "repeat"}
+ACTIONS = {"search", "click", "open", "click_near", "open_near", "type", "select", "click_next", "open_next",
+           "next_result", "back", "pick"}                  # statements that change the page
 
 
 def _unescape(s: str) -> str:
@@ -171,8 +174,12 @@ def _parse_line(text: str, line_no: int, fixes: list | None = None) -> Stmt:
 # in 103 logged runs). Each rule turns a line into a strict statement; a line still unclear stays an error.
 ROLE_WORD = (r"(?:button|link|field|box|text\s*box|search\s*box|input|icon|tab|menu|drop-?down|item|option|"
              r"checkbox|card|row|tile|entry|product|element)")
-QUOTED_NEAR = r"(?:for|next\s+to|beside|below|under|underneath|above|(?:on|in)(?:\s+the)?)"   # + "Y"
-BARE_NEAR = r"(?:next\s+to|beside|below|under|underneath|above|near)"     # + bare words: "below the password field"
+# no `above`: `near` breaks a tie toward the copy AFTER the anchor (below it), so `above` would pick the
+# opposite of what was written - such a line stays an error and the LLM writes it again (review of E36)
+QUOTED_NEAR = r"(?:for|next\s+to|beside|below|under|underneath|(?:on|in)(?:\s+the)?)"   # + "Y"
+BARE_NEAR = r"(?:next\s+to|beside|below|under|underneath|near)"     # + bare words: "below the password field"
+# a quote left in bare words = mixed quote styles (unclear); an apostrophe inside a word (user's) is not one
+BARE_QUOTE = re.compile(r"[\"\u201c\u201d\u201e\u2018]|(?<!\w)['\u2019]|['\u2019](?!\w)")
 SMART = str.maketrans({"\u201c": '"', "\u201d": '"', "\u201e": '"', "\u2018": "'", "\u2019": "'"})
 SINGLE = re.compile(r"(?<![\w'])'((?:[^'\n]|(?<=\w)'(?=\w))*)'(?![\w'])")   # 'It's Only...' keeps its apostrophe
 HOLE = re.compile(r"\x01(\d+)\x01")
@@ -208,7 +215,9 @@ def _bare(words: str) -> str | None:
     toks = w.split()
     if not 1 <= len(toks) <= 4 or {t.lower() for t in toks} & {"and", "then", "or", "if", "else"}:
         return None
-    return w
+    # `type "tom" into 'Username'`: _fix_quotes skips a line with a straight double quote, so the single
+    # quotes reached the label ("'Username'") - no exact-label match, no anchor text found (review of E36)
+    return None if BARE_QUOTE.search(w) else w
 
 
 def _lenient(text: str) -> str | None:
@@ -269,7 +278,8 @@ def parse(text: str, fixes: list | None = None) -> list[Stmt]:
             continue
         indent = len(body) - len(body.lstrip(" "))
         parts = _split_inline(body.strip())
-        if fixes is not None and (line != raw or len(parts) > 1):
+        # a quote fixed only inside the comment is not a fix of the statement (parse_fixes is a metric)
+        if fixes is not None and (body != _strip_comment(raw) or len(parts) > 1):
             fixes.append((n, raw.strip(), " / ".join(p for _, p in parts)))
         rows += [(indent + extra, n, part) for extra, part in parts]
     stmts, i = _parse_block(rows, 0, rows[0][0] if rows else 0, fixes)
@@ -405,6 +415,9 @@ class Interpreter:
         self.examples: list[dict] = []                 # executor training examples (memory.log_training)
         self._pages_seen: set[str] = set()
         self._last = ""                                # kind of the statement that ran last (E36: go back)
+        # every corrected line, as written and as read: an MCP caller sees how its program was read (a corrected
+        # `if found "X" near "Y":` checks X alone - review of E36)
+        self.parse_fixes: list[dict] = []
         self.stats = {"actions": 0, "fast": 0, "slow": 0, "llm_calls": 0, "llm_s": 0.0,
                       "dompilot_ms": 0, "patches": 0, "reports": 0, "expansions": 0, "skill_hits": 0,
                       "memory_hits": 0, "parse_fixes": 0}
@@ -414,6 +427,7 @@ class Interpreter:
         stmts = parse(text, fixes)
         for n, before, after in fixes:                    # E36: corrected, not sent back to the LLM
             self.say(f"  [parse] line {n}: read {before!r} as {after!r}")
+            self.parse_fixes.append({"line": n, "written": before, "read_as": after})
         self.stats["parse_fixes"] += len({n for n, _, _ in fixes})
         return stmts
 
@@ -470,7 +484,7 @@ class Interpreter:
         if self._own_skills:
             save_skills(self.skills)
         return {"status": status, "message": message, "stats": self.stats, "log": self.log,
-                "url": self.env.url, "program": self.effective_program()}
+                "url": self.env.url, "program": self.effective_program(), "parse_fixes": self.parse_fixes}
 
     # --- what actually ran, for the site memory --------------------------------------------
     def _effective(self, stmts: list[Stmt], depth: int = 0) -> list[Stmt]:
@@ -552,6 +566,8 @@ class Interpreter:
             return None
         if k == "done":
             raise Done(st.args[0])
+        if k == "fail":                                   # a `do` expansion's report under its own check
+            raise StepFailed(f"the expansion's own check failed: {st.args[0]}")
         if k == "ask":
             raise AskUser(st.args[0])
         if k == "report":
@@ -871,15 +887,17 @@ class Interpreter:
             if any(s.kind in ("do", "pick") for s in walk(body)):
                 raise StepFailed(f'the expansion of "{subgoal}" may only use plain actions')
             # E36 (audit x6): a check like `if found "Remove": done ... else: report ...` made the whole
-            # expansion rejected (a wasted call + a patch). The check is fine; only its report goes.
+            # expansion rejected (a wasted call + a patch). The check is fine; its report never asks the LLM:
+            # dropped, or under an if/else it fails the check (a patch, so the expansion is not stored)
             n = sum(s.kind == "report" for s in walk(body))
             body = drop_reports(body)
             if n:
-                self.say(f'  [do] dropped {n} report line(s) from the expansion')
+                self.say(f'  [do] {n} report line(s) in the expansion: dropped, or a failed check under an if')
             if not body:
                 raise StepFailed(f'the expansion of "{subgoal}" has no actions, only a report')
-            # a reply that is only `done` means "already done on THIS page": true now, not a way to do it later
-            staged = None if all(s.kind == "done" for s in body) else to_text(body)
+            # a reply with no action (only `done`, or a check that ends in done) says how THIS page is: true
+            # now, not a way to do it later. Stored as written, so a reuse whose check fails is a patch too
+            staged = to_text(body) if any(s.kind in ACTIONS for s in walk(body)) else None
         patches = self.stats["patches"]
         try:
             self._block(body)
@@ -933,15 +951,21 @@ def walk(stmts):
         yield from walk(s.orelse)
 
 
-def drop_reports(stmts: list[Stmt]) -> list[Stmt]:
-    """A `do` expansion without its report lines (E36); a block left with nothing to run goes too,
-    so `if found "x": done ... else: report ...` becomes `if found "x": done ...`."""
+def drop_reports(stmts: list[Stmt], checked: bool = False) -> list[Stmt]:
+    """A `do` expansion whose report lines never call the LLM (E36). Under an if/else a report means the
+    expansion's own check failed, so it becomes an internal `fail` (a patch when reached); dropping it hid
+    that failure and the expansion was stored as if it worked (review of E36). Elsewhere a report is only
+    a request to see the page: dropped, and a block left with nothing to run goes too. A `fail` keeps the
+    report's text as its src, so to_text() stores the check as written and a reuse fails the same way."""
     out = []
     for st in stmts:
         if st.kind == "report":
+            if checked:
+                out.append(replace(st, kind="fail"))
             continue
         if st.kind in BLOCKS:
-            body, orelse = drop_reports(st.body), drop_reports(st.orelse)
+            inner = checked or st.kind in ("if_found", "if_text")
+            body, orelse = drop_reports(st.body, inner), drop_reports(st.orelse, inner)
             if not body and not orelse:
                 continue
             st = replace(st, body=body, orelse=orelse)
@@ -962,39 +986,55 @@ FIELD_GENERIC = {"box", "field", "input", "textbox", "textarea", "area", "text",
                  "list", "select", "option", "options", "entry", "form", "here", "your", "my", "enter", "value"}
 # words many different fields share: alone they do not show it is the same field ("full name" vs "Username")
 FIELD_WEAK = {"name", "address", "number", "code", "date", "line", "id"}
+# "contact" (Contact number / Contact no.) is how the bench's Indian forms name the phone field
 FIELD_SYNONYMS = [{"email", "mail"}, {"username", "user", "login"}, {"password", "pass", "passcode"},
-                  {"search", "find", "query", "q", "filter"}, {"phone", "telephone", "mobile", "tel"}]
+                  {"search", "find", "query", "q", "filter"}, {"phone", "telephone", "mobile", "tel", "contact"}]
+FIELD_STEM = 6             # describe / description: words that start with the same 6+ letters
+
+
+def _runs(words: list[str]) -> set[tuple[str, int]]:
+    """(the letters of a run of 1-3 neighbouring words, how many words): "PIN code" -> pin, code, pincode."""
+    return {("".join(words[i:j]), j - i) for i in range(len(words)) for j in range(i + 1, min(i + 4, len(words) + 1))}
 
 
 def field_fits(field: str, label: str, op: str = "TYPE", value: str = "") -> bool:
     """Does an input labelled `label` look like the field the command names? A shared word, a 4+ letter word
-    of one inside a word of the other (phone / Telephone), the same letters (pincode / PIN code), a synonym
-    (e-mail / Email, Login / Username, q / search), or a label made only of the field's words ("Your name" for
-    "full name" - but not "Address" for "email address": email is a field of its own). A <select> whose label
-    lists the option fits. Field words that say nothing ("the field", "dropdown") leave nothing to check
-    (a SELECT of an option that is not there fails in the browser). Replayed on the 37 TYPE/SELECT picks Laya
-    acted on in laya_gates.jsonl: keeps all 26 of the asked field, refuses the 10 TYPEs into another field
-    (the 11th, a SELECT into another dropdown, asks for an option that dropdown does not have)."""
+    of one inside a word of the other (phone / Telephone), the same stem (describe / Description), the same
+    letters in neighbouring words (pincode / "Enter delivery PIN code"), a synonym (Login / Username,
+    q / search, contact / phone) when neither side also names another kind of field ("Login password" is
+    not the username), or a label made only of the field's words ("Your name" for "full name" - but not
+    "Address" for "email address": email is a field of its own). A <select> whose label lists the option
+    fits. Field words that say nothing ("the field", "dropdown") leave nothing to check (a SELECT of an
+    option that is not there fails in the browser); a label with no words gives nothing to compare and is
+    refused (the patch shows the element list). Replayed on the 37 TYPE/SELECT picks Laya acted on in
+    laya_gates.jsonl: keeps all 26 of the asked field, refuses the 10 TYPEs into another field (the 11th, a
+    SELECT into another dropdown, asks for an option that dropdown does not have)."""
     norm = lambda s: " ".join(s.lower().split())                                  # noqa: E731
     if op == "SELECT" and value and norm(value) in norm(label):
         return True
-    fw, lw = re.findall(r"[a-z0-9]+", field.lower()), re.findall(r"[a-z0-9]+", label.lower())
+    # any letters, not only a-z: a non-ASCII field used to leave "nothing to check" (review of E36)
+    fw, lw = re.findall(r"[^\W_]+", field.lower()), re.findall(r"[^\W_]+", label.lower())
     want = set(fw) - STOP - FIELD_GENERIC
     got = set(lw) - STOP
     if not want:
         return True
     strong = (want - FIELD_WEAK) or want
-    if strong & got or "".join(fw) == "".join(lw):
+    if strong & got:
+        return True
+    # the same letters split differently; one side must be 2+ words, else it is a plain shared (weak) word
+    rf, rl = _runs(fw), _runs(lw)
+    if any(len(s) >= 4 and (n > 1 or m > 1) for s, n in rf for t, m in rl if s == t):
         return True
     for a in strong - FIELD_WEAK:
         for b in got - FIELD_WEAK:
             short, long_ = sorted((a, b), key=len)
-            if len(short) >= 4 and short in long_:
+            if (len(short) >= 4 and short in long_) or (len(short) >= FIELD_STEM and a[:FIELD_STEM] == b[:FIELD_STEM]):
                 return True
-    if any(want & g and got & g for g in FIELD_SYNONYMS):
+    kinds = lambda ws: {i for i, g in enumerate(FIELD_SYNONYMS) if ws & g}      # noqa: E731
+    if kinds(want) and kinds(want) == kinds(got):
         return True
     core = got - FIELD_GENERIC
-    return bool(core) and core <= want and not any(strong & g for g in FIELD_SYNONYMS)
+    return bool(core) and core <= want and not kinds(strong)
 
 
 def load_skills() -> dict:

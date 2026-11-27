@@ -91,7 +91,9 @@ TOOLS = [
                      "DOMPilot cannot do is fixed by its LLM planner; with llm_help=false the run stops there "
                      "and tells you which line failed and why, with the page's elements, so you can fix the "
                      "program and run it again (then do not use do / report / pick). Put the success check in "
-                     "expect_text rather than in the program.\n\n" + LANGUAGE),
+                     "expect_text rather than in the program. Obvious slips (other quotes, a trailing 'button', "
+                     "`for \"X\"` meaning near) are corrected; the result's parse_fixes shows how such lines "
+                     "were read.\n\n" + LANGUAGE),
      "inputSchema": {"type": "object", "required": ["url", "program"], "properties": dict(
          url={"type": "string", "description": "Start page"},
          program={"type": "string", "description": "Plan-language program, one statement per line"},
@@ -346,6 +348,11 @@ class Runs:
         problems = [line.strip() for line in trace.log if line.strip().startswith("!")]
         if problems:
             out["problems"] = problems[-5:]               # lines DOMPilot could not do (and why)
+        # lines read differently from how they were written (E36 lenient parser): a caller's
+        # `if found "X" near "Y":` is checked as `if found "X":` - the caller must be able to see that
+        fixes = (r or {}).get("parse_fixes") or []
+        if fixes:
+            out["parse_fixes"] = [f"line {f['line']}: read {f['written']!r} as {f['read_as']!r}" for f in fixes[:10]]
         if not job["expect_text"]:
             out["warning"] = "no expect_text: 'passed' only means DOMPilot finished, not that the app works"
         fin = trace.final

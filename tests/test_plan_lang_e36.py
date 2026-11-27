@@ -122,10 +122,44 @@ def test_block_headers_get_their_colon():
     'if found "x": done "a" else:',            # else with nothing after it
     'click "Login" near the top of the page and then submit it',   # a long bare anchor is prose
     'search',
+    # review of E36: `near` breaks a tie toward the copy AFTER the anchor, the opposite of above
+    'click "Edit" above "Invoice 8"',
+    'click "Edit" above Invoice 8',
+    # mixed quote styles stay unclear, also in the bare-words rules (the quotes became part of the label)
+    "type \"tom\" into 'Username'",
+    'click "Add to cart" next to \u2018Backpack\u2019',
+    'click "Add to cart" next to \u201cBackpack\u201d',
 ])
 def test_ambiguous_lines_are_still_rejected(bad):
     with pytest.raises(pl.PlanError):
         pl.parse(bad)
+
+
+def test_an_apostrophe_in_bare_words_is_not_a_quote():
+    assert pl.parse("type \"x\" into the user's name field")[0].args == ["x", "user's name"]
+
+
+@pytest.mark.parametrize("line, n", [
+    ('go back  # to \u201cresults\u201d', 0),        # only the comment changed: not a fix of the statement
+    ("go back # it's 'fine'", 0),
+    ("click 'Login'  # the main one", 1),
+    ("click 'C#'", 1),
+    ('click "Login"  # fine', 0),
+])
+def test_parse_fixes_count_only_changed_statements(line, n):
+    fx = []
+    pl.parse(line, fx)
+    assert len(fx) == n
+
+
+def test_the_run_result_lists_how_corrected_lines_were_read():
+    # an MCP caller's program can be read differently from how it was written (if found ... near ...)
+    env = FakeEnv(SHOP, "list", flip={"Add to cart": "Remove"})
+    res = make(env).run('click "Add to cart" near "Jacket"\nif found "Remove" near "Jacket":\n    done "ok"')
+    assert res["message"] == "ok"
+    assert res["parse_fixes"] == [{"line": 2, "written": 'if found "Remove" near "Jacket":',
+                                   "read_as": 'if found "Remove":'}]
+    assert make(FakeEnv(SHOP, "list")).run('done "x"')["parse_fixes"] == []
 
 
 def test_a_corrected_reply_costs_no_second_llm_call():
@@ -138,25 +172,94 @@ def test_a_corrected_reply_costs_no_second_llm_call():
 
 # ----------------------------------------------------------------------------- 2. do expansions
 
+CHECKED = ('click "Add to cart" near "Bike Light"\nif found "Remove":\n'
+           '    done "Bike Light added"\nelse:\n    report "not added; show the page"')
+BIKE = "|add the bike light to the cart"                                     # FakeEnv urls have no host
+
+
+def with_skills(env, skills, planner=None):
+    return pl.Interpreter(FakeRT(), env, planner or FakePlanner(), "test goal", say=lambda *_: None, skills=skills)
+
+
 def test_expansion_with_a_verification_block_runs_and_its_report_is_dropped():
     # e19 2:plain:0 (x6 in the logs): rejected whole, then a patch call
     env = FakeEnv(SHOP, "list", flip={"Add to cart": "Remove"})
-    planner = FakePlanner(expand=['click "Add to cart" near "Bike Light"\nif found "Remove":\n'
-                                  '    done "Bike Light added"\nelse:\n    report "not added; show the page"'])
-    it = make(env, planner)
+    it = make(env, FakePlanner(expand=[CHECKED]))
     res = it.run('do "add the Bike Light to the cart"\ndone "all done"')
     assert res["status"] == "done" and res["message"] == "all done"
-    assert res["stats"]["llm_calls"] == 1 and res["stats"]["patches"] == 0
+    assert res["stats"]["llm_calls"] == 1 and res["stats"]["patches"] == 0 and res["stats"]["reports"] == 0
+    # the check is kept whole, so a reuse where it fails is a patch too (not a silent pass)
     [stored] = it.skills.values()
-    assert "report" not in stored and "else" not in stored
-    assert [s.kind for s in pl.parse(stored)] == ["click_near", "if_found"]
+    st = pl.parse(stored)
+    assert [s.kind for s in st] == ["click_near", "if_found"] and st[1].orelse[0].kind == "report"
+    again = with_skills(FakeEnv(SHOP, "list", flip={"Add to cart": "Remove"}), dict(it.skills))
+    res = again.run('do "add the Bike Light to the cart"\ndone "all done"')
+    assert res["stats"]["skill_hits"] == 1 and res["stats"]["llm_calls"] == 0 and res["message"] == "all done"
+
+
+def test_an_expansion_whose_own_check_fails_is_patched_and_not_stored():
+    # review of E36: dropping the else-report hid the failure - the run said done and stored the expansion
+    env = FakeEnv(SHOP, "list")                                           # no flip: "Remove" never shows
+    planner = FakePlanner(expand=[CHECKED], patch=['ask "the Bike Light was not added"'])
+    it = make(env, planner)
+    res = it.run('do "add the Bike Light to the cart"\ndone "Bike Light is in the cart"')
+    assert res["status"] == "ask" and res["stats"]["patches"] == 1 and res["stats"]["reports"] == 0
+    assert planner.calls[1][0] == "patch"
+    assert "own check failed: not added; show the page" in planner.calls[1][1]["error"]
+    assert it.skills == {}
+
+
+def test_a_failed_check_after_a_patch_that_retried_still_blocks_storage():
+    env = FakeEnv(SHOP, "list")
+    planner = FakePlanner(expand=[CHECKED], patch=['click "Add to cart" near "Bike Light"'])
+    it = make(env, planner)
+    res = it.run('do "add the Bike Light to the cart"\ndone "x"')
+    assert res["status"] == "done" and res["stats"]["patches"] == 1 and it.skills == {}
+
+
+def test_a_reused_skill_whose_check_fails_is_patched():
+    env = FakeEnv(SHOP, "list")
+    planner = FakePlanner(patch=['done "gave up"'])
+    it = with_skills(env, {BIKE: CHECKED}, planner)
+    it.run('do "add the Bike Light to the cart"\ndone "x"')
+    assert it.stats["skill_hits"] == 1 and it.stats["patches"] == 1
+    assert "own check failed" in planner.calls[0][1]["error"]
+
+
+def test_a_failed_check_without_llm_help_stops_the_run():
+    # mcp run_program with llm_help=false: the caller is told, not given a pass
+    class Off(FakePlanner):
+        off = True
+
+    it = with_skills(FakeEnv(SHOP, "list"), {BIKE: CHECKED}, Off())
+    res = it.run('do "add the Bike Light to the cart"\ndone "x"')
+    assert res["status"] == "stopped" and "own check failed" in res["message"]
+
+
+def test_a_check_only_expansion_is_not_stored():
+    # no action: it says how THIS page is, like a reply that is only `done`
+    env = FakeEnv(SHOP, "list", flip={})
+    env.pages["list"][1][1] = "Remove"
+    it = make(env, FakePlanner(expand=['if found "Remove":\n    done "already there"\nelse:\n    report "not there"']))
+    res = it.run('do "add the backpack to the cart"\ndone "x"')
+    assert res["message"] == "x" and res["stats"]["patches"] == 0 and it.skills == {}
 
 
 def test_expansion_report_in_a_block_is_dropped_and_empty_blocks_go():
+    # a report under a check = the check failed (an internal `fail`); elsewhere it is only dropped
     body = pl.parse('click "a"\nif found "x":\n    report "look"\nrepeat 2:\n    report "look"\n'
-                    'if found "y":\n    click "y"\nelse:\n    report "no y"')
+                    'if found "y":\n    click "y"\nelse:\n    report "no y"\nreport "show me"')
     out = pl.drop_reports(body)
-    assert pl.to_text(out) == 'click "a"\nif found "y":\n    click "y"'
+    assert [s.kind for s in pl.walk(out)] == ["click", "if_found", "fail", "if_found", "click", "fail"]
+    assert [s.args for s in pl.walk(out) if s.kind == "fail"] == [["look"], ["no y"]]
+    assert pl.to_text(out) == ('click "a"\nif found "x":\n    report "look"\n'
+                               'if found "y":\n    click "y"\nelse:\n    report "no y"')     # stored as written
+    assert pl.drop_reports(pl.parse(pl.to_text(out)))[1].body[0].kind == "fail"
+
+
+def test_the_llm_cannot_write_the_internal_fail():
+    with pytest.raises(pl.PlanError):
+        pl.parse('fail "x"')
 
 
 def test_expansion_is_stored_only_after_its_body_worked():
@@ -356,6 +459,36 @@ def test_a_confident_pick_of_another_field_is_refused(program, label):
 def test_a_pick_that_fits_the_field_acts(program, label):
     res, env, _ = run_on(label, program)
     assert res["message"] == "acted" and env.actions[0][1] == label
+
+
+PAROL, IMYA = "\u043f\u0430\u0440\u043e\u043b\u044c", "\u0418\u043c\u044f"     # Russian "password", "name"
+
+
+@pytest.mark.parametrize("field, label, fits", [
+    # review of E36: right fields that were refused (each refusal is a patch call)
+    ("pincode", "Enter delivery PIN code", True),        # bench shop #pin: its placeholder is its label
+    ("delivery pincode", "PIN code", True),
+    ("phone number", "Contact number", True),
+    ("pin code", "Code", True),
+    ("description", "Describe your issue", True),        # the same stem
+    (PAROL, PAROL.capitalize(), True),                   # non-ASCII words are words too
+    # ... and wrong ones that must stay refused
+    ("username", "Login password", False),               # a synonym, but the label names another field
+    ("phone", "Contact email", False),
+    ("contact email", "Mobile number", False),
+    ("contact number", "Card number", False),
+    (PAROL, IMYA, False),                                # was "nothing to check" (no ASCII word in the field)
+    ("pin code", "Enter coupon code", False),            # a shared weak word next to another field's word
+    ("phone number", "Card number", False),
+    ("phone number", "Order number", False),
+    ("email address", "Address", False),
+    ("user name", "Name", False),
+    ("password", PAROL.capitalize(), False),             # nothing to compare: refused, the patch shows the list
+    ("password", "", False),
+    ("comments", "Commercial invoice", False),           # a common start shorter than a stem
+])
+def test_field_fits_review_cases(field, label, fits):
+    assert pl.field_fits(field, label) is fits
 
 
 def test_a_vague_select_is_left_to_the_browser():
