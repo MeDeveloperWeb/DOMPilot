@@ -71,26 +71,32 @@ def history_of(reprs) -> list:
 DOMPILOT_TO_OP = {v: k for k, v in OP_TO_DOMPILOT.items()}
 
 
-def decide(model, items, goal, history=(), url="", title="", text="", options=None, op_hint=None) -> dict:
+def decide(model, items, goal, history=(), url="", title="", text="", options=None, op_hint=None, short=None) -> dict:
     """One laya-browser forward pass over DOMPilot's candidates.
 
     op_hint ("CLICK" / "TYPE" / "SELECT"): the plan language already knows the operation -> ask only that
     operation's target question (one sequence instead of 3-4: ~3x faster) and skip "which operation".
+    short: the request without the rules text (RESEARCH E36 A/B, DOMPILOT_LAYA_SHORT); None = the model's
+    config.short_format (a DOMPilot fine-tune is trained short).
 
     Returns op (DOMPilot names; or laya's DONE / BLOCKED / WAIT / SCROLL_*), target (index into items or None),
     p_op, p_target, elem_p (per item: max over element operations of p(op) * p(item | op)), elem_logit (per item:
     raw score in the chosen operation's target question; -inf if not offered there), top_logit, and the fallback:
-    the item with the highest elem_p (what laya would click if made to act)."""
+    the item with the highest elem_p (what laya would click if made to act). RESEARCH E36, what Laya read:
+    questions asked, seqs (sequences encoded: the questions, or their chunks + the final round), passes,
+    tokens_sum / tokens_max over those sequences, cached (passes answered from the cache), short."""
     t0 = time.perf_counter()
+    if short is None:
+        short = bool(getattr(model.config, "short_format", False))
     state, questions, targets, controls = build_request(make_page(items, url, title, text, options, filled_from(history)),
-                                                        goal, history_of(history), model.config.page_text_chars,
-                                                        getattr(model.config, "short_format", False))
+                                                        goal, history_of(history), model.config.page_text_chars, short)
     if op_hint and DOMPILOT_TO_OP[op_hint] not in targets:
         op_hint = None            # e.g. "choose the large size" on radio buttons: no <select> -> let Laya decide
     if op_hint:
         lop = DOMPILOT_TO_OP[op_hint]
         questions = {lop.lower() + "_target": questions[lop.lower() + "_target"]}
-    ans = model._predict_chunked(state, questions)
+    info = []
+    ans = model._predict_chunked(state, questions, info)
     if op_hint:
         op, p_ops = lop, {lop: 1.0}
     else:
@@ -119,7 +125,10 @@ def decide(model, items, goal, history=(), url="", title="", text="", options=No
             "p_op": p_ops[op], "p_target": p_target, "confidence": p_ops[op] * (p_target if target is not None else 1.0),
             "fallback_target": fb, "fallback_op": OP_TO_DOMPILOT.get(elem_op[fb]) if fb is not None else None,
             "elem_p": elem_p, "elem_logit": elem_logit, "top_logit": max(elem_logit) if items else -math.inf,
-            "ms": round((time.perf_counter() - t0) * 1000, 1)}
+            "ms": round((time.perf_counter() - t0) * 1000, 1),
+            "questions": len(questions), "seqs": sum(i["seqs"] for i in info), "passes": len(info),
+            "tokens_sum": sum(i["tokens"] for i in info), "tokens_max": max((i["max"] for i in info), default=0),
+            "cached": sum(i["cached"] for i in info), "short": short}
 
 
 VALUE_RES = [re.compile(p, re.I) for p in (

@@ -1,0 +1,1075 @@
+{
+ "source": "laya_val.jsonl (DOMPilot's Mind2Web val set), tests/laya_speed.py --make-fixture",
+ "main": [
+  {
+   "command": "click Napa Valley",
+   "items": [
+    [
+     "button",
+     "Women's History Month"
+    ],
+    [
+     "link",
+     "Send a gift card"
+    ],
+    [
+     "button",
+     "Opened container revealing a hamburger"
+    ],
+    [
+     "button",
+     "New & Notable The latest & greatest on Tock Explore all"
+    ],
+    [
+     "select",
+     "Now 11:30 AM 12:00 PM 12:30 PM 1:00 PM 1:30 PM 2:00 PM 2:30 PM 3:00 PM 3:30 PM 4"
+    ],
+    [
+     "input",
+     "Sat, Mar 18"
+    ],
+    [
+     "button",
+     "Time Now 11:30 AM 12:00 PM 12:30 PM 1:00 PM 1:30 PM 2:00 PM 2:30 PM 3:00 PM 3:30"
+    ],
+    [
+     "button",
+     "Search"
+    ],
+    [
+     "link",
+     "Explore all"
+    ],
+    [
+     "button",
+     "Chef in a kitchen"
+    ],
+    [
+     "button",
+     "Book a reservation Reservations Search"
+    ],
+    [
+     "button",
+     "Hell's Backbone Grill & Farm Boulder, UT Four Corners Farm To Table"
+    ],
+    [
+     "button",
+     "Chase Cardmember Tables Primetime reservations at restaurants across the country"
+    ],
+    [
+     "link",
+     "Learn more"
+    ],
+    [
+     "button",
+     "Napa Valley CA, USA"
+    ],
+    [
+     "button",
+     "Skip to main content Use Tock at your business Book a reservation Reservations S"
+    ],
+    [
+     "button",
+     "Date, selected value is Sat, Mar 18"
+    ],
+    [
+     "button",
+     "Tock is here to meet the ever-changing needs of hospitality."
+    ],
+    [
+     "link",
+     "Search"
+    ],
+    [
+     "link",
+     "Explore now"
+    ],
+    [
+     "button",
+     "Napa Valley Cold Spring, KY, USA"
+    ],
+    [
+     "button",
+     "Date"
+    ],
+    [
+     "button",
+     "Napa Valley Lane Crestview Hills, KY, USA"
+    ],
+    [
+     "select",
+     "Dine in Pickup Delivery Events Wineries Everything"
+    ],
+    [
+     "button",
+     "People strolling a vineyard sipping wine"
+    ],
+    [
+     "button",
+     "Primetime reservations at restaurants across the country"
+    ],
+    [
+     "button",
+     "Multiple dishes served with wine"
+    ],
+    [
+     "button",
+     "Taste your way through varietals & vintages"
+    ],
+    [
+     "button",
+     "Napa Valley Avenue Woodbridge, ON, Canada"
+    ],
+    [
+     "select",
+     "1 guest 2 guests 3 guests 4 guests 5 guests 6 guests 7 guests 8 guests 9 guests "
+    ],
+    [
+     "button",
+     "Napa Valley Dr Sugarcreek Township, OH, USA"
+    ],
+    [
+     "button",
+     "Now 11:30 AM 12:00 PM 12:30 PM 1:00 PM 1:30 PM 2:00 PM 2:30 PM 3:00 PM 3:30 PM 4"
+    ],
+    [
+     "link",
+     "Luigi's Ristorante Italiano Mason, OH Italian"
+    ],
+    [
+     "button",
+     "Profile image"
+    ],
+    [
+     "button",
+     "Select location"
+    ],
+    [
+     "link",
+     "Use Tock at your business"
+    ],
+    [
+     "button",
+     "Urban Grill on Main Cincinnati, OH - Village of Newtown American"
+    ],
+    [
+     "button",
+     "Use current location"
+    ],
+    [
+     "button",
+     "Chase Cardmember Tables"
+    ],
+    [
+     "input",
+     "Find a location"
+    ],
+    [
+     "input",
+     "Columbus, OH"
+    ]
+   ],
+   "url": "https://exploretock.com/",
+   "title": "exploretock",
+   "text": "Skip to main content Use Tock at your business Book a reservation Reservations Search DELICIOUS STARTS HERE. Reservation type Dine in Pickup Delivery Events Wineries Everything Location Date Time Now 11:30 AM 12:00 PM 12:30 PM 1:00 PM 1:30 PM 2:00 PM 2:30 PM 3:00 PM 3:30 PM 4:00 PM 4:30 PM 5:00 PM 5:30 PM 6:00 PM 6:30 PM 7:00 PM 7:30 PM 8:00 PM 8:30 PM 9:00 PM 9:30 PM 10:00 PM 10:30 PM 11:00 PM 11:30 PM Party size 1 guest 2 guests 3 guests 4 guests 5 guests 6 guests 7 guests 8 guests 9 guests 10 guests Search Explore all that Tock has to offer Dine in Pickup Delivery Events Wineries New & Nota",
+   "history": [
+    "[svg]   -> CLICK",
+    "[svg]   -> CLICK",
+    "[searchbox]  Find a location -> TYPE: NAPA VALLEY"
+   ],
+   "source": "a6372f23-f462-4706-8455-5b350c46d83c step 3"
+  },
+  {
+   "command": "press the Price button",
+   "items": [
+    [
+     "button",
+     "Stupell Home Decor Bathroom Interior Cottage Plaque Wall Art 2-piece Set"
+    ],
+    [
+     "link",
+     "Shop by Category"
+    ],
+    [
+     "button",
+     "Product Guides"
+    ],
+    [
+     "button",
+     "My Store: Olentangy"
+    ],
+    [
+     "button",
+     "Stupell Home Decor Abstract Bird Flowers Canvas Wall Art"
+    ],
+    [
+     "button",
+     "Price Price"
+    ],
+    [
+     "input",
+     "Hi James, what are you looking for today?"
+    ],
+    [
+     "button",
+     "Madison Park Twilight Mystere Canvas Wall Art 3-piece Set"
+    ],
+    [
+     "button",
+     "Disney's Star Wars The Mandalorian Grogu Easter Wall Decor"
+    ],
+    [
+     "button",
+     "feedback"
+    ],
+    [
+     "button",
+     "$39.99 sale Regular $79.99 Madison Park Forest Dream Canvas Wall Art 3-piece ..."
+    ],
+    [
+     "button",
+     "St. Nicholas Square LED Joy Burlap Bow"
+    ],
+    [
+     "link",
+     "Recalls"
+    ],
+    [
+     "link",
+     "Kohls Coupons"
+    ],
+    [
+     "button",
+     "Top Rated $69.99 - $89.99 sale Reg. $139.99 - $179.99 Stupell Home Decor Cascadi"
+    ],
+    [
+     "link",
+     "(50)"
+    ],
+    [
+     "button",
+     "$7.49 sale Regular $9.99 Belle Maison Bathroom Rules 5x7 Art Box (108)"
+    ],
+    [
+     "button",
+     "price"
+    ],
+    [
+     "button",
+     "Pay my Card"
+    ],
+    [
+     "link",
+     "Featured undefined"
+    ],
+    [
+     "link",
+     "1 Offer"
+    ],
+    [
+     "button",
+     "P"
+    ],
+    [
+     "button",
+     "Colorful Butterfly Wall Decor 3-piece Set"
+    ],
+    [
+     "button",
+     "Master Piece Autumn Grace Canvas Wall Art"
+    ],
+    [
+     "button",
+     "submit-search"
+    ],
+    [
+     "button",
+     "Southern Enterprises Jordan Tree Metal Wall Art"
+    ],
+    [
+     "button",
+     "Stupell Home Decor Cascading Leaves Canvas Wall Art 2-piece Set"
+    ],
+    [
+     "button",
+     "Kohl s Blog"
+    ],
+    [
+     "button",
+     "Customer Service"
+    ],
+    [
+     "link",
+     "Facebook"
+    ],
+    [
+     "button",
+     "Madison Park Luminous Hand Painted Heavy Textured Canvas Wall Decor 3-piece Set"
+    ],
+    [
+     "link",
+     "more colors"
+    ],
+    [
+     "button",
+     "Product image of Belle Maison Bathroom Rules 5x7 Art Box"
+    ],
+    [
+     "button",
+     "Fine Art Canvas Art Dandelion Barn by Studio Arts"
+    ],
+    [
+     "button",
+     "Master Piece Glimpses of Grandeur Framed Wall Art"
+    ],
+    [
+     "button",
+     "Stratton Home Decor Blowing Leaves Metal Wall Decor"
+    ],
+    [
+     "button",
+     "Stratton Home Decor Rustic Flower Wall Decor 3-piece Set"
+    ],
+    [
+     "button",
+     "Madison Park Botanical Carved Wall Decor 2-piece Set"
+    ],
+    [
+     "button",
+     "Madison Park Forest Dream Canvas Wall Art 3-piece Set"
+    ],
+    [
+     "button",
+     "Belle Maison Medallion Wood Wall Decor"
+    ],
+    [
+     "button",
+     "Q"
+    ]
+   ],
+   "url": "https://kohls.com/",
+   "title": "kohls",
+   "text": "Free shipping with $49 purchase. details Fast & free store pickup! details Earn $10 Kohls Cash for every $50 spent. details Search by Keyword or Web ID 1 Offer James 0 item(s), $0.00 check out Shop by Category My Store: Olentangy Kohl's Card See if you prequalify with no impact to your credit score! Once approved, take an extra 35% off your first Kohls Card purchase! Exclusions apply* Get started Kohls Coupons Order Status Order Status Help Spring price break. Limited time only. Select styles on sale now through March 19. Shop Now Take an extra 10 select home items. Promo Code: HOME10 Ends Mar",
+   "history": [
+    "[textbox]  Search by keyword or web id -> TYPE: wall art",
+    "[input]   -> CLICK",
+    "[link]  Wall Art -> CLICK"
+   ],
+   "source": "4b2030ff-b83c-445f-bf87-9c8fbc68498b step 3"
+  },
+  {
+   "command": "click the Pick-up location field",
+   "items": [
+    [
+     "link",
+     "Orlovista car rentals"
+    ],
+    [
+     "button",
+     "Click to search cars"
+    ],
+    [
+     "link",
+     "Oak Park car rentals $28+"
+    ],
+    [
+     "select",
+     "Midnight 1:00 am 2:00 am 3:00 am 4:00 am 5:00 am 6:00 am 7:00 am 8:00 am 9:00 am"
+    ],
+    [
+     "link",
+     "around the world"
+    ],
+    [
+     "link",
+     "SUV $93+"
+    ],
+    [
+     "input",
+     "Drop-off location"
+    ],
+    [
+     "select",
+     "Same drop-off Different drop-off"
+    ],
+    [
+     "button",
+     "Search"
+    ],
+    [
+     "link",
+     "Anthem car rentals $28+"
+    ],
+    [
+     "button",
+     "Find Packages icon"
+    ],
+    [
+     "button",
+     "Miami Rental Cars"
+    ],
+    [
+     "button",
+     "Sun 5/21"
+    ],
+    [
+     "link",
+     "Tempe car rentals $21+"
+    ],
+    [
+     "button",
+     "Site / Currency Site United States Currency $ United States Dollars"
+    ],
+    [
+     "link",
+     "Stays"
+    ],
+    [
+     "button",
+     "Is it cheaper to rent a car at the airport or off-site?"
+    ],
+    [
+     "link",
+     "Cars"
+    ],
+    [
+     "button",
+     "Cars icon"
+    ],
+    [
+     "button",
+     "How do I find the best car rental deals on KAYAK?"
+    ],
+    [
+     "button",
+     "Los Angeles, California, United States"
+    ],
+    [
+     "button",
+     "Hyattsville car rentals $24+"
+    ],
+    [
+     "input",
+     "Pick-up location"
+    ],
+    [
+     "button",
+     "Sanford car rentals $20+"
+    ],
+    [
+     "link",
+     "Lauderdale-by-the-Sea car rentals $32+"
+    ],
+    [
+     "link",
+     "Pasadena car rentals $28+"
+    ],
+    [
+     "button",
+     "Federal Heights car rentals"
+    ],
+    [
+     "link",
+     "Little Ferry car rentals $37+"
+    ],
+    [
+     "button",
+     "Menu"
+    ],
+    [
+     "button",
+     "Culver City car rentals $29+"
+    ],
+    [
+     "link",
+     "Mercer Island car rentals"
+    ],
+    [
+     "button",
+     "Rentalcars.com"
+    ],
+    [
+     "button",
+     "Tue 5/23"
+    ],
+    [
+     "button",
+     "Can I return a rental car to a different location?"
+    ],
+    [
+     "button",
+     "Press"
+    ],
+    [
+     "link",
+     "SUV rentals"
+    ],
+    [
+     "button",
+     "Different drop-off"
+    ],
+    [
+     "button",
+     "Let's do this"
+    ],
+    [
+     "link",
+     "Tenafly car rentals $40+"
+    ],
+    [
+     "checkbox",
+     "RentalCarsPRE_US_CFDCMP2"
+    ],
+    [
+     "button",
+     "Oxon Hill car rentals $29+"
+    ]
+   ],
+   "url": "https://kayak.com/",
+   "title": "kayak",
+   "text": "Los Angeles, California, United States Los Angeles, California, United States May 21 Noon May 23 Noon Los Angeles, California, United States Los Angeles, California, United States May 21 Noon May 23 Noon James $ Flights Stays Cars Packages Trains and buses Plan your travel Explore Flight Tracker Travel Restrictions Feedback Trips KAYAK for Business NEW Where are you going? Same drop-off Different drop-off Different drop-off Sun 5/21 Midnight 1:00 am 2:00 am 3:00 am 4:00 am 5:00 am 6:00 am 7:00 am 8:00 am 9:00 am 10:00 am 11:00 am Noon 1:00 pm 2:00 pm 3:00 pm 4:00 pm 5:00 pm 6:00 pm 7:00 pm 8:0",
+   "history": [
+    "[link]  Search for cars -> CLICK"
+   ],
+   "source": "b20e1dc4-651b-46e1-8470-16250657f2a8 step 1"
+  },
+  {
+   "command": "type Find a in the What city would you like to depart from? field",
+   "items": [
+    [
+     "link",
+     "https://www.youtube.com/AmtrakVacations"
+    ],
+    [
+     "link",
+     "Why Book With Us?"
+    ],
+    [
+     "checkbox",
+     "coach_no_sleeper"
+    ],
+    [
+     "button",
+     "Preferred date of travel"
+    ],
+    [
+     "button",
+     "Vacation Quote Request"
+    ],
+    [
+     "button",
+     "2 Passenger Information"
+    ],
+    [
+     "link",
+     "Privacy Policy"
+    ],
+    [
+     "checkbox",
+     "private_roomette"
+    ],
+    [
+     "button",
+     "Person Icon"
+    ],
+    [
+     "button",
+     "US United States United Kingdom Australia Canada"
+    ],
+    [
+     "button",
+     "I'm interested in the reverse trip of the selected package"
+    ],
+    [
+     "button",
+     "Coach or Business Class seating (no sleeper needed)"
+    ],
+    [
+     "button",
+     "Sign up for special offers Email Contact Us Reservations 1-800-268-7252 Mon - Fr"
+    ],
+    [
+     "button",
+     "Leaving on: Preferred date of travel Flexible Dates"
+    ],
+    [
+     "button",
+     "Amtrak Vacations"
+    ],
+    [
+     "input",
+     "Your Email Address"
+    ],
+    [
+     "checkbox",
+     "revreq"
+    ],
+    [
+     "button",
+     "Chicago, IL"
+    ],
+    [
+     "checkbox",
+     "private_bedroom"
+    ],
+    [
+     "button",
+     "Travel Advisor Login"
+    ],
+    [
+     "link",
+     "1-800-268-7252"
+    ],
+    [
+     "button",
+     "Home"
+    ],
+    [
+     "button",
+     "1 Current: Trip Details 2 Passenger Information 3 Contact Information"
+    ],
+    [
+     "button",
+     "Continue"
+    ],
+    [
+     "button",
+     "Subscribe"
+    ],
+    [
+     "link",
+     "Terms & Conditions"
+    ],
+    [
+     "checkbox",
+     "sleeper_but_not_sure"
+    ],
+    [
+     "button",
+     "Roomette"
+    ],
+    [
+     "input",
+     "City name"
+    ],
+    [
+     "button",
+     "Deluxe Bedroom"
+    ],
+    [
+     "button",
+     "What city would you like to depart from?"
+    ],
+    [
+     "link",
+     "https://www.twitter.com/AmtrakVacations"
+    ],
+    [
+     "button",
+     "Muir Woods, CA"
+    ],
+    [
+     "button",
+     "I Agree"
+    ],
+    [
+     "button",
+     "Sat: 9:00 AM - 5:30 PM EST"
+    ],
+    [
+     "button",
+     "United States Tour Operators Association"
+    ],
+    [
+     "button",
+     "Seattle, WA"
+    ],
+    [
+     "button",
+     "We use cookies to give you a better browsing experience. By clicking on Accept o"
+    ],
+    [
+     "link",
+     "About Us"
+    ],
+    [
+     "input",
+     "Preferred date of travel"
+    ],
+    [
+     "button",
+     "A sleeper but not sure which one I need."
+    ]
+   ],
+   "url": "https://amtrak.com/",
+   "title": "amtrak",
+   "text": "Skip to main content Advisor Login US United States United Kingdom Australia Canada 1-800-268-7252 or contact your travel advisor Call Menu Destinations Search National Parks Arches National Park Glacier National Park Grand Canyon National Park Grand Teton National Park Niagara Falls, NY Rocky Mountain National Park Yellowstone National Park Yosemite National Park Zion National Park Most Popular Boston, MA Canadian Rockies Chicago, IL Denver, CO Glenwood Springs, CO Los Angeles, CA New Orleans, LA New York City, NY San Antonio, TX San Francisco, CA Seattle, WA Washington, DC Search Destination",
+   "history": [
+    "[button]  DEALS -> CLICK",
+    "[link]  VACATIONS & RAIL TOURS Train vacation packages thr... -> CLICK",
+    "[img]   -> CLICK",
+    "[link]  Close -> CLICK",
+    "[button]  Instant Quote -> CLICK"
+   ],
+   "source": "b910229f-6133-452c-a640-6a6ec67b668b step 5"
+  },
+  {
+   "command": "select Six Flags Magic Mountain / Los Angeles, CA",
+   "items": [
+    [
+     "button",
+     "X Jobs Park Hours Tickets Events Health & Safety Terms of Use Privacy Policy Con"
+    ],
+    [
+     "link",
+     "Investors"
+    ],
+    [
+     "button",
+     "Sign Up"
+    ],
+    [
+     "button",
+     "Six Flags Logo with coaster outline in background."
+    ],
+    [
+     "button",
+     "Email"
+    ],
+    [
+     "button",
+     "Best Way To Play"
+    ],
+    [
+     "button",
+     "Browse the Parks Below"
+    ],
+    [
+     "button",
+     "Park of Preference Select a Park Six Flags Over Texas / Arlington, TX Six Flags "
+    ],
+    [
+     "button",
+     "Kids Boo Fest"
+    ],
+    [
+     "button",
+     "Partners"
+    ],
+    [
+     "button",
+     "Investors"
+    ],
+    [
+     "button",
+     "Terms of Use"
+    ],
+    [
+     "input",
+     "Andy"
+    ],
+    [
+     "button",
+     "First Name Last Name Email Park of Preference Select a Park Six Flags Over Texas"
+    ],
+    [
+     "link",
+     "Groups"
+    ],
+    [
+     "button",
+     "Jobs Investors Groups Pass Holder / Member Login"
+    ],
+    [
+     "input",
+     "Smith"
+    ],
+    [
+     "button",
+     "Last Name"
+    ],
+    [
+     "link",
+     "Choose Park to See Pass Options"
+    ],
+    [
+     "button",
+     "Park of Preference"
+    ],
+    [
+     "button",
+     "I'm not a robot"
+    ],
+    [
+     "button",
+     "Discover thrilling rides, world-class coasters, show-stopping entertainment and "
+    ],
+    [
+     "button",
+     "Go!"
+    ],
+    [
+     "button",
+     "Best Way To Play Get unlimited visits, parking and more with a Six Flags Gold Pa"
+    ],
+    [
+     "button",
+     "Espaol"
+    ],
+    [
+     "button",
+     "Select Your Park"
+    ],
+    [
+     "input",
+     "ilovethrills@mysixflagspark.com"
+    ],
+    [
+     "link",
+     "Sustainability"
+    ],
+    [
+     "button",
+     "Holiday in the Park"
+    ],
+    [
+     "link",
+     "Jobs"
+    ],
+    [
+     "button",
+     "First Name"
+    ],
+    [
+     "button",
+     "Browse the Parks Below Go! Hurricane Harbor Phoenix Phoenix, AZ Six Flags Magic "
+    ],
+    [
+     "button",
+     "Prices, availability of attractions, operating schedule and park policies are su"
+    ],
+    [
+     "button",
+     "July Fireworks"
+    ],
+    [
+     "button",
+     "Groups"
+    ],
+    [
+     "button",
+     "Jobs"
+    ],
+    [
+     "button",
+     "Sustainability"
+    ],
+    [
+     "select",
+     "Select a Park Six Flags Over Texas / Arlington, TX Six Flags Over Georgia / Atla"
+    ],
+    [
+     "button",
+     "Open LiveChat chat widget"
+    ],
+    [
+     "button",
+     "Scream Break"
+    ],
+    [
+     "link",
+     "copyright and trademarks"
+    ]
+   ],
+   "url": "https://sixflags.com/",
+   "title": "sixflags",
+   "text": "X Jobs Park Hours Tickets Events Health & Safety Terms of Use Privacy Policy Contact Us X X Skip to content Jobs Investors Groups Pass Holder / Member Login Jobs Investors Groups Pass Holder / Member Login Jobs Investors Groups Pass Holder / Member Login Jobs Investors Groups Pass Holder / Member Login Best Way To Play Get unlimited visits, parking and more with a Six Flags Gold Pass Choose Park to See Pass Options Choose Park to See Pass Options Discover thrilling rides, world-class coasters, show-stopping entertainment and tasty treats that will leave you wanting more. Select Your Park Six F",
+   "history": [
+    "[textbox]  First Name -> TYPE: Dick",
+    "[textbox]  Last Name -> TYPE: Smith",
+    "[textbox]  Email -> TYPE: smith@gmail.com"
+   ],
+   "source": "a11022ab-f733-4295-a2f2-0da19cccc1b4 step 3"
+  }
+ ],
+ "absent": [
+  {
+   "command": "click Wishlist",
+   "items": [
+    [
+     "button",
+     "Women's History Month"
+    ],
+    [
+     "link",
+     "Send a gift card"
+    ],
+    [
+     "button",
+     "Opened container revealing a hamburger"
+    ],
+    [
+     "button",
+     "New & Notable The latest & greatest on Tock Explore all"
+    ],
+    [
+     "select",
+     "Now 11:30 AM 12:00 PM 12:30 PM 1:00 PM 1:30 PM 2:00 PM 2:30 PM 3:00 PM 3:30 PM 4"
+    ],
+    [
+     "input",
+     "Sat, Mar 18"
+    ],
+    [
+     "button",
+     "Time Now 11:30 AM 12:00 PM 12:30 PM 1:00 PM 1:30 PM 2:00 PM 2:30 PM 3:00 PM 3:30"
+    ],
+    [
+     "button",
+     "Search"
+    ],
+    [
+     "link",
+     "Explore all"
+    ],
+    [
+     "button",
+     "Chef in a kitchen"
+    ],
+    [
+     "button",
+     "Book a reservation Reservations Search"
+    ],
+    [
+     "button",
+     "Hell's Backbone Grill & Farm Boulder, UT Four Corners Farm To Table"
+    ],
+    [
+     "button",
+     "Chase Cardmember Tables Primetime reservations at restaurants across the country"
+    ],
+    [
+     "link",
+     "Learn more"
+    ],
+    [
+     "button",
+     "Napa Valley CA, USA"
+    ],
+    [
+     "button",
+     "Skip to main content Use Tock at your business Book a reservation Reservations S"
+    ],
+    [
+     "button",
+     "Date, selected value is Sat, Mar 18"
+    ],
+    [
+     "button",
+     "Tock is here to meet the ever-changing needs of hospitality."
+    ],
+    [
+     "link",
+     "Search"
+    ],
+    [
+     "link",
+     "Explore now"
+    ],
+    [
+     "button",
+     "Napa Valley Cold Spring, KY, USA"
+    ],
+    [
+     "button",
+     "Date"
+    ],
+    [
+     "button",
+     "Napa Valley Lane Crestview Hills, KY, USA"
+    ],
+    [
+     "select",
+     "Dine in Pickup Delivery Events Wineries Everything"
+    ],
+    [
+     "button",
+     "People strolling a vineyard sipping wine"
+    ],
+    [
+     "button",
+     "Primetime reservations at restaurants across the country"
+    ],
+    [
+     "button",
+     "Multiple dishes served with wine"
+    ],
+    [
+     "button",
+     "Taste your way through varietals & vintages"
+    ],
+    [
+     "button",
+     "Napa Valley Avenue Woodbridge, ON, Canada"
+    ],
+    [
+     "select",
+     "1 guest 2 guests 3 guests 4 guests 5 guests 6 guests 7 guests 8 guests 9 guests "
+    ],
+    [
+     "button",
+     "Napa Valley Dr Sugarcreek Township, OH, USA"
+    ],
+    [
+     "button",
+     "Now 11:30 AM 12:00 PM 12:30 PM 1:00 PM 1:30 PM 2:00 PM 2:30 PM 3:00 PM 3:30 PM 4"
+    ],
+    [
+     "link",
+     "Luigi's Ristorante Italiano Mason, OH Italian"
+    ],
+    [
+     "button",
+     "Profile image"
+    ],
+    [
+     "button",
+     "Select location"
+    ],
+    [
+     "link",
+     "Use Tock at your business"
+    ],
+    [
+     "button",
+     "Urban Grill on Main Cincinnati, OH - Village of Newtown American"
+    ],
+    [
+     "button",
+     "Use current location"
+    ],
+    [
+     "button",
+     "Chase Cardmember Tables"
+    ],
+    [
+     "input",
+     "Find a location"
+    ],
+    [
+     "input",
+     "Columbus, OH"
+    ]
+   ],
+   "url": "https://exploretock.com/",
+   "title": "exploretock",
+   "text": "Skip to main content Use Tock at your business Book a reservation Reservations Search DELICIOUS STARTS HERE. Reservation type Dine in Pickup Delivery Events Wineries Everything Location Date Time Now 11:30 AM 12:00 PM 12:30 PM 1:00 PM 1:30 PM 2:00 PM 2:30 PM 3:00 PM 3:30 PM 4:00 PM 4:30 PM 5:00 PM 5:30 PM 6:00 PM 6:30 PM 7:00 PM 7:30 PM 8:00 PM 8:30 PM 9:00 PM 9:30 PM 10:00 PM 10:30 PM 11:00 PM 11:30 PM Party size 1 guest 2 guests 3 guests 4 guests 5 guests 6 guests 7 guests 8 guests 9 guests 10 guests Search Explore all that Tock has to offer Dine in Pickup Delivery Events Wineries New & Nota",
+   "history": [
+    "[svg]   -> CLICK",
+    "[svg]   -> CLICK",
+    "[searchbox]  Find a location -> TYPE: NAPA VALLEY"
+   ],
+   "source": "a6372f23-f462-4706-8455-5b350c46d83c step 3"
+  }
+ ]
+}
