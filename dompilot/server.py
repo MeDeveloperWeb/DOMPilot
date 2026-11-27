@@ -134,7 +134,8 @@ class ExtensionEnv:
         self.page_text = page.get("text", "")
         self.elements = [Element(index=e["index"], role=e["role"], label=e["label"],
                                  selector=f'[data-dompilot="{e["index"]}"]', href=e.get("href", ""),
-                                 path=e.get("path", ""), dialog=bool(e.get("dialog", False)))
+                                 path=e.get("path", ""), dialog=bool(e.get("dialog", False)),
+                                 modal=bool(e.get("modal", False)))
                          for e in page.get("elements", [])]
 
     def observe(self):

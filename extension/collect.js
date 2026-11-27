@@ -2,7 +2,7 @@
 // ONE source for both readers, so they see pages the same way:
 //   - dompilot/extractor.py (Playwright) loads this file and calls __dompilotCollect()
 //   - the browser extension injects it (server.py copies it to extension/collect.js)
-// Returns [{role, label, selector, href, path}]; element i gets the attribute data-dompilot="<start + i>".
+// Returns [{role, label, selector, href, path, dialog, modal}]; element i gets the attribute data-dompilot="<start + i>".
 // Runs in every frame (RESEARCH E31: video players are often another site's iframe); `start` numbers
 // a frame's elements after the frames read before it, so one handle = one element in the whole tab.
 
@@ -27,10 +27,12 @@ globalThis.__dompilotWake = () => {
   return n;
 };
 
-globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a woken player
+// hover = a label: instead of reading the page, find that hidden hover-menu item and stamp the container to hover
+// over (plan_run.PlaywrightEnv.reveal; extractor._JS_HOVER). Returns {anchor, label} or null.
+globalThis.__dompilotCollect = async (start = 0, hover = null) => {      // async: waits for a woken player
   // a frame too small to see (ads, trackers, hidden iframes) has nothing to click
-  if (window !== window.top && (innerWidth < 150 || innerHeight < 100)) return [];
-  if (globalThis.__dompilotWake()) await new Promise((r) => setTimeout(r, 120));
+  if (window !== window.top && (innerWidth < 150 || innerHeight < 100)) return hover === null ? [] : null;
+  if (hover === null && globalThis.__dompilotWake()) await new Promise((r) => setTimeout(r, 120));
   const SELECTOR = 'a[href], button, input, select, textarea, [role="button"], [role="link"], [role="textbox"], [role="combobox"], [role="checkbox"], [onclick], [contenteditable="true"], [tabindex]:not([tabindex="-1"]), ' +
     // E37 (bench F1): widget items of component libraries - dropdown options, menu items, tabs, switches - are
     // often tabindex=-1 divs that only these roles reveal
@@ -179,49 +181,131 @@ globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a
     return parts.join('>');
   }
 
-  // clear stamps from an earlier extract on this page, so one stamp = one element
   // E38: open shadow roots (web components: design systems, Salesforce, settings widgets) are read too - Playwright's
-  // selectors pierce them, and the extension searches them (panel.js deepQuery)
-  function roots() {
-    const out = [document];
-    for (let i = 0; i < out.length && out.length < 200; i++) {
-      for (const e of out[i].querySelectorAll('*')) if (e.shadowRoot) out.push(e.shadowRoot);
+  // selectors pierce them, and the extension searches them (panel.js deepQuery).
+  // E39 (review #7, #23, #27): ONE walk in rendered order - a host's shadow tree where the host sits, its light
+  // children where its <slot>s show them - so a card's slotted title and its shadow-DOM "Add to cart" stay
+  // neighbours (`near`, `open next`; all shadow elements used to come after the whole page). No cap on the number of
+  // shadow roots: the walk visits each node once whatever the depth (a cap of 200 dropped deep component trees).
+  const ROOTS = [document];                              // the document and every open shadow root
+  function composedOrder() {
+    const order = [], done = new Set();
+    const stack = document.documentElement ? [document.documentElement] : [];
+    const push = (kids) => { for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]); };   // 1st child on top
+    while (stack.length) {
+      const el = stack.pop();
+      if (done.has(el)) continue;                        // a light child is reached through its slot first
+      done.add(el);
+      order.push(el);
+      push(el.children);          // under a host: light children no slot shows (not rendered) come after its shadow tree
+      if (el.shadowRoot) {
+        ROOTS.push(el.shadowRoot);
+        push(el.shadowRoot.children);
+      } else if (el.tagName === 'SLOT' && el.assignedElements) {
+        push(el.assignedElements());                     // shown in the slot's place; its fallback content after
+      }
     }
-    return out;
+    return order;
   }
-  const ROOTS = roots();
-  const deepAll = (sel) => ROOTS.flatMap((r) => Array.from(r.querySelectorAll(sel)));
-  deepAll('[data-dompilot]').forEach(e => e.removeAttribute('data-dompilot'));
-  deepAll('[data-dompilot-hover]').forEach(e => e.removeAttribute('data-dompilot-hover'));
-  const hidden = [];
-  globalThis.__dompilotHidden = hidden;      // read by plan_run.PlaywrightEnv.reveal (E38)
+  const ORDER = composedOrder();
+  // the parent on screen: a slotted element's slot, else its parent, else (top of a shadow tree) the host
+  const up = (n) => n.assignedSlot || n.parentElement || (n.parentNode && n.parentNode.host) || null;
+
+  // E37 (bench F4): a radio / checkbox hidden by CSS (sr-only "radio cards", styled switches) is clicked through
+  // its visible label - the label gets the stamp. Returns [the element to stamp, is it visible].
+  function targetOf(el) {
+    const shown = visible(el);
+    if (!shown && el.tagName === 'INPUT' && /^(radio|checkbox)$/i.test(el.type || '')) {
+      const lab = el.closest('label') || (el.id ? el.getRootNode().querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
+      if (lab && visible(lab)) return [lab, true];
+    }
+    return [el, shown];
+  }
+
+  // E38: an actionable hidden until the mouse is over its container ("Remove photo" shows on .avatar-wrap:hover).
+  // E39 (review #24, #29, #30): looked up only when a line needs it, by label first, then its nearest shown
+  // ancestor gets the stamp. A list made at every read gave all items of one menu the same container (only the
+  // last item could be found), filled its 60 places with nav flyouts before the real item, and cost every read time
+  // on pages with a hidden portal.
+  function findHidden(text) {
+    const n = (s) => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const t = n(text);
+    for (const e of ORDER) if (e.hasAttribute('data-dompilot-hover')) e.removeAttribute('data-dompilot-hover');
+    if (!t) return null;
+    const exact = [], part = [];
+    for (const el of ORDER) {
+      if (!el.matches(SELECTOR) || !role(el) || targetOf(el)[1]) continue;
+      const l = n(label(el));
+      if (l === t) exact.push([el, l]);
+      else if (t.length > 2 && l.includes(t)) part.push([el, l]);
+    }
+    for (const [el, l] of [...exact, ...part]) {
+      let a = up(el);
+      while (a && a !== document.body && !visible(a)) a = up(a);
+      if (a && a !== document.body) {
+        a.setAttribute('data-dompilot-hover', '1');
+        return { anchor: '[data-dompilot-hover="1"]', label: l.slice(0, 80) };
+      }
+    }
+    return null;
+  }
+  if (hover !== null) return findHidden(hover);
+
+  // E37 (bench F6): inside an open dialog. `modal` (E39): one that blocks the page behind it - aria-modal, an
+  // alertdialog, a <dialog> opened with showModal(). E39 (review #25, #28): only a dialog really shown counts - not
+  // faded out (opacity 0 up the chain), on screen, not aria-hidden or inert (a closed cookie banner left in the page
+  // is no dialog) - and the walk goes up through shadow roots and slots, where component libraries (Shoelace,
+  // Material's md-dialog) keep their dialog panels.
+  const DIALOG = '[role="dialog"], [role="alertdialog"], dialog[open], [aria-modal="true"]';
+  const ANY_DIALOG = ROOTS.some((r) => r.querySelector(DIALOG));
+  const inView = (r) => r.width > 1 && r.height > 1 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+  const boxShown = new Map();
+  function dialogShown(box) {
+    if (!boxShown.has(box)) {
+      let ok = getComputedStyle(box).visibility !== 'hidden';
+      for (let n = box; ok && n; n = up(n)) {
+        if (n.getAttribute('aria-hidden') === 'true' || n.hasAttribute('inert') || getComputedStyle(n).opacity === '0') ok = false;
+      }
+      boxShown.set(box, ok);
+    }
+    return boxShown.get(box);
+  }
+  function isModal(box) {
+    if (box.getAttribute('aria-modal') === 'true' || box.getAttribute('role') === 'alertdialog') return true;
+    try { return box.tagName === 'DIALOG' && box.matches(':modal'); } catch (e) { return false; }
+  }
+  const boxOf = new Map();                               // element -> nearest dialog box at or above it (null: none)
+  function dialogBox(n) {
+    const path = [];
+    let box = null;
+    for (; n; n = up(n)) {
+      if (boxOf.has(n)) { box = boxOf.get(n); break; }
+      path.push(n);
+      if (n.matches(DIALOG)) { box = n; break; }
+    }
+    for (const p of path) boxOf.set(p, box);
+    return box;
+  }
+  function dialogOf(target) {
+    const f = { dialog: false, modal: false };
+    if (!ANY_DIALOG) return f;
+    for (let box = dialogBox(target); box; box = dialogBox(up(box))) {
+      // on screen: the dialog box, or the element itself (Headless UI's dialog is a zero-height wrapper of fixed panels)
+      if (!dialogShown(box) || !(inView(box.getBoundingClientRect()) || inView(target.getBoundingClientRect()))) break;
+      f.dialog = true;
+      if (isModal(box)) f.modal = true;                  // a popover dialog inside a modal: still in the modal
+    }
+    return f;
+  }
+
+  // clear stamps from an earlier extract on this page, so one stamp = one element
+  for (const e of ORDER) if (e.hasAttribute('data-dompilot')) e.removeAttribute('data-dompilot');
   const out = [];
   const seen = new Set();
-  const DIALOG = '[role="dialog"], [role="alertdialog"], dialog[open], [aria-modal="true"]';
-  for (const el of deepAll(SELECTOR)) {
-    // E37 (bench F4): a radio / checkbox hidden by CSS (sr-only "radio cards", styled switches) is clicked through
-    // its visible label - the label gets the stamp
-    let target = el;
-    if (!visible(el) && el.tagName === 'INPUT' && /^(radio|checkbox)$/i.test(el.type || '')) {
-      const lab = el.closest('label') || (el.id ? el.getRootNode().querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
-      if (lab && visible(lab)) target = lab;
-    }
-    if (!visible(target)) {
-      // E38: an actionable hidden by a display:none ancestor may be a hover menu ("Remove photo" shows on
-      // .avatar-wrap:hover): remember it with its nearest visible ancestor, the thing to hover over
-      if (hidden.length < 60 && role(el) && (getComputedStyle(el).display !== 'none' || el.parentElement)) {
-        let a = el.parentElement;
-        while (a && a !== document.body && !visible(a)) a = a.parentElement || (a.getRootNode() && a.getRootNode().host) || null;
-        const hl = label(el);
-        if (a && a !== document.body && hl) {
-          const hid = String(hidden.length);
-          a.setAttribute('data-dompilot-hover', hid);
-          hidden.push({ label: hl.slice(0, 80), role: role(el), anchor: `[data-dompilot-hover="${hid}"]` });
-        }
-      }
-      continue;
-    }
-    if (seen.has(target)) continue;
+  for (const el of ORDER) {
+    if (!el.matches(SELECTOR)) continue;
+    const [target, shown] = targetOf(el);
+    if (!shown || seen.has(target)) continue;     // a hidden element costs one visible(), as before E38 (review #30)
     const r = role(el);
     if (!r) continue;
     const l = label(el);
@@ -230,10 +314,10 @@ globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a
     seen.add(target);
     const id = String(start + out.length);
     target.setAttribute('data-dompilot', id);                // stable handle for later
+    const d = dialogOf(target);
     out.push({ role: r, label: l.slice(0, 80), selector: `[data-dompilot="${id}"]`,
                href: typeof el.href === 'string' ? el.href : '',      // SVG links have an object here
-               path: path(target),
-               dialog: !!target.closest(DIALOG) });              // E37 (bench F6): inside an open dialog
+               path: path(target), dialog: d.dialog, modal: d.modal });
   }
   return out;
 };
