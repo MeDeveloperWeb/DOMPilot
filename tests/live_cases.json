@@ -1,0 +1,35 @@
+[
+  {"url": "https://www.saucedemo.com", "cmd": "type standard_user into the username field", "role": "input", "label": ["username"], "op": "TYPE", "value": "standard_user"},
+  {"url": "https://www.saucedemo.com", "cmd": "enter secret_sauce in the password box", "role": "input", "label": ["password"], "op": "TYPE", "value": "secret_sauce"},
+  {"url": "https://www.saucedemo.com", "cmd": "click login", "role": "button", "label": ["login"], "op": "CLICK"},
+
+  {"url": "https://the-internet.herokuapp.com/login", "cmd": "type tomsmith into Username", "role": "input", "label": ["username"], "op": "TYPE", "value": "tomsmith"},
+  {"url": "https://the-internet.herokuapp.com/login", "cmd": "press the login button", "role": "button", "label": ["login"], "op": "CLICK"},
+  {"url": "https://the-internet.herokuapp.com/login", "cmd": "open Elemental Selenium", "role": "link", "label": ["elemental selenium"], "op": "CLICK"},
+
+  {"url": "https://quotes.toscrape.com/login", "cmd": "type admin in the password field", "role": "input", "label": ["password"], "op": "TYPE", "value": "admin"},
+  {"url": "https://quotes.toscrape.com/login", "cmd": "click the Login button", "role": "button", "label": ["login"], "op": "CLICK"},
+
+  {"url": "https://httpbin.org/forms/post", "cmd": "type Prakash Chaurasia into the customer name field", "role": "input", "label": ["customer name", "custname"], "op": "TYPE", "value": "Prakash Chaurasia"},
+  {"url": "https://httpbin.org/forms/post", "cmd": "enter 9876543210 as the telephone number", "role": "input", "label": ["telephone", "custtel"], "op": "TYPE", "value": "9876543210"},
+  {"url": "https://httpbin.org/forms/post", "cmd": "choose the large pizza size", "role": "radio", "label": ["large"], "op": "CLICK"},
+  {"url": "https://httpbin.org/forms/post", "cmd": "add extra cheese", "role": "checkbox", "label": ["cheese"], "op": "CLICK"},
+  {"url": "https://httpbin.org/forms/post", "cmd": "submit the order", "role": "button", "label": ["submit order"], "op": "CLICK"},
+
+  {"url": "https://github.com/login", "cmd": "type prakash into the username field", "role": "input", "label": ["username"], "op": "TYPE", "value": "prakash"},
+  {"url": "https://github.com/login", "cmd": "click sign in", "role": "button", "label": ["sign in"], "op": "CLICK", "label_exact": true},
+  {"url": "https://github.com/login", "cmd": "click forgot password", "role": "link", "label": ["forgot password"], "op": "CLICK"},
+  {"url": "https://github.com/login", "cmd": "create a new account", "role": "link", "label": ["create an account"], "op": "CLICK"},
+
+  {"url": "https://www.wikipedia.org", "cmd": "search for Alan Turing", "role": "input", "label": ["search wikipedia"], "op": "TYPE", "value": "Alan Turing"},
+  {"url": "https://www.wikipedia.org", "cmd": "type machine learning into the search box", "role": "input", "label": ["search wikipedia"], "op": "TYPE", "value": "machine learning"},
+
+  {"url": "https://duckduckgo.com", "cmd": "type cheap flights to goa in the search box", "role": "input", "label": ["search privately"], "op": "TYPE", "value": "cheap flights to goa"},
+  {"url": "https://duckduckgo.com", "cmd": "open settings", "role": "link", "label": ["settings"], "op": "CLICK"},
+
+  {"url": "https://books.toscrape.com", "cmd": "open the Travel category", "role": "link", "label": ["travel"], "op": "CLICK"},
+  {"url": "https://books.toscrape.com", "cmd": "go to the Poetry section", "role": "link", "label": ["poetry"], "op": "CLICK"},
+
+  {"url": "https://news.ycombinator.com", "cmd": "click login", "role": "link", "label": ["login"], "op": "CLICK", "label_exact": true},
+  {"url": "https://news.ycombinator.com", "cmd": "open the jobs page", "role": "link", "label": ["jobs"], "op": "CLICK", "label_exact": true}
+]

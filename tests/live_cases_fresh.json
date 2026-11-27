@@ -1,0 +1,23 @@
+[
+  {"url": "https://practicetestautomation.com/practice-test-login/", "cmd": "type student into the username field", "role": "input", "label": ["username"], "op": "TYPE", "value": "student"},
+  {"url": "https://practicetestautomation.com/practice-test-login/", "cmd": "type Password123 into the password field", "role": "input", "label": ["password"], "op": "TYPE", "value": "Password123"},
+  {"url": "https://practicetestautomation.com/practice-test-login/", "cmd": "click submit", "role": "button", "label": ["submit"], "op": "CLICK"},
+  {"url": "https://practicetestautomation.com/practice-test-login/", "cmd": "open the blog", "role": "link", "label": ["blog"], "op": "CLICK"},
+  {"url": "https://demoqa.com/text-box", "cmd": "type Prakash into the full name field", "role": "input", "label": ["full name"], "op": "TYPE", "value": "Prakash"},
+  {"url": "https://demoqa.com/text-box", "cmd": "enter prakash@example.com as the email", "role": "input", "label": ["name@example.com"], "op": "TYPE", "value": "prakash@example.com"},
+  {"url": "https://demoqa.com/text-box", "cmd": "type Lucknow into the current address box", "role": "input", "label": ["current address"], "op": "TYPE", "value": "Lucknow"},
+  {"url": "https://demoqa.com/text-box", "cmd": "go to the radio button page", "role": "link", "label": ["radio button"], "op": "CLICK"},
+  {"url": "https://the-internet.herokuapp.com/dropdown", "cmd": "select Option 2 from the dropdown", "role": "select", "label": ["option"], "op": "SELECT", "value": "Option 2"},
+  {"url": "https://www.python.org/", "cmd": "search for decorators", "role": "input", "label": ["search"], "op": "TYPE", "value": "decorators"},
+  {"url": "https://www.python.org/", "cmd": "open the downloads page", "role": "link", "label": ["downloads"], "op": "CLICK"},
+  {"url": "https://www.python.org/", "cmd": "click donate", "role": "link", "label": ["donate"], "op": "CLICK"},
+  {"url": "https://www.python.org/", "cmd": "open the PSF page", "role": "link", "label": ["psf"], "op": "CLICK", "label_exact": true},
+  {"url": "https://quotes.toscrape.com/login", "cmd": "type admin into the username field", "role": "input", "label": ["username"], "op": "TYPE", "value": "admin"},
+  {"url": "https://quotes.toscrape.com/login", "cmd": "type secret in the password box", "role": "input", "label": ["password"], "op": "TYPE", "value": "secret"},
+  {"url": "https://quotes.toscrape.com/login", "cmd": "click the login button", "role": "button", "label": ["login"], "op": "CLICK"},
+  {"url": "https://testpages.eviltester.com/styled/basic-html-form-test.html", "cmd": "type hello world into the comments box", "role": "input", "label": ["comments"], "op": "TYPE", "value": "hello world"},
+  {"url": "https://testpages.eviltester.com/styled/basic-html-form-test.html", "cmd": "select Drop Down Item 3 from the dropdown", "role": "select", "label": ["drop down item"], "op": "SELECT", "value": "Drop Down Item 3"},
+  {"url": "https://testpages.eviltester.com/styled/basic-html-form-test.html", "cmd": "click submit", "role": "button", "label": ["submit"], "op": "CLICK", "label_exact": true},
+  {"url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html", "cmd": "open It's Only the Himalayas", "role": "link", "label": ["it's only the himalayas"], "op": "CLICK"},
+  {"url": "https://books.toscrape.com/catalogue/category/books/travel_2/index.html", "cmd": "go to the Travel category", "role": "link", "label": ["travel"], "op": "CLICK", "label_exact": true}
+]

@@ -1,0 +1,671 @@
+r"""
+Phase 8: the plan language. The LLM writes a short program, this runtime runs it, DOMPilot
+does every action. Spec: docs/plan-language.md.
+
+    parse(text)            -> list[Stmt]          (strict grammar; never exec'd)
+    Interpreter(...).run() -> result dict         (loops, memory, exceptions -> LLM patch)
+
+The interpreter talks to the browser and to the LLM only through two small interfaces,
+so the same code drives Playwright (plan_run.py) and, later, the browser extension:
+
+    env.observe() -> list[Element]   env.url / env.title
+                                     (never older than FRESH_S: pages change while the planner thinks)
+    env.act(result, press_enter)     env.back()
+    planner.write / patch / report / expand  -> program text
+
+Safety: LLM output is untrusted text. It is parsed by our grammar below; anything else is
+an error. Budgets cap actions and LLM calls; irreversible-looking actions need permission.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+SKILLS_FILE = ROOT / "data" / "skills.json"      # remembered `do` expansions, per site
+MAX_REPEAT = 20
+NEXT_RATIO = 0.25          # "next": candidates scoring >= 25% of the best match
+RESULT_MIN_ITEMS = 3       # `open next result`: a result list has >= 3 links to different places
+RESULT_MIN_WORDS = 3.0     # ... whose labels average >= 3 words (titles, not menus) - RESEARCH E21
+FRESH_S = 2.0              # env.observe() reads the page again when its snapshot is older (E31)
+DO_MAX_STEPS = 8           # v1.5: DOMPilot runs a `do` sub-goal itself for at most this many actions
+RISKY = re.compile(r"\b(buy|pay|purchase|place order|order now|checkout|check out|delete|send|post|"
+                   r"publish|transfer|donate|subscribe|unsubscribe|confirm order)\b", re.I)
+# buttons that commit something; pressing the same one twice on the same page is stopped
+# (RESEARCH E23: a verification loop re-submitted a form 4+ times)
+STOP = {"the", "a", "an", "to", "of", "for", "on", "in", "and", "or", "button", "link", "page", "this", "that"}
+COMMIT = re.compile(r"\b(submit|save|confirm|apply|send|post|place|order|book|register|sign up|create|update)\b", re.I)
+CREATE = re.compile(r"^\s*(create|new\b.*)$", re.I)   # "Create", "New playlist": once per run, any page
+
+
+# ----------------------------------------------------------------------------- parsing
+
+class PlanError(Exception):
+    """The program text is not valid in our grammar."""
+
+
+# The language as the planner (or an MCP caller) is told it - plan_run.SYSTEM, mcp_server
+LANGUAGE = """THE PLAN LANGUAGE (one statement per line; text in double quotes; blocks end with ':' and are indented)
+  search "<query>"                    find the site's search box, type the query, press Enter
+  click "<what>"   /   open "<what>"  click the element that best matches the description
+  click "<what>" near "<anchor>"      when several elements have the same label (e.g. many "Add to cart"),
+                                      the copy closest to the anchor (e.g. the product's title)
+  type "<text>" into "<field>"
+  select "<option>" from "<field>"
+  click next "<item>" / open next "<item>"   go through a list: name ONE item of the list exactly as shown
+                                      (e.g. the first result's title, or "Add to cart"); each call takes the next
+                                      unused item of that same list, in page order. Use it inside repeat.
+  open next result                    the next unopened item of the page's main result list (search results,
+                                      products, videos) - no name needed, so plan it right after search/open
+  do "<sub-goal>"                     a small multi-step goal on a page you have not seen yet (e.g. "save this video to playlist Breakfast")
+  if found "<label>":  ...   else:   ...    check whether the page shows that element (use its exact visible label)
+  if text "<words>":  ...   else:   ...    check whether the page's text contains these words (a confirmation
+                                      message, a result) - use it to verify the outcome, then done
+  repeat <N>:                         run the indented block N times (1-20)
+  go back                             browser back
+  report "<message>"                  stop and show YOU (the planner) the page; you then write the next lines
+  ask "<message>"                     stop and tell the USER something only they can do (sign in, solve a
+                                      captcha, choose) - the run ends; they will start it again
+  done "<message>"                    the task is finished
+  pick <number> "<what>"              ONLY when fixing a failed line: act on element number N of the list you were shown
+Descriptions work best with the words visible on the page (the element labels). An executor
+model runs every line in ~0.1 s and remembers which elements it already used."""
+
+
+@dataclass
+class Stmt:
+    kind: str                      # search click open type select click_next open_next do
+                                   # if_found repeat back report done pick
+    args: list = field(default_factory=list)
+    body: list = field(default_factory=list)
+    orelse: list = field(default_factory=list)
+    line: int = 0
+    src: str = ""
+    ctx: "Stmt | None" = None      # for `pick` in a patch: the statement it replaces (op + value)
+    seen: list | None = None       # for `pick`: the numbered list the planner was shown (E31)
+
+
+STR =r'"((?:[^"\\]|\\.)*)"'
+PATTERNS = [
+    ("search", re.compile(rf"^search\s+{STR}$")),
+    ("next_result", re.compile(r"^(?:open|click)\s+next\s+result$")),
+    ("click_next", re.compile(rf"^click\s+next\s+{STR}$")),
+    ("open_next", re.compile(rf"^open\s+next\s+{STR}$")),
+    ("click_near", re.compile(rf"^click\s+{STR}\s+near\s+{STR}$")),
+    ("open_near", re.compile(rf"^open\s+{STR}\s+near\s+{STR}$")),
+    ("click", re.compile(rf"^click\s+{STR}$")),
+    ("open", re.compile(rf"^open\s+{STR}$")),
+    ("type", re.compile(rf"^type\s+{STR}\s+into\s+{STR}$")),
+    ("select", re.compile(rf"^select\s+{STR}\s+from\s+{STR}$")),
+    ("do", re.compile(rf"^do\s+{STR}$")),
+    ("if_found", re.compile(rf"^if\s+found\s+{STR}\s*:$")),
+    ("if_text", re.compile(rf"^if\s+text\s+{STR}\s*:$")),
+    ("else", re.compile(r"^else\s*:$")),
+    ("repeat", re.compile(r"^repeat\s+(\d+)\s*:$")),
+    ("back", re.compile(r"^go\s+back$")),
+    ("report", re.compile(rf"^report\s+{STR}$")),
+    ("done", re.compile(rf"^done\s+{STR}$")),
+    ("ask", re.compile(rf"^ask\s+{STR}$")),
+    ("pick", re.compile(rf"^pick\s+(\d+)\s+{STR}$")),
+]
+BLOCKS = {"if_found", "if_text", "else", "repeat"}
+
+
+def _unescape(s: str) -> str:
+    return s.replace('\\"', '"').replace("\\\\", "\\")
+
+
+def _strip_comment(line: str) -> str:
+    out, quoted, i = [], False, 0
+    while i < len(line):
+        c = line[i]
+        if c == "\\" and quoted and i + 1 < len(line):
+            out.append(line[i:i + 2])
+            i += 2
+            continue
+        if c == '"':
+            quoted = not quoted
+        elif c == "#" and not quoted:
+            break
+        out.append(c)
+        i += 1
+    return "".join(out).rstrip()
+
+
+def _parse_line(text: str, line_no: int) -> Stmt:
+    for kind, pat in PATTERNS:
+        m = pat.match(text)
+        if m:
+            # numbers only where the grammar has a bare number (repeat N, pick N); quoted text stays
+            # text even if it is digits - `click "1"` (a cart badge) crashed before (RESEARCH E19)
+            args = [int(g) if (kind in ("repeat", "pick") and k == 0) else _unescape(g)
+                    for k, g in enumerate(m.groups())]
+            if kind == "repeat" and not 1 <= args[0] <= MAX_REPEAT:
+                raise PlanError(f"line {line_no}: repeat must be 1..{MAX_REPEAT}")
+            return Stmt(kind, args, line=line_no, src=text)
+    raise PlanError(f"line {line_no}: not a statement of the plan language: {text!r}")
+
+
+def parse(text: str) -> list[Stmt]:
+    rows = []                                           # (indent, line_no, text)
+    for n, raw in enumerate(text.replace("\t", "    ").splitlines(), 1):
+        body = _strip_comment(raw)
+        if body.strip():
+            rows.append((len(body) - len(body.lstrip(" ")), n, body.strip()))
+    stmts, i = _parse_block(rows, 0, rows[0][0] if rows else 0)
+    if i != len(rows):
+        raise PlanError(f"line {rows[i][1]}: unexpected indentation")
+    return stmts
+
+
+def _parse_block(rows, i, indent):
+    out = []
+    while i < len(rows) and rows[i][0] == indent:
+        _, n, text = rows[i]
+        st = _parse_line(text, n)
+        i += 1
+        if st.kind in BLOCKS:
+            if i >= len(rows) or rows[i][0] <= indent:
+                raise PlanError(f"line {n}: '{text}' needs an indented block under it")
+            st.body, i = _parse_block(rows, i, rows[i][0])
+        if st.kind == "else":
+            if not out or out[-1].kind not in ("if_found", "if_text") or out[-1].orelse:
+                raise PlanError(f"line {n}: 'else:' must follow an 'if found' or 'if text' block")
+            out[-1].orelse = st.body
+            continue
+        out.append(st)
+    if i < len(rows) and rows[i][0] > indent:
+        raise PlanError(f"line {rows[i][1]}: unexpected indentation")
+    return out, i
+
+
+def to_text(stmts: list[Stmt], mark: Stmt | None = None, indent: int = 0) -> str:
+    """Program text again. With `mark`, every line gets a 3-character gutter and the marked
+    statement an arrow (that is how the LLM sees where a patch is needed)."""
+    gut = (lambda st: "-> " if st is mark else "   ") if mark is not None else (lambda st: "")
+    lines = []
+    for st in stmts:
+        lines.append(f"{gut(st)}{' ' * indent}{st.src}")
+        if st.body:
+            lines.append(to_text(st.body, mark, indent + 4))
+        if st.orelse:
+            lines.append(f"{gut(None)}{' ' * indent}else:")
+            lines.append(to_text(st.orelse, mark, indent + 4))
+    return "\n".join(lines)
+
+
+# ----------------------------------------------------------------------------- running
+
+class Done(Exception):
+    pass
+
+
+class Stop(Exception):
+    pass
+
+
+class AskUser(Exception):
+    """`ask "<message>"`: the USER must do something (sign in, solve a captcha, decide)."""
+
+
+MAX_CALLS_WITHOUT_ACTION = 4   # LLM calls in a row with no action in between -> stuck (Prakash's
+                               # YouTube run: 12 silent `report` calls, ~100 s, looked like a hang)
+
+
+class StepFailed(Exception):
+    """DOMPilot was unsure, or the browser refused: becomes an LLM patch."""
+
+
+def element_key(el, elements) -> str:
+    """Identity for "next" memory: the link address, else label + the label just before it
+    (so the 3rd "Add to cart" stays itself even after the 1st turns into "Remove")."""
+    if el.href and not el.href.endswith("#"):
+        return f"href:{el.href}"
+    prev = ""
+    for e in elements:
+        if e.index == el.index:
+            break
+        if e.label.lower() != el.label.lower():
+            prev = e.label.lower()
+    return f"{el.role}|{el.label.lower()}|{prev}"
+
+
+TEXT_EXCERPT = 1200       # chars of visible page text shown to the LLM (RESEARCH E23)
+
+
+def page_text(env, elements, limit: int = 200) -> str:
+    shown = "\n".join(f'[{e.index}] {e.role} "{e.label}"' for e in elements[:limit])
+    more = f"\n... {len(elements) - limit} more not shown" if len(elements) > limit else ""
+    # E23: with only the element list, the LLM could not see a confirmation message, decided the
+    # form was not submitted and submitted it again 4+ times. A short excerpt of the visible text
+    # lets it check the outcome itself.
+    excerpt = ""
+    if hasattr(env, "text"):
+        words = " ".join(env.text().split())
+        if words:
+            excerpt = f"\nVisible text (start): {words[:TEXT_EXCERPT]}" + (" ..." if len(words) > TEXT_EXCERPT else "")
+    return f"Page: {env.url} | title: {env.title}{excerpt}\nElements ({len(elements)}):\n{shown}{more}"
+
+
+class Interpreter:
+    def __init__(self, rt, env, planner, goal: str, max_actions: int = 30, max_llm: int = 12,
+                 allow_irreversible: bool = False, say=print, skills: dict | None = None):
+        self.rt, self.env, self.planner, self.goal = rt, env, planner, goal
+        self.max_actions, self.max_llm = max_actions, max_llm
+        self.allow_irreversible = allow_irreversible
+        self.say = say
+        self.skills = skills if skills is not None else load_skills()
+        self.used: set[str] = set()
+        self.committed: set[tuple] = set()             # (page address, button label) already pressed
+        self.calls_since_action = 0
+        self.log: list[str] = []
+        self.program: list[Stmt] = []
+        self.stats = {"actions": 0, "fast": 0, "slow": 0, "llm_calls": 0, "llm_s": 0.0,
+                      "dompilot_ms": 0, "patches": 0, "reports": 0, "expansions": 0, "skill_hits": 0}
+
+    # --- LLM ---------------------------------------------------------------------------
+    def _llm(self, kind: str, **kw) -> list[Stmt]:
+        if getattr(self.planner, "off", False):           # mcp_server, llm_help=False: the caller wrote
+            why = {"patch": lambda: f'line {kw.get("failing")} failed: {kw.get("error")}',   # the program
+                   "expand": lambda: f'do "{kw.get("subgoal")}" needs the LLM to expand it',  # and fixes it
+                   "report": lambda: f'report "{kw.get("message")}" needs the LLM',
+                   "write": lambda: "no program was given"}.get(kind, lambda: kind)()
+            raise Stop(f"{why} (LLM help is off)")
+        if self.stats["llm_calls"] >= self.max_llm:
+            raise Stop(f"LLM call budget ({self.max_llm}) used up")
+        if self.calls_since_action >= MAX_CALLS_WITHOUT_ACTION:
+            raise Stop(f"stuck: the planner was asked {self.calls_since_action} times in a row without any "
+                       "action being possible - try a more specific goal, or do this step yourself")
+        for attempt in range(2):                          # one retry if it doesn't parse
+            self.stats["llm_calls"] += 1
+            self.calls_since_action += 1
+            t0 = time.perf_counter()
+            text = getattr(self.planner, kind)(goal=self.goal, log=self.log, **kw)
+            self.stats["llm_s"] += time.perf_counter() - t0
+            self.say(f"  [LLM {kind}] {text.strip()[:300]}")
+            try:
+                return parse(text)
+            except PlanError as e:
+                if attempt or self.stats["llm_calls"] >= self.max_llm:
+                    raise Stop(f"LLM wrote an invalid program twice: {e}")
+                kw["error"] = f"{kw.get('error', '')} Your last reply did not parse: {e}".strip()
+        return []
+
+    # --- entry point ---------------------------------------------------------------------
+    def run(self, program_text: str | None = None) -> dict:
+        t_start = time.perf_counter()
+        status, message = "stopped", ""
+        try:
+            if program_text is None:
+                els = self.env.observe()
+                self.program = self._llm("write", page=page_text(self.env, els))
+            else:
+                self.program = parse(program_text)
+            self.say("program:\n" + to_text(self.program))
+            self._block(self.program)
+            status, message = "finished", "program ended without done"
+        except Done as d:
+            status, message = "done", str(d)
+        except AskUser as a:
+            status, message = "ask", str(a)
+        except Stop as s:
+            status, message = "stopped", str(s)
+        self.stats["seconds"] = round(time.perf_counter() - t_start, 1)
+        save_skills(self.skills)
+        return {"status": status, "message": message, "stats": self.stats, "log": self.log,
+                "url": self.env.url}
+
+    # --- statements ----------------------------------------------------------------------
+    def _block(self, stmts: list[Stmt]) -> None:
+        i = 0
+        while i < len(stmts):
+            st = stmts[i]
+            try:
+                extra = self._stmt(st, st.ctx)
+            except StepFailed as e:
+                extra = self._patch(stmts, i, str(e))
+            if extra:                                     # report/patch lines run next
+                self._block(extra)
+            i += 1
+
+    def _stmt(self, st: Stmt, ctx: Stmt | None = None) -> list[Stmt] | None:
+        k = st.kind
+        if k == "repeat":
+            for _ in range(st.args[0]):
+                self._block(st.body)
+            return None
+        if k == "if_found":
+            found = self._found(st.args[0])
+            self.log.append(f'if found "{st.args[0]}" -> {"yes" if found else "no"}')
+            self._block(st.body if found else st.orelse)
+            return None
+        if k == "if_text":
+            # plain text check, no model: does the page show these words? (confirmation
+            # messages, results). Replaces "report so I can check" calls - RESEARCH E23
+            if not hasattr(self.env, "text"):
+                raise StepFailed("this browser cannot read page text")
+            norm = lambda x: " ".join(x.lower().split())       # noqa: E731
+            shown = norm(st.args[0]) in norm(self.env.text())
+            self.log.append(f'if text "{st.args[0]}" -> {"yes" if shown else "no"}')
+            self._block(st.body if shown else st.orelse)
+            return None
+        if k == "back":
+            try:
+                self.env.back()
+            except Stop:
+                raise
+            except Exception as e:
+                raise StepFailed(f"could not go back: {type(e).__name__}")
+            self.log.append("go back")
+            return None
+        if k == "done":
+            raise Done(st.args[0])
+        if k == "ask":
+            raise AskUser(st.args[0])
+        if k == "report":
+            self.stats["reports"] += 1
+            els = self.env.observe()
+            return self._llm("report", message=st.args[0], program=to_text(self.program),
+                             page=page_text(self.env, els))
+        if k == "do":
+            return self._do(st.args[0])
+        if k == "pick":
+            return self._pick(st, ctx)
+        if k == "search":
+            return self._act(f"type {st.args[0]} into the search box", "TYPE", st.args[0], press_enter=True,
+                             want_role="input")
+        if k in ("click_near", "open_near"):
+            return self._near(st)
+        if k in ("click", "open"):
+            return self._act(f"{k} {st.args[0]}", "CLICK", "")
+        if k == "type":
+            return self._act(f"type {st.args[0]} into {st.args[1]}", "TYPE", st.args[0], want_role="input")
+        if k == "select":
+            return self._act(f"select {st.args[0]} from {st.args[1]}", "SELECT", st.args[0], want_role="select")
+        if k in ("click_next", "open_next"):
+            return self._next(st)
+        if k == "next_result":
+            return self._next_result()
+        raise StepFailed(f"cannot run {st.src!r}")
+
+    # --- DOMPilot-backed primitives --------------------------------------------------------
+    def _decide(self, command: str):
+        els = self.env.observe()
+        if not els:
+            raise StepFailed("no interactive elements on the page")
+        if getattr(self.rt, "laya", None) is not None:   # Laya also reads the address, title and page text
+            self.rt.page_url, self.rt.page_title = self.env.url, getattr(self.env, "title", "")
+            self.rt.page_text = self.env.text() if hasattr(self.env, "text") else ""
+        r = self.rt.decide(None, command, els)
+        self.stats["dompilot_ms"] += r.get("model_ms", 0)
+        return r, els
+
+    def _act(self, command: str, op: str, value: str, press_enter=False, want_role=None):
+        r, els = self._decide(command)
+        el = r["element"]
+        if r["status"] != "act":
+            raise StepFailed(f'DOMPilot is unsure ({r["reason"]}, confidence {r["confidence"]:.2f})')
+        if want_role and el.role != want_role:
+            raise StepFailed(f'DOMPilot picked a {el.role} "{el.label}", but this needs a {want_role}')
+        self._do_action(el, op, value, press_enter, command, how=f"DOMPilot {r['confidence']:.2f}")
+        self.stats["fast"] += 1
+
+    def _next(self, st: Stmt):
+        verb = "click" if st.kind == "click_next" else "open"
+        r, els = self._decide(f"{verb} {st.args[0]}")
+        ranking = r["ranking"]
+        top = ranking[0][0]
+        if r.get("top_logit", 99.0) < getattr(self.rt, "act_logit", -99.0) or r.get("mismatch"):  # E16 / E28
+            raise StepFailed(f'nothing on the page matches "{st.args[0]}" well (score {r["top_logit"]:.1f})')
+        # 1. DOMPilot must be sure which element is meant (the top match plus its exact duplicates,
+        #    so 6 identical "Add to cart" buttons count as one confident match)
+        mass = sum(p for e, p in ranking if e.role == top.role and e.label.lower() == top.label.lower())
+        conf = self.rt.calibrated(min(1.0, mass) * r["p_op"])
+        if conf < self.rt.tau:
+            raise StepFailed(f'DOMPilot is unsure which element "{st.args[0]}" means (confidence {conf:.2f}); '
+                             "name one item of the list exactly as shown")
+        order = {e.index: i for i, e in enumerate(els)}
+        if top.path:
+            # 2. "next" = items of the same list as that element (same place in the page structure),
+            #    in page order. Links: any title in the list. Buttons: same label only, so a clicked
+            #    "Add to cart" that turned into "Remove" is not clicked again.
+            group = [e for e in els if e.path == top.path and e.role == top.role
+                     and (bool(e.href) if top.href else e.label.lower() == top.label.lower())]
+            group.sort(key=lambda e: order.get(e.index, 0))
+        else:                                             # no structure info: score order
+            group = [e for e, p in ranking if p >= NEXT_RATIO * ranking[0][1]]
+            group.sort(key=lambda e: order.get(e.index, 0))
+        for el in group:
+            key = element_key(el, els)
+            if key not in self.used:
+                self.used.add(key)
+                self._do_action(el, "CLICK", "", False, f"{verb} next {st.args[0]}", how=f"DOMPilot next {conf:.2f}")
+                self.stats["fast"] += 1
+                return None
+        raise StepFailed(f'every element matching "{st.args[0]}" was already used in this run')
+
+    def _next_result(self):
+        """`open next result`: the page's main result list = the group of links that share one
+        place in the page structure (Element.path), point to >= 3 different addresses and have
+        title-like labels; score = items x average words (books: titles beat the 50 one-word
+        categories; YouTube/HN: video/story titles win). Walk it in page order, skipping links
+        already opened in this run. No model call - plain page structure."""
+        for attempt in range(3):                          # lists often render late (YouTube): look again
+            els = self.env.observe()
+            groups: dict[str, list] = {}
+            for e in els:
+                if e.role == "link" and e.href and e.path:
+                    groups.setdefault(e.path, []).append(e)
+            scored = []
+            for g in groups.values():
+                hrefs = {e.href for e in g}
+                words = sum(len(e.label.split()) for e in g) / len(g)
+                if len(hrefs) >= RESULT_MIN_ITEMS and words >= RESULT_MIN_WORDS:
+                    scored.append((len(hrefs) * words, min(e.index for e in g), g))
+            best = None
+            if scored:
+                # RESEARCH E25/H26: the main list is the one that starts EARLIEST among the strong
+                # candidates (>= 30% of the best score) - YouTube's regular results come before the
+                # Shorts shelf, which has more items and used to win on count alone
+                top_score = max(s for s, _, _ in scored)
+                best = min((x for x in scored if x[0] >= 0.3 * top_score), key=lambda x: x[1])[2]
+            if best is not None or not hasattr(self.env, "wait"):
+                break
+            self.env.wait(1500)
+        if best is None:
+            raise StepFailed("no result list found on this page (no group of >= 3 title-like links)")
+        for el in sorted(best, key=lambda e: e.index):
+            key = element_key(el, els)
+            if key not in self.used:
+                self.used.add(key)
+                self._do_action(el, "CLICK", "", False, "open next result", how=f"result list ({len(best)} items)")
+                self.stats["fast"] += 1
+                return None
+        raise StepFailed("every item of the result list was already opened in this run")
+
+    def _near(self, st: Stmt):
+        """click "<what>" near "<anchor>": for identical elements (6 x "Add to cart"), take the
+        copy closest to the anchor in page order (product title, table row label, ...).
+        DOMPilot must be sure what <what> is (top match + its exact duplicates) and must find
+        the anchor; the choice between the copies is then plain page structure, no guessing."""
+        verb = "click" if st.kind == "click_near" else "open"
+        what, anchor = st.args
+        r, els = self._decide(f"{verb} {what}")
+        ranking = r["ranking"]
+        top = ranking[0][0]
+        group = [e for e, p in ranking if e.role == top.role and e.label.lower() == top.label.lower()]
+        mass = sum(p for e, p in ranking if e in group)
+        conf = self.rt.calibrated(min(1.0, mass) * r["p_op"])
+        if conf < self.rt.tau or r.get("top_logit", 99.0) < getattr(self.rt, "act_logit", -99.0) or r.get("mismatch"):
+            raise StepFailed(f'DOMPilot is unsure which element "{what}" means (confidence {conf:.2f})')
+        ra, _ = self._decide(f"click {anchor}")
+        a = ra["ranking"][0][0]
+        if ra.get("top_logit", 99.0) < getattr(self.rt, "found_logit", -99.0) or ra.get("mismatch"):
+            # RESEARCH E32: the anchor is often plain text (a product name in a card, a table cell),
+            # not an element - the browser side finds that text and the copy in the same card / row
+            el = self.env.nearest(anchor, group) if hasattr(self.env, "nearest") else None
+            if el is None:
+                raise StepFailed(f'cannot find "{anchor}" on the page (score {ra.get("top_logit", 0):.1f})')
+            how = f'DOMPilot near text "{anchor[:30]}" {conf:.2f}'
+        else:
+            order = {e.index: i for i, e in enumerate(els)}
+            ai = order.get(a.index, 0)
+            # closest in page order; on a tie prefer the one AFTER the anchor (title, then its button)
+            el = min(group, key=lambda e: (abs(order.get(e.index, 0) - ai), order.get(e.index, 0) < ai))
+            how = f'DOMPilot near "{a.label[:30]}" {conf:.2f}'
+        self._do_action(el, "CLICK", "", False, f'{verb} {what} near {anchor}', how=how)
+        self.stats["fast"] += 1
+
+    def _found(self, what: str) -> bool:
+        # same rule as a normal action: the best element plus its exact duplicates (a list of
+        # identical "level 7" links is still "found"); an even spread over the page is not
+        # RESEARCH E16: the calibrated confidence said "found" on 37% of pages where the thing
+        # was absent (softmax always picks something). The raw score of the best element is an
+        # absolute relevance score (AUROC 0.954); threshold runtime.FOUND_LOGIT.
+        r, _ = self._decide(f"click {what}")
+        # (v1.5's learned p(none) < 0.5 gave 44% false "found" - E18 - so the raw score is used always)
+        if r.get("top_logit", 0.0) < getattr(self.rt, "found_logit", 3.0):
+            return False
+        if getattr(self.rt, "laya", None) is not None:
+            # RESEARCH E27: Laya's raw score stays high (~15) when the thing is absent, so Laya's
+            # pick must also carry the words: most of the asked words in its label, or the label in them
+            words = lambda s: {w for w in re.findall(r"[a-z0-9]+", s.lower()) if w not in STOP}   # noqa: E731
+            want, got = words(what), words(r["element"].label)
+            return bool(want) and (len(want & got) >= max(1, (len(want) + 1) // 2) or (got and got <= want))
+        return True
+
+    def _pick(self, st: Stmt, ctx: Stmt | None):
+        els = self.env.observe()
+        el = next((e for e in els if e.index == st.args[0]), None)
+        if st.seen is not None:
+            # the page may have been read again while the planner wrote this (E31): numbers can
+            # shift, so find the element it was shown - same kind, label, link and frame, and the
+            # same copy among identical ones
+            shown = next((e for e in st.seen if e.index == st.args[0]), None)
+            key = (lambda e: (e.role, e.label, e.href, getattr(e, "frame", "")))
+            if shown is None:
+                el = None
+            else:
+                nth = [e.index for e in st.seen if key(e) == key(shown)].index(shown.index)
+                same = [e for e in els if key(e) == key(shown)]
+                el = same[nth] if nth < len(same) else None
+        if el is None:
+            raise StepFailed(f"there is no element number {st.args[0]} on the page now")
+        op, value, enter = "CLICK", "", False
+        if ctx is not None and ctx.kind in ("type", "select", "search"):
+            op = "SELECT" if ctx.kind == "select" else "TYPE"
+            value, enter = ctx.args[0], ctx.kind == "search"
+        self._do_action(el, op, value, enter, st.args[1], how="LLM picked")
+        self.stats["slow"] += 1
+
+    def _do_action(self, el, op, value, press_enter, command, how):
+        if self.stats["actions"] >= self.max_actions:
+            raise Stop(f"action budget ({self.max_actions}) used up")
+        if not self.allow_irreversible and (RISKY.search(el.label) or RISKY.search(command)):
+            raise Stop(f'needs permission: "{el.label}" looks irreversible (run with --allow-irreversible)')
+        if op == "CLICK" and COMMIT.search(el.label):
+            spot = (self.env.url.split("#")[0].split("?")[0], el.label.strip().lower())
+            if spot in self.committed:
+                raise Stop(f'stopped before pressing "{el.label}" a second time on this page '
+                           "(it may submit again); check the page and decide")
+            self.committed.add(spot)
+        if op == "CLICK" and CREATE.search(el.label):
+            # creating things (a playlist, an item) happens once per run: a `do` replayed inside a
+            # loop must not create one per round (RESEARCH E25: 7 playlists named alike)
+            key = ("create", el.label.strip().lower())
+            if key in self.committed:
+                raise Stop(f'stopped before pressing "{el.label}" again: this run already created '
+                           "something with it - put one-time steps before the loop")
+            self.committed.add(key)
+        result = {"element": el, "op": op, "value": value, "command": command}
+        try:
+            self.env.act(result, press_enter)
+        except Stop:                                      # the user pressed Stop
+            raise
+        except Exception as e:                            # element gone, page changed, ...
+            raise StepFailed(f"the browser could not do it: {type(e).__name__}")
+        self.stats["actions"] += 1
+        self.calls_since_action = 0
+        what = f'{op} {el.role} "{el.label[:50]}"' + (f" = {value}" if op != "CLICK" else "")
+        self.log.append(f"{command} -> {what} ({how})")
+        self.say(f"  {what}   [{how}]")
+
+    # --- LLM-backed statements --------------------------------------------------------------
+    def _do(self, subgoal: str) -> None:
+        if getattr(self.rt, "virtual", False) and self._do_by_dompilot(subgoal):
+            return None
+        key = f"{urlparse(self.env.url).netloc}|{subgoal.strip().lower()}"
+        if key in self.skills:
+            self.stats["skill_hits"] += 1
+            body = parse(self.skills[key])
+            self.say(f'  [skill] reusing "{subgoal}"')
+        else:
+            self.stats["expansions"] += 1
+            els = self.env.observe()
+            body = self._llm("expand", subgoal=subgoal, page=page_text(self.env, els))
+            if any(s.kind in ("do", "pick", "report") for s in walk(body)):
+                raise StepFailed(f'the expansion of "{subgoal}" may only use plain actions')
+            self.skills[key] = to_text(body)
+        try:
+            self._block(body)
+        except Done as d:                                 # the SUB-goal is done, not the task (E32: an
+            self.say(f'  [do] "{subgoal}" done: {d}')     # expansion's done ended a run before checkout)
+        return None
+
+    def _do_by_dompilot(self, subgoal: str) -> bool:
+        """v1.5: DOMPilot works through the sub-goal itself until it answers "done".
+        True = finished; False = unsure part-way -> the LLM expands what is left."""
+        for _ in range(DO_MAX_STEPS):
+            r, _ = self._decide(subgoal)
+            if r["status"] == "done":
+                self.log.append(f'do "{subgoal}" -> done (DOMPilot)')
+                self.say(f'  [do] "{subgoal}" done')
+                return True
+            if r["status"] != "act":
+                self.say(f'  [do] DOMPilot unsure ({r["reason"]}); asking the LLM')
+                return False
+            self._do_action(r["element"], r["op"], r["value"], False, f"do {subgoal}",
+                            how=f"DOMPilot do {r['confidence']:.2f}")
+            self.stats["fast"] += 1
+        return False
+
+    def _patch(self, stmts: list[Stmt], i: int, error: str) -> list[Stmt]:
+        st = stmts[i]
+        self.stats["patches"] += 1
+        self.say(f"  ! {st.src}: {error}")
+        els = self.env.observe()
+        lines = self._llm("patch", program=to_text(self.program, mark=st), failing=st.src, error=error,
+                          page=page_text(self.env, els))
+        for s in walk(lines):
+            if s.kind == "pick":
+                s.ctx = st                                # op + value come from the failing line
+                s.seen = els                              # its number is from THIS list
+        # a single plain replacement is kept for later loop rounds; `pick` (element numbers
+        # change from page to page), `report` and `done` are one-off
+        if len(lines) == 1 and lines[0].kind not in ("pick", "report", "done"):
+            stmts[i] = lines[0]
+        return lines
+
+
+def walk(stmts):
+    for s in stmts:
+        yield s
+        yield from walk(s.body)
+        yield from walk(s.orelse)
+
+
+def load_skills() -> dict:
+    try:
+        return json.loads(SKILLS_FILE.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def save_skills(skills: dict) -> None:
+    SKILLS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    SKILLS_FILE.write_text(json.dumps(skills, indent=1), encoding="utf-8")

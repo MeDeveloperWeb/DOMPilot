@@ -1,0 +1,448 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext}
+\usepackage{newtxmath}
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage[labelfont=bf,font=small,skip=8pt]{caption}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc,decorations.pathreplacing}
+
+\setstretch{1.3}
+\setlist{itemsep=2pt, topsep=4pt}
+
+% ---------- headings: section 14pt, subsection 12pt, body 12pt ----------
+\titleformat{\section}{\fontsize{14}{17}\selectfont\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\fontsize{12}{15}\selectfont\bfseries}{\thesubsection}{0.8em}{}
+\titlespacing*{\section}{0pt}{16pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+% ---------- diagram colours ----------
+\definecolor{cPlan}{HTML}{DCE8F7}   \definecolor{dPlan}{HTML}{3E6FB0}
+\definecolor{cModel}{HTML}{DFF1E3}  \definecolor{dModel}{HTML}{3C8D55}
+\definecolor{cExec}{HTML}{FCEBD7}   \definecolor{dExec}{HTML}{C27C2C}
+\definecolor{cData}{HTML}{EFE4F5}   \definecolor{dData}{HTML}{8156A3}
+\definecolor{cSlow}{HTML}{F8D7D7}   \definecolor{dSlow}{HTML}{B94A4A}
+\definecolor{cGrey}{HTML}{F4F4F4}   \definecolor{dGrey}{HTML}{8A8A8A}
+
+% ---------- diagram typography (one family, two sizes, no bold) ----------
+%   box label      : \small
+%   second line    : \footnotesize, grey
+%   annotations    : \footnotesize, italic, grey
+%   code           : \footnotesize, monospace
+\newcommand{\sub}[1]{\\[-1pt]{\footnotesize\color{black!60}#1}}
+
+\tikzset{
+  box/.style={draw, rounded corners=3pt, line width=0.7pt, align=center,
+              minimum height=0.95cm, inner sep=4pt, font=\small},
+  tall/.style={minimum height=1.35cm},
+  plan/.style={box, fill=cPlan, draw=dPlan},
+  model/.style={box, fill=cModel, draw=dModel},
+  exec/.style={box, fill=cExec, draw=dExec},
+  data/.style={box, fill=cData, draw=dData},
+  slow/.style={box, fill=cSlow, draw=dSlow},
+  grey/.style={box, fill=cGrey, draw=dGrey},
+  code/.style={box, align=left, font=\footnotesize\ttfamily\frenchspacing, inner sep=6pt},
+  arr/.style={-{Stealth[length=2.4mm,width=1.8mm]}, line width=0.8pt, draw=black!75},
+  lbl/.style={font=\footnotesize\itshape, text=black!65, align=center},
+  ttl/.style={font=\small, anchor=south west, inner sep=0pt},
+  brc/.style={decorate, decoration={brace, mirror, amplitude=5pt}, line width=0.6pt, draw=black!50},
+}
+
+\begin{document}
+
+% =====================================================================
+% TITLE PAGE
+% =====================================================================
+\begin{titlepage}
+\centering
+\setstretch{1.2}
+
+{\Large\bfseries UNIVERSITY OF LUCKNOW\par}
+\vspace{0.2cm}
+{\large Department of Computer Science\par}
+\vspace{1cm}
+
+\includegraphics[width=4.2cm]{LU_Logo.jpg}\par
+\vspace{1.2cm}
+
+{\large A Synopsis on\par}
+\vspace{0.4cm}
+{\LARGE\bfseries DOMPilot: A Lightweight Decision Model for\\[2pt]
+Low-Latency Browser Automation by AI Agents\par}
+\vspace{0.8cm}
+
+{\normalsize Submitted in partial fulfilment of the requirements for the\\
+Minor Project in Computer Science\par}
+
+\vfill
+
+\begin{minipage}[t]{0.48\textwidth}
+\raggedright
+\textbf{Submitted by:}\\
+Prakash Chaurasia\\
+Roll No.: 2510015015011\\
+Enrollment No.: 21101073
+\end{minipage}%
+\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\raggedleft
+\textbf{Under the guidance of:}\\
+Prof.\ Dr.\ S.\,P.\ Kannojia\\
+Professor
+\end{minipage}
+
+\vspace{1.5cm}
+{\large Session 2026--27\par}
+\end{titlepage}
+
+% =====================================================================
+\section{Introduction}
+
+AI agents can now operate websites on their own: searching, filling forms, booking tickets \cite{mind2web,webarena}. Most of them work the same way (Fig.~\ref{fig:compare}a): take a screenshot of the page, send it to a large vision-language model, and parse the model's text reply into an action \cite{seeact}. Every single click pays for image processing and token-by-token text generation, so each step takes seconds.
+
+Most of these steps are simple: pick the right button, type into the right box. Fast decisions like these are ``System~1'' thinking; slow deliberate reasoning is ``System~2'' \cite{kahneman}. TypeSafe AI's Jev \cite{jev} showed that a System-1 model which returns typed decisions instead of text is much faster for such work, but Jev is closed and general-purpose.
+
+This project builds \textbf{DOMPilot}, our own small System-1 model made only for the browser (Fig.~\ref{fig:compare}b). A large language model still plans the task; DOMPilot does the fast step-by-step clicking and typing.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=2.6cm]
+  % (a) screenshot agent
+  \node[grey, minimum width=2.05cm] (a0) at (0,0) {Web page};
+  \node[slow, minimum width=2.05cm] (a1) at (1,0) {Screenshot};
+  \node[slow, minimum width=2.05cm] (a2) at (2,0) {Vision LLM};
+  \node[slow, minimum width=2.05cm] (a3) at (3,0) {Text reply};
+  \node[slow, minimum width=2.05cm] (a4) at (4,0) {Parse};
+  \node[grey, minimum width=2.05cm] (a5) at (5,0) {Action};
+  \foreach \i/\j in {a0/a1,a1/a2,a2/a3,a3/a4,a4/a5} \draw[arr] (\i) -- (\j);
+  \node[ttl] at ($(a0.north west)+(0,0.25)$) {(a) Screenshot-based agent};
+  \draw[brc] ($(a1.south west)+(0,-0.12)$) -- ($(a4.south east)+(0,-0.12)$)
+    node[midway, below=7pt, lbl] {slow: image processing and token-by-token text at every step};
+
+  % (b) DOMPilot
+  \node[grey, minimum width=2.05cm] (b0) at (0,-2.9) {Web page};
+  \node[exec, minimum width=2.05cm] (b1) at (1,-2.9) {Element list};
+  \node[model, minimum width=7.25cm] (b2) at (3,-2.9) {DOMPilot: one forward pass};
+  \node[grey, minimum width=2.05cm] (b5) at (5,-2.9) {Typed action};
+  \foreach \i/\j in {b0/b1,b1/b2,b2/b5} \draw[arr] (\i) -- (\j);
+  \node[ttl] at ($(b0.north west)+(0,0.25)$) {(b) DOMPilot (proposed)};
+  \draw[brc] ($(b2.south west)+(0,-0.12)$) -- ($(b2.south east)+(0,-0.12)$)
+    node[midway, below=7pt, lbl] {fast: no image, no text generation};
+\end{tikzpicture}
+\caption{One step of (a) a screenshot-based agent and (b) DOMPilot.}
+\label{fig:compare}
+\end{figure}
+
+% =====================================================================
+\section{Problem Statement}
+
+Screenshot-based browser agents are:
+\begin{enumerate}
+  \item \textbf{Slow} -- image encoding plus text generation at every step.
+  \item \textbf{Costly} -- a large model is called for every click.
+  \item \textbf{Brittle} -- the text reply must be parsed into an action, and it can be malformed.
+\end{enumerate}
+We need a fast, cheap and reliable component that turns a step instruction into a browser action.
+
+% =====================================================================
+\section{Objectives}
+
+\begin{enumerate}
+  \item Design a compact text representation of a web page's interactive elements.
+  \item Build and train a small model that predicts the action, the target element and the text to type.
+  \item Return typed decisions with confidence scores instead of generated text.
+  \item Connect the model to an LLM planner in a planner--executor loop.
+  \item Measure accuracy and speed against a screenshot-based agent.
+\end{enumerate}
+
+% =====================================================================
+\section{Literature Review}
+
+\begin{itemize}
+  \item \textbf{Mind2Web} \cite{mind2web} released over 2{,}000 real tasks on 137 websites and showed that a small encoder can rank page elements before a large model picks the action.
+  \item \textbf{WebArena} \cite{webarena} provides a realistic environment for testing web agents.
+  \item \textbf{SeeAct} \cite{seeact} found that \emph{grounding}---finding the correct element for an intended action---is the main weakness of screenshot agents.
+  \item \textbf{DeBERTa} \cite{deberta} and \textbf{MiniLM} \cite{minilm} are small pretrained text encoders built on the transformer \cite{transformer}.
+  \item \textbf{Jev} \cite{jev} returns typed, calibrated decisions without generating text, but is proprietary.
+\end{itemize}
+
+\noindent\textbf{Gap:} no open model does grounding and action choice in one fast pass on a normal CPU (Table~\ref{tab:related}).
+
+\begin{table}[H]
+\centering
+\caption{Comparison with existing approaches}
+\label{tab:related}
+\begin{tabular}{@{}l l l c c@{}}
+\toprule
+\textbf{Approach} & \textbf{Input} & \textbf{Output} & \textbf{Open} & \textbf{Runs on CPU} \\
+\midrule
+Screenshot agents \cite{seeact} & Image & Text & Partly & No \\
+MindAct \cite{mind2web} & HTML & Ranking + text & Yes & No \\
+Jev \cite{jev} & Typed schema & Typed decision & No & -- \\
+\textbf{DOMPilot (proposed)} & \textbf{Element list} & \textbf{Typed decision} & \textbf{Yes} & \textbf{Yes} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Proposed System}
+
+\subsection{Architecture}
+The system has two layers (Fig.~\ref{fig:arch}):
+\begin{itemize}
+  \item \textbf{Planner (LLM):} breaks the user's goal into short step instructions.
+  \item \textbf{Executor (DOMPilot):} turns each instruction into one browser action.
+\end{itemize}
+After each action the page is read again and the next step runs, until the model outputs \texttt{DONE} or the planner stops.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  % planner side
+  \node[plan, tall, minimum width=3cm] (plan) at (0,0) {LLM Planner\sub{splits goal into steps}};
+  \node[grey, tall, minimum width=3cm] (goal) at (0,-3.4) {User goal\sub{``Flights Delhi $\to$ Mumbai''}};
+
+  % DOMPilot block
+  \node[model, minimum width=1.7cm, minimum height=2.15cm] (enc) at (4.7,0) {Encoder};
+  \node[model, minimum width=2.6cm, minimum height=0.6cm] (h1) at (7.3,0.78) {Element head};
+  \node[model, minimum width=2.6cm, minimum height=0.6cm] (h2) at (7.3,0) {Operation head};
+  \node[model, minimum width=2.6cm, minimum height=0.6cm] (h3) at (7.3,-0.78) {Value head};
+  \foreach \h in {h1,h2,h3} \draw[arr] (enc.east |- \h) -- (\h.west);
+  \begin{scope}[on background layer]
+    \node[draw=dModel, line width=0.7pt, rounded corners=5pt, fill=cModel!45,
+          fit=(enc)(h1)(h3), inner sep=7pt] (dp) {};
+  \end{scope}
+  \node[ttl, anchor=south] at ($(dp.north)+(0,0.08)$) {DOMPilot (executor)};
+
+  % browser side
+  \node[exec, tall, minimum width=3cm] (exe) at (11.8,0) {Execution Engine\sub{Playwright}};
+  \node[grey, tall, minimum width=3cm] (web) at (11.8,-3.4) {Web page\sub{in Chrome}};
+  \node[exec, tall, minimum width=3cm] (ext) at (web -| dp) {DOM Extractor\sub{numbered element list}};
+
+  % flow
+  \draw[arr] (goal) -- (plan);
+  \draw[arr] (plan) -- node[lbl, above] {step\\instruction} (dp.west |- plan);
+  \draw[arr] (dp.east |- exe) -- node[lbl, above] {typed\\action} (exe);
+  \draw[arr] (exe) -- node[lbl, left] {click / type /\\select / scroll} (web);
+  \draw[arr] (web) -- node[lbl, above] {page state} (ext);
+  \draw[arr] (ext) -- node[lbl, right] {elements} (dp.south -| ext);
+  \draw[arr, dashed] (exe.north) -- ++(0,1.55) -| node[lbl, pos=0.25, above] {step result / done} (plan.north);
+\end{tikzpicture}
+\caption{System architecture: the LLM plans; DOMPilot picks each concrete action in one pass.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Page Representation}
+Raw HTML is mostly layout code. The DOM Extractor keeps only the visible interactive elements (links, buttons, inputs, dropdowns) and writes each one as \emph{index, role, label} (Fig.~\ref{fig:dom}). A page with thousands of HTML nodes becomes a short list of a few dozen elements.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[grey, code, text width=5.5cm] (raw) {%
+  <div class="hdr"><nav>\\
+  \ \ <a href="/">Home</a>\\
+  </nav></div>\\
+  <div class="row col-6 mt-3">\\
+  \ \ <input id="src"\\
+  \ \ \ \ placeholder="Where from?">\\
+  \ \ <input id="dst"\\
+  \ \ \ \ placeholder="Where to?">\\
+  \ \ <button class="btn">Search\\
+  \ \ </button></div>};
+  \node[exec, code, text width=4.3cm, right=1.8cm of raw] (lst) {%
+  {[}0{]} link \ \ "Home"\\
+  {[}1{]} input \ "Where from?"\\
+  {[}2{]} input \ "Where to?"\\
+  {[}3{]} button "Search"};
+  \draw[arr] (raw) -- node[lbl, above] {extract} (lst);
+  \node[ttl] at ($(raw.north west)+(0,0.15)$) {Raw HTML};
+  \node[ttl] at ($(lst.north west)+(0,0.15)$) {Model input};
+\end{tikzpicture}
+\caption{DOM extraction: layout code is dropped, interactive elements are numbered.}
+\label{fig:dom}
+\end{figure}
+
+\subsection{Decision Model}
+Each element $e_i$ is paired with the instruction $q$ and passed through a pretrained encoder (MiniLM \cite{minilm} or DeBERTa \cite{deberta}):
+\begin{equation}
+  h_i = \mathrm{Enc}\bigl([\mathrm{CLS}]\ q\ [\mathrm{SEP}]\ e_i\bigr)
+\end{equation}
+Three output heads, trained by us, sit on top (Fig.~\ref{fig:model}):
+\begin{itemize}
+  \item \textbf{Element head} -- scores every element and picks the best one:
+  \begin{equation}
+    p(i) = \frac{\exp(w^{\top} h_i)}{\sum_{j=0}^{N} \exp(w^{\top} h_j)}
+  \end{equation}
+  The element with the highest probability is chosen as the target:
+  \begin{equation}
+    t = \arg\max_{i} p(i)
+  \end{equation}
+  \item \textbf{Operation head} -- chooses one of CLICK, TYPE, SELECT, SCROLL, DONE.
+  \item \textbf{Value head} -- marks the start and end of the text to type inside the instruction (e.g.\ ``Delhi''). Nothing is generated.
+\end{itemize}
+Confidence $= p(t)\cdot p(\mathrm{op})$. The training loss combines all three heads:
+\begin{equation}
+  \mathcal{L} = \mathcal{L}_{\mathrm{elem}} + \lambda_1 \mathcal{L}_{\mathrm{op}} + \lambda_2 \mathcal{L}_{\mathrm{span}}
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[grey, code, align=center, minimum width=11cm] (in)
+    {{[}CLS{]} type Delhi in origin {[}SEP{]} {[}1{]} input "Where from?"};
+  \node[lbl, below=0.1cm of in] (rep) {one pair per element $i = 0 \dots N$};
+  \node[model, minimum width=11cm, below=0.35cm of rep] (enc)
+    {Pretrained encoder (MiniLM / DeBERTa)};
+  \node[model, tall, minimum width=3.3cm, below=1.1cm of enc] (h2) {Operation head\sub{5-way classifier}};
+  \node[model, tall, minimum width=3.3cm, left=0.55cm of h2] (h1) {Element head\sub{score + softmax}};
+  \node[model, tall, minimum width=3.3cm, right=0.55cm of h2] (h3) {Value head\sub{span start / end}};
+  \draw[arr] (rep) -- (enc);
+  \draw[arr] (enc.south -| h1) -- node[lbl, right] {$h_0 \dots h_N$} (h1);
+  \draw[arr] (enc.south -| h2) -- node[lbl, right] {$h_t$} (h2);
+  \draw[arr] (enc.south -| h3) -- node[lbl, right] {tokens of $q$} (h3);
+  \node[exec, code, align=center, minimum width=11cm, below=1.0cm of h2] (out)
+    {\{op: TYPE, target: 1, value: "Delhi", conf: 0.94\}};
+  \draw[arr] (h1) -- (h1 |- out.north);
+  \draw[arr] (h2) -- (out);
+  \draw[arr] (h3) -- (h3 |- out.north);
+\end{tikzpicture}
+\caption{Inside DOMPilot: one shared encoder, three heads, one typed output.}
+\label{fig:model}
+\end{figure}
+
+% =====================================================================
+\section{Methodology}
+
+\subsection{Modules}
+\begin{table}[H]
+\centering
+\caption{System modules}
+\label{tab:modules}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}p{7.2cm} >{\raggedright\arraybackslash}p{3.8cm}@{}}
+\toprule
+\textbf{Module} & \textbf{What it does} & \textbf{Tool} \\
+\midrule
+DOM Extractor & Web page $\rightarrow$ numbered element list & Playwright \\
+Dataset Preparation & Mind2Web $\rightarrow$ (instruction, elements, action) samples & Python \\
+Decision Model & Encoder + 3 heads; training and inference & PyTorch, HuggingFace \\
+Execution Engine & Performs the action, scrolls, reads the new page & Playwright \\
+Planner Interface & Goal $\rightarrow$ steps; controls the loop & LLM API \\
+\bottomrule
+\end{tabular}
+\end{table}
+Mind2Web has no scroll labels, so the Execution Engine scrolls the chosen element into view automatically.
+
+\subsection{Training Pipeline}
+Training runs on a free cloud GPU (Google Colab / Kaggle). The finished model runs on a normal laptop CPU (Fig.~\ref{fig:pipeline}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[data,  tall, minimum width=3cm] (d1) at (0,0)    {Mind2Web\sub{dataset}};
+  \node[data,  tall, minimum width=3cm] (d2) at (4,0)    {Preprocess\sub{training samples}};
+  \node[model, tall, minimum width=3cm] (d3) at (8,0)    {Train\sub{cloud GPU}};
+  \node[model, tall, minimum width=3cm] (d4) at (8,-2.4) {Checkpoint\sub{saved weights}};
+  \node[plan,  tall, minimum width=3cm] (d5) at (4,-2.4) {Evaluate\sub{test split}};
+  \node[exec,  tall, minimum width=3cm] (d6) at (0,-2.4) {Deploy\sub{laptop CPU}};
+  \foreach \i/\j in {d1/d2,d2/d3,d3/d4,d4/d5,d5/d6} \draw[arr] (\i) -- (\j);
+  \draw[arr, dashed] (d5) -- node[lbl, right] {tune} (d2);
+\end{tikzpicture}
+\caption{Data and training pipeline.}
+\label{fig:pipeline}
+\end{figure}
+
+% =====================================================================
+\section{Evaluation Plan}
+
+We use the standard Mind2Web metrics \cite{mind2web} plus speed. The baseline is a screenshot-based LLM agent on the same tasks.
+
+\begin{table}[H]
+\centering
+\caption{Evaluation metrics}
+\label{tab:metrics}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4cm} >{\raggedright\arraybackslash}p{10cm}@{}}
+\toprule
+\textbf{Metric} & \textbf{What it measures} \\
+\midrule
+Element Accuracy & Steps where the correct element is chosen \\
+Operation F1 & Correct action type and typed text \\
+Step Success Rate & Element \emph{and} action both correct \\
+Task Success Rate & Whole task completed correctly \\
+Latency & Average time per step (ms) on a laptop CPU, compared with the baseline \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Expected Outcomes}
+
+\begin{enumerate}
+  \item A trained browser decision model that runs on a normal CPU.
+  \item Much lower time per step than screenshot-based agents.
+  \item Structured actions with confidence scores; no text parsing needed.
+  \item A working demo that completes multi-step tasks on real websites.
+\end{enumerate}
+
+% =====================================================================
+\section{Hardware and Software Requirements}
+
+\begin{table}[H]
+\centering
+\caption{Requirements}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3cm} >{\raggedright\arraybackslash}p{11cm}@{}}
+\toprule
+\textbf{Type} & \textbf{Requirement} \\
+\midrule
+Hardware & Laptop with 8\,GB+ RAM; free cloud GPU (Colab / Kaggle) for training only \\
+Software & Python 3.10+, PyTorch, HuggingFace Transformers, Playwright \cite{playwright}, Chrome \\
+Data & Mind2Web dataset \cite{mind2web} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\begin{thebibliography}{9}
+\setstretch{1.1}
+
+\bibitem{mind2web}
+X.~Deng, Y.~Gu, B.~Zheng, S.~Chen, S.~Stevens, B.~Wang, H.~Sun, and Y.~Su, ``Mind2Web: Towards a generalist agent for the web,'' in \emph{Proc. NeurIPS}, 2023.
+
+\bibitem{webarena}
+S.~Zhou \emph{et al.}, ``WebArena: A realistic web environment for building autonomous agents,'' in \emph{Proc. ICLR}, 2024.
+
+\bibitem{seeact}
+B.~Zheng, B.~Gou, J.~Kil, H.~Sun, and Y.~Su, ``GPT-4V(ision) is a generalist web agent, if grounded,'' in \emph{Proc. ICML}, 2024.
+
+\bibitem{deberta}
+P.~He, X.~Liu, J.~Gao, and W.~Chen, ``DeBERTa: Decoding-enhanced BERT with disentangled attention,'' in \emph{Proc. ICLR}, 2021.
+
+\bibitem{minilm}
+W.~Wang, F.~Wei, L.~Dong, H.~Bao, N.~Yang, and M.~Zhou, ``MiniLM: Deep self-attention distillation for task-agnostic compression of pre-trained transformers,'' in \emph{Proc. NeurIPS}, 2020.
+
+\bibitem{jev}
+TypeSafe AI, ``Introducing System One models \& Jev,'' 2026. [Online]. Available: \url{https://typesafe.ai/blog/introducing-system-one-models-and-jev}
+
+\bibitem{playwright}
+Microsoft, ``Playwright.'' [Online]. Available: \url{https://playwright.dev}
+
+\bibitem{kahneman}
+D.~Kahneman, \emph{Thinking, Fast and Slow}. New York, NY, USA: Farrar, Straus and Giroux, 2011.
+
+\bibitem{transformer}
+A.~Vaswani \emph{et al.}, ``Attention is all you need,'' in \emph{Proc. NeurIPS}, 2017.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,902 @@
+[
+  {
+    "index": 0,
+    "role": "link",
+    "label": "ixigo.com",
+    "selector": "[data-dompilot=\"0\"]"
+  },
+  {
+    "index": 1,
+    "role": "link",
+    "label": "Offers",
+    "selector": "[data-dompilot=\"1\"]"
+  },
+  {
+    "index": 2,
+    "role": "link",
+    "label": "Customer Service",
+    "selector": "[data-dompilot=\"2\"]"
+  },
+  {
+    "index": 3,
+    "role": "button",
+    "label": "Log in/Sign up",
+    "selector": "[data-dompilot=\"3\"]"
+  },
+  {
+    "index": 4,
+    "role": "button",
+    "label": "Log in/Sign up",
+    "selector": "[data-dompilot=\"4\"]"
+  },
+  {
+    "index": 5,
+    "role": "link",
+    "label": "ixigo.com",
+    "selector": "[data-dompilot=\"5\"]"
+  },
+  {
+    "index": 6,
+    "role": "link",
+    "label": "Flights",
+    "selector": "[data-dompilot=\"6\"]"
+  },
+  {
+    "index": 7,
+    "role": "link",
+    "label": "Flat 80% Off Hotels",
+    "selector": "[data-dompilot=\"7\"]"
+  },
+  {
+    "index": 8,
+    "role": "link",
+    "label": "Trains",
+    "selector": "[data-dompilot=\"8\"]"
+  },
+  {
+    "index": 9,
+    "role": "link",
+    "label": "Buses",
+    "selector": "[data-dompilot=\"9\"]"
+  },
+  {
+    "index": 10,
+    "role": "link",
+    "label": "Group Booking",
+    "selector": "[data-dompilot=\"10\"]"
+  },
+  {
+    "index": 11,
+    "role": "link",
+    "label": "Plan",
+    "selector": "[data-dompilot=\"11\"]"
+  },
+  {
+    "index": 12,
+    "role": "link",
+    "label": "Credit Card",
+    "selector": "[data-dompilot=\"12\"]"
+  },
+  {
+    "index": 13,
+    "role": "link",
+    "label": "Offers",
+    "selector": "[data-dompilot=\"13\"]"
+  },
+  {
+    "index": 14,
+    "role": "link",
+    "label": "Customer Service",
+    "selector": "[data-dompilot=\"14\"]"
+  },
+  {
+    "index": 15,
+    "role": "button",
+    "label": "Log in/Sign up",
+    "selector": "[data-dompilot=\"15\"]"
+  },
+  {
+    "index": 16,
+    "role": "button",
+    "label": "Log in/Sign up",
+    "selector": "[data-dompilot=\"16\"]"
+  },
+  {
+    "index": 17,
+    "role": "link",
+    "label": "Flights",
+    "selector": "[data-dompilot=\"17\"]"
+  },
+  {
+    "index": 18,
+    "role": "link",
+    "label": "Flat 80% Off Hotels",
+    "selector": "[data-dompilot=\"18\"]"
+  },
+  {
+    "index": 19,
+    "role": "link",
+    "label": "Trains",
+    "selector": "[data-dompilot=\"19\"]"
+  },
+  {
+    "index": 20,
+    "role": "link",
+    "label": "Buses",
+    "selector": "[data-dompilot=\"20\"]"
+  },
+  {
+    "index": 21,
+    "role": "button",
+    "label": "One Way",
+    "selector": "[data-dompilot=\"21\"]"
+  },
+  {
+    "index": 22,
+    "role": "button",
+    "label": "Round Trip",
+    "selector": "[data-dompilot=\"22\"]"
+  },
+  {
+    "index": 23,
+    "role": "button",
+    "label": "Search",
+    "selector": "[data-dompilot=\"23\"]"
+  },
+  {
+    "index": 24,
+    "role": "link",
+    "label": "Pro Flight Tracker",
+    "selector": "[data-dompilot=\"24\"]"
+  },
+  {
+    "index": 25,
+    "role": "link",
+    "label": "Free Credit Card",
+    "selector": "[data-dompilot=\"25\"]"
+  },
+  {
+    "index": 26,
+    "role": "link",
+    "label": "Group Booking",
+    "selector": "[data-dompilot=\"26\"]"
+  },
+  {
+    "index": 27,
+    "role": "link",
+    "label": "Plan",
+    "selector": "[data-dompilot=\"27\"]"
+  },
+  {
+    "index": 28,
+    "role": "link",
+    "label": "Fare Alerts",
+    "selector": "[data-dompilot=\"28\"]"
+  },
+  {
+    "index": 29,
+    "role": "link",
+    "label": "View All",
+    "selector": "[data-dompilot=\"29\"]"
+  },
+  {
+    "index": 30,
+    "role": "button",
+    "label": "View All",
+    "selector": "[data-dompilot=\"30\"]"
+  },
+  {
+    "index": 31,
+    "role": "link",
+    "label": "Grand Travel Fest: Flat 15% on Flights with RBL and AU Bank Credit Cards",
+    "selector": "[data-dompilot=\"31\"]"
+  },
+  {
+    "index": 32,
+    "role": "link",
+    "label": "Flat 12% Off with Axis Bank Credit Cards + Interest Free EMI",
+    "selector": "[data-dompilot=\"32\"]"
+  },
+  {
+    "index": 33,
+    "role": "link",
+    "label": "Up to \u20b92,000 Off on Domestic Flights with HDFC Bank Credit Card + Interest Free ",
+    "selector": "[data-dompilot=\"33\"]"
+  },
+  {
+    "index": 34,
+    "role": "link",
+    "label": "Flat 12% Off on Flights with ICICI Bank Credit Card EMI",
+    "selector": "[data-dompilot=\"34\"]"
+  },
+  {
+    "index": 35,
+    "role": "link",
+    "label": "Goa",
+    "selector": "[data-dompilot=\"35\"]"
+  },
+  {
+    "index": 36,
+    "role": "link",
+    "label": "Delhi",
+    "selector": "[data-dompilot=\"36\"]"
+  },
+  {
+    "index": 37,
+    "role": "link",
+    "label": "Bangalore",
+    "selector": "[data-dompilot=\"37\"]"
+  },
+  {
+    "index": 38,
+    "role": "link",
+    "label": "Kolkata",
+    "selector": "[data-dompilot=\"38\"]"
+  },
+  {
+    "index": 39,
+    "role": "link",
+    "label": "Mumbai",
+    "selector": "[data-dompilot=\"39\"]"
+  },
+  {
+    "index": 40,
+    "role": "link",
+    "label": "Goa",
+    "selector": "[data-dompilot=\"40\"]"
+  },
+  {
+    "index": 41,
+    "role": "link",
+    "label": "Bangalore",
+    "selector": "[data-dompilot=\"41\"]"
+  },
+  {
+    "index": 42,
+    "role": "link",
+    "label": "Srinagar",
+    "selector": "[data-dompilot=\"42\"]"
+  },
+  {
+    "index": 43,
+    "role": "link",
+    "label": "Mumbai",
+    "selector": "[data-dompilot=\"43\"]"
+  },
+  {
+    "index": 44,
+    "role": "link",
+    "label": "Delhi",
+    "selector": "[data-dompilot=\"44\"]"
+  },
+  {
+    "index": 45,
+    "role": "link",
+    "label": "Bangalore",
+    "selector": "[data-dompilot=\"45\"]"
+  },
+  {
+    "index": 46,
+    "role": "link",
+    "label": "Port Blair",
+    "selector": "[data-dompilot=\"46\"]"
+  },
+  {
+    "index": 47,
+    "role": "link",
+    "label": "Mumbai",
+    "selector": "[data-dompilot=\"47\"]"
+  },
+  {
+    "index": 48,
+    "role": "link",
+    "label": "Delhi",
+    "selector": "[data-dompilot=\"48\"]"
+  },
+  {
+    "index": 49,
+    "role": "link",
+    "label": "Kolkata",
+    "selector": "[data-dompilot=\"49\"]"
+  },
+  {
+    "index": 50,
+    "role": "link",
+    "label": "Coimbatore",
+    "selector": "[data-dompilot=\"50\"]"
+  },
+  {
+    "index": 51,
+    "role": "link",
+    "label": "Mumbai",
+    "selector": "[data-dompilot=\"51\"]"
+  },
+  {
+    "index": 52,
+    "role": "link",
+    "label": "Goa",
+    "selector": "[data-dompilot=\"52\"]"
+  },
+  {
+    "index": 53,
+    "role": "link",
+    "label": "Bangalore",
+    "selector": "[data-dompilot=\"53\"]"
+  },
+  {
+    "index": 54,
+    "role": "link",
+    "label": "Delhi",
+    "selector": "[data-dompilot=\"54\"]"
+  },
+  {
+    "index": 55,
+    "role": "link",
+    "label": "Mumbai",
+    "selector": "[data-dompilot=\"55\"]"
+  },
+  {
+    "index": 56,
+    "role": "link",
+    "label": "Delhi",
+    "selector": "[data-dompilot=\"56\"]"
+  },
+  {
+    "index": 57,
+    "role": "link",
+    "label": "Bangalore",
+    "selector": "[data-dompilot=\"57\"]"
+  },
+  {
+    "index": 58,
+    "role": "link",
+    "label": "Goa",
+    "selector": "[data-dompilot=\"58\"]"
+  },
+  {
+    "index": 59,
+    "role": "link",
+    "label": "Mumbai",
+    "selector": "[data-dompilot=\"59\"]"
+  },
+  {
+    "index": 60,
+    "role": "link",
+    "label": "Delhi",
+    "selector": "[data-dompilot=\"60\"]"
+  },
+  {
+    "index": 61,
+    "role": "link",
+    "label": "Goa",
+    "selector": "[data-dompilot=\"61\"]"
+  },
+  {
+    "index": 62,
+    "role": "link",
+    "label": "Kolkata",
+    "selector": "[data-dompilot=\"62\"]"
+  },
+  {
+    "index": 63,
+    "role": "link",
+    "label": "Goa",
+    "selector": "[data-dompilot=\"63\"]"
+  },
+  {
+    "index": 64,
+    "role": "link",
+    "label": "Delhi",
+    "selector": "[data-dompilot=\"64\"]"
+  },
+  {
+    "index": 65,
+    "role": "link",
+    "label": "Bangalore",
+    "selector": "[data-dompilot=\"65\"]"
+  },
+  {
+    "index": 66,
+    "role": "link",
+    "label": "Kolkata",
+    "selector": "[data-dompilot=\"66\"]"
+  },
+  {
+    "index": 67,
+    "role": "link",
+    "label": "Delhi",
+    "selector": "[data-dompilot=\"67\"]"
+  },
+  {
+    "index": 68,
+    "role": "link",
+    "label": "Bangalore",
+    "selector": "[data-dompilot=\"68\"]"
+  },
+  {
+    "index": 69,
+    "role": "link",
+    "label": "Mumbai",
+    "selector": "[data-dompilot=\"69\"]"
+  },
+  {
+    "index": 70,
+    "role": "link",
+    "label": "Kolkata",
+    "selector": "[data-dompilot=\"70\"]"
+  },
+  {
+    "index": 71,
+    "role": "link",
+    "label": "Chennai",
+    "selector": "[data-dompilot=\"71\"]"
+  },
+  {
+    "index": 72,
+    "role": "link",
+    "label": "Bangalore",
+    "selector": "[data-dompilot=\"72\"]"
+  },
+  {
+    "index": 73,
+    "role": "link",
+    "label": "Delhi",
+    "selector": "[data-dompilot=\"73\"]"
+  },
+  {
+    "index": 74,
+    "role": "link",
+    "label": "Hyderabad",
+    "selector": "[data-dompilot=\"74\"]"
+  },
+  {
+    "index": 75,
+    "role": "link",
+    "label": "Delhi",
+    "selector": "[data-dompilot=\"75\"]"
+  },
+  {
+    "index": 76,
+    "role": "link",
+    "label": "Bangalore",
+    "selector": "[data-dompilot=\"76\"]"
+  },
+  {
+    "index": 77,
+    "role": "link",
+    "label": "Mumbai",
+    "selector": "[data-dompilot=\"77\"]"
+  },
+  {
+    "index": 78,
+    "role": "link",
+    "label": "Guwahati",
+    "selector": "[data-dompilot=\"78\"]"
+  },
+  {
+    "index": 79,
+    "role": "link",
+    "label": "Mumbai",
+    "selector": "[data-dompilot=\"79\"]"
+  },
+  {
+    "index": 80,
+    "role": "link",
+    "label": "Delhi",
+    "selector": "[data-dompilot=\"80\"]"
+  },
+  {
+    "index": 81,
+    "role": "link",
+    "label": "Bangalore",
+    "selector": "[data-dompilot=\"81\"]"
+  },
+  {
+    "index": 82,
+    "role": "link",
+    "label": "Hyderabad",
+    "selector": "[data-dompilot=\"82\"]"
+  },
+  {
+    "index": 83,
+    "role": "link",
+    "label": "IndiGo",
+    "selector": "[data-dompilot=\"83\"]"
+  },
+  {
+    "index": 84,
+    "role": "link",
+    "label": "Air India",
+    "selector": "[data-dompilot=\"84\"]"
+  },
+  {
+    "index": 85,
+    "role": "link",
+    "label": "Air India Express",
+    "selector": "[data-dompilot=\"85\"]"
+  },
+  {
+    "index": 86,
+    "role": "link",
+    "label": "Akasa Air",
+    "selector": "[data-dompilot=\"86\"]"
+  },
+  {
+    "index": 87,
+    "role": "link",
+    "label": "Alliance Air",
+    "selector": "[data-dompilot=\"87\"]"
+  },
+  {
+    "index": 88,
+    "role": "link",
+    "label": "SpiceJet",
+    "selector": "[data-dompilot=\"88\"]"
+  },
+  {
+    "index": 89,
+    "role": "link",
+    "label": "flight booking offers",
+    "selector": "[data-dompilot=\"89\"]"
+  },
+  {
+    "index": 90,
+    "role": "link",
+    "label": "international flights",
+    "selector": "[data-dompilot=\"90\"]"
+  },
+  {
+    "index": 91,
+    "role": "link",
+    "label": "international flight booking",
+    "selector": "[data-dompilot=\"91\"]"
+  },
+  {
+    "index": 92,
+    "role": "link",
+    "label": "IndiGo",
+    "selector": "[data-dompilot=\"92\"]"
+  },
+  {
+    "index": 93,
+    "role": "link",
+    "label": "Air India",
+    "selector": "[data-dompilot=\"93\"]"
+  },
+  {
+    "index": 94,
+    "role": "link",
+    "label": "Akasa Air",
+    "selector": "[data-dompilot=\"94\"]"
+  },
+  {
+    "index": 95,
+    "role": "link",
+    "label": "SpiceJet",
+    "selector": "[data-dompilot=\"95\"]"
+  },
+  {
+    "index": 96,
+    "role": "link",
+    "label": "Air India Express",
+    "selector": "[data-dompilot=\"96\"]"
+  },
+  {
+    "index": 97,
+    "role": "link",
+    "label": "flight deals and cashback offers",
+    "selector": "[data-dompilot=\"97\"]"
+  },
+  {
+    "index": 98,
+    "role": "button",
+    "label": "View More",
+    "selector": "[data-dompilot=\"98\"]"
+  },
+  {
+    "index": 99,
+    "role": "button",
+    "label": "Popular Flight Routes",
+    "selector": "[data-dompilot=\"99\"]"
+  },
+  {
+    "index": 100,
+    "role": "button",
+    "label": "Top Flight Routes",
+    "selector": "[data-dompilot=\"100\"]"
+  },
+  {
+    "index": 101,
+    "role": "button",
+    "label": "Trending Flight Routes",
+    "selector": "[data-dompilot=\"101\"]"
+  },
+  {
+    "index": 102,
+    "role": "button",
+    "label": "Airlines",
+    "selector": "[data-dompilot=\"102\"]"
+  },
+  {
+    "index": 103,
+    "role": "button",
+    "label": "Popular Airlines Routes",
+    "selector": "[data-dompilot=\"103\"]"
+  },
+  {
+    "index": 104,
+    "role": "link",
+    "label": "Varanasi to Bengaluru Flights",
+    "selector": "[data-dompilot=\"104\"]"
+  },
+  {
+    "index": 105,
+    "role": "link",
+    "label": "Hyderabad to Goa Flights",
+    "selector": "[data-dompilot=\"105\"]"
+  },
+  {
+    "index": 106,
+    "role": "link",
+    "label": "Chennai to Guwahati Flights",
+    "selector": "[data-dompilot=\"106\"]"
+  },
+  {
+    "index": 107,
+    "role": "link",
+    "label": "Hyderabad to Varanasi Flights",
+    "selector": "[data-dompilot=\"107\"]"
+  },
+  {
+    "index": 108,
+    "role": "link",
+    "label": "Chennai to Hyderabad Flights",
+    "selector": "[data-dompilot=\"108\"]"
+  },
+  {
+    "index": 109,
+    "role": "link",
+    "label": "Ahmedabad to Lucknow Flights",
+    "selector": "[data-dompilot=\"109\"]"
+  },
+  {
+    "index": 110,
+    "role": "link",
+    "label": "New Delhi to Gorakhpur Flights",
+    "selector": "[data-dompilot=\"110\"]"
+  },
+  {
+    "index": 111,
+    "role": "link",
+    "label": "Agartala to Kolkata Flights",
+    "selector": "[data-dompilot=\"111\"]"
+  },
+  {
+    "index": 112,
+    "role": "link",
+    "label": "Jaipur to Bengaluru Flights",
+    "selector": "[data-dompilot=\"112\"]"
+  },
+  {
+    "index": 113,
+    "role": "link",
+    "label": "Bengaluru to Gorakhpur Flights",
+    "selector": "[data-dompilot=\"113\"]"
+  },
+  {
+    "index": 114,
+    "role": "link",
+    "label": "Dubai to Mumbai Flights",
+    "selector": "[data-dompilot=\"114\"]"
+  },
+  {
+    "index": 115,
+    "role": "link",
+    "label": "Ahmedabad to Dubai Flights",
+    "selector": "[data-dompilot=\"115\"]"
+  },
+  {
+    "index": 116,
+    "role": "link",
+    "label": "Hyderabad to Guwahati Flights",
+    "selector": "[data-dompilot=\"116\"]"
+  },
+  {
+    "index": 117,
+    "role": "link",
+    "label": "Hyderabad to Vishakhapatnam Flights",
+    "selector": "[data-dompilot=\"117\"]"
+  },
+  {
+    "index": 118,
+    "role": "link",
+    "label": "Indore to New Delhi Flights",
+    "selector": "[data-dompilot=\"118\"]"
+  },
+  {
+    "index": 119,
+    "role": "link",
+    "label": "New Delhi to Nagpur Flights",
+    "selector": "[data-dompilot=\"119\"]"
+  },
+  {
+    "index": 120,
+    "role": "link",
+    "label": "Bagdogra to Mumbai Flights",
+    "selector": "[data-dompilot=\"120\"]"
+  },
+  {
+    "index": 121,
+    "role": "link",
+    "label": "Mumbai to Srinagar Flights",
+    "selector": "[data-dompilot=\"121\"]"
+  },
+  {
+    "index": 122,
+    "role": "link",
+    "label": "Mumbai to Chandigarh Flights",
+    "selector": "[data-dompilot=\"122\"]"
+  },
+  {
+    "index": 123,
+    "role": "link",
+    "label": "Kolkata to Agartala Flights",
+    "selector": "[data-dompilot=\"123\"]"
+  },
+  {
+    "index": 124,
+    "role": "link",
+    "label": "Indigo Flight Status",
+    "selector": "[data-dompilot=\"124\"]"
+  },
+  {
+    "index": 125,
+    "role": "link",
+    "label": "Air India Flight Status",
+    "selector": "[data-dompilot=\"125\"]"
+  },
+  {
+    "index": 126,
+    "role": "link",
+    "label": "Spicejet Flight Status",
+    "selector": "[data-dompilot=\"126\"]"
+  },
+  {
+    "index": 127,
+    "role": "link",
+    "label": "Flight Status",
+    "selector": "[data-dompilot=\"127\"]"
+  },
+  {
+    "index": 128,
+    "role": "link",
+    "label": "Student Flight Booking",
+    "selector": "[data-dompilot=\"128\"]"
+  },
+  {
+    "index": 129,
+    "role": "link",
+    "label": "Senior Citizen Flight Booking",
+    "selector": "[data-dompilot=\"129\"]"
+  },
+  {
+    "index": 130,
+    "role": "link",
+    "label": "Armed Forces Flight Booking",
+    "selector": "[data-dompilot=\"130\"]"
+  },
+  {
+    "index": 131,
+    "role": "link",
+    "label": "Air India Express Flight Status",
+    "selector": "[data-dompilot=\"131\"]"
+  },
+  {
+    "index": 132,
+    "role": "link",
+    "label": "International Flights",
+    "selector": "[data-dompilot=\"132\"]"
+  },
+  {
+    "index": 133,
+    "role": "link",
+    "label": "Flights Offers",
+    "selector": "[data-dompilot=\"133\"]"
+  },
+  {
+    "index": 134,
+    "role": "link",
+    "label": "Web Check-in Online",
+    "selector": "[data-dompilot=\"134\"]"
+  },
+  {
+    "index": 135,
+    "role": "link",
+    "label": "Air India Express Web Check-in",
+    "selector": "[data-dompilot=\"135\"]"
+  },
+  {
+    "index": 136,
+    "role": "link",
+    "label": "Air India Web Check-in",
+    "selector": "[data-dompilot=\"136\"]"
+  },
+  {
+    "index": 137,
+    "role": "link",
+    "label": "SpiceJet Web Check-in",
+    "selector": "[data-dompilot=\"137\"]"
+  },
+  {
+    "index": 138,
+    "role": "link",
+    "label": "Akasa Air Web Check-in",
+    "selector": "[data-dompilot=\"138\"]"
+  },
+  {
+    "index": 139,
+    "role": "link",
+    "label": "Responsible Disclosure",
+    "selector": "[data-dompilot=\"139\"]"
+  },
+  {
+    "index": 140,
+    "role": "link",
+    "label": "Indigo Web Check-in",
+    "selector": "[data-dompilot=\"140\"]"
+  },
+  {
+    "index": 141,
+    "role": "link",
+    "label": "ixigo AU Bank Credit Card",
+    "selector": "[data-dompilot=\"141\"]"
+  },
+  {
+    "index": 142,
+    "role": "link",
+    "label": "Advertise with us",
+    "selector": "[data-dompilot=\"142\"]"
+  },
+  {
+    "index": 143,
+    "role": "link",
+    "label": "About Us",
+    "selector": "[data-dompilot=\"143\"]"
+  },
+  {
+    "index": 144,
+    "role": "link",
+    "label": "Investor Relations",
+    "selector": "[data-dompilot=\"144\"]"
+  },
+  {
+    "index": 145,
+    "role": "link",
+    "label": "CSR",
+    "selector": "[data-dompilot=\"145\"]"
+  },
+  {
+    "index": 146,
+    "role": "link",
+    "label": "Privacy",
+    "selector": "[data-dompilot=\"146\"]"
+  },
+  {
+    "index": 147,
+    "role": "link",
+    "label": "Terms of Use",
+    "selector": "[data-dompilot=\"147\"]"
+  },
+  {
+    "index": 148,
+    "role": "link",
+    "label": "Careers",
+    "selector": "[data-dompilot=\"148\"]"
+  },
+  {
+    "index": 149,
+    "role": "link",
+    "label": "Customer Service",
+    "selector": "[data-dompilot=\"149\"]"
+  }
+]

@@ -1,0 +1,518 @@
+{
+ "note": "Single source of truth for picture + sound. Everything is in BEATS on the measured grid (beats.json).",
+ "title": "DOMPilot â€” explainer",
+ "brand": {
+  "product": "DOMPilot",
+  "hook": "AI agents can already operate websites.",
+  "cta": "University of Lucknow · Minor Project 2026–27"
+ },
+ "duration": 44,
+ "fps": 24,
+ "bpm": 120,
+ "formats": [
+  "16x9"
+ ],
+ "music": {
+  "source": "synth",
+  "chords": [
+   "Am",
+   "F",
+   "C",
+   "G"
+  ],
+  "seed": 1107,
+  "sections": [
+   {
+    "at": "hook",
+    "kind": "intro"
+   },
+   {
+    "at": "pipe",
+    "kind": "dark"
+   },
+   {
+    "at": "build",
+    "kind": "build"
+   },
+   {
+    "at": "gap",
+    "kind": "gap"
+   },
+   {
+    "at": "turn",
+    "kind": "drop"
+   },
+   {
+    "at": "model",
+    "kind": "dark"
+   },
+   {
+    "at": "loop",
+    "kind": "full"
+   },
+   {
+    "at": "proof",
+    "kind": "dark"
+   },
+   {
+    "at": "end",
+    "kind": "drop"
+   },
+   {
+    "at": "outro",
+    "kind": "outro"
+   }
+  ],
+  "accents": [
+   "end"
+  ]
+ },
+ "mix": {
+  "music": -2,
+  "sfx": -4,
+  "vo": 0,
+  "duck": true
+ },
+ "voiceover": {
+  "provider": "piper",
+  "voice": "en_US-ryan-medium"
+ },
+ "marks": {
+  "hook": 0,
+  "hook_w2": 1,
+  "hook_w3": 1.5,
+  "hook_card": 3,
+  "hook_cursor": 5,
+  "pipe": 8,
+  "pipe_1": 8,
+  "pipe_2": 9,
+  "pipe_3": 10.5,
+  "pipe_4": 12,
+  "pipe_5": 13.5,
+  "pipe_6": 14.5,
+  "brace": 11,
+  "build": 14,
+  "slow": 16,
+  "costly": 17,
+  "brittle": 18,
+  "gap": 19.5,
+  "turn": 20,
+  "turn_w2": 21,
+  "turn_w3": 22,
+  "dom": 24,
+  "dom_html": 24,
+  "dom_arrow": 26,
+  "dom_l0": 26.5,
+  "dom_l1": 27,
+  "dom_l2": 27.5,
+  "dom_l3": 28,
+  "dom_note": 30,
+  "model": 36,
+  "model_pair": 36,
+  "model_enc": 38,
+  "head_1": 40,
+  "head_2": 40.5,
+  "head_3": 41,
+  "out": 42,
+  "out_end": 45,
+  "out_conf": 46,
+  "loop": 48,
+  "loop_plan": 48,
+  "loop_dp": 49,
+  "loop_exec": 50,
+  "loop_page": 51,
+  "loop_ext": 52,
+  "loop_run": 54,
+  "loop_done": 59,
+  "proof": 60,
+  "proof_a": 60,
+  "proof_b": 61.5,
+  "proof_c": 63,
+  "demo": 66,
+  "demo_type": 63,
+  "demo_type_end": 67.5,
+  "demo_count": 68,
+  "end": 72,
+  "end_sub": 72.5,
+  "end_name": 73,
+  "end_guide": 73.5,
+  "end_lu": 72,
+  "outro": 84,
+  "done": 88,
+  "demo_card": 61.5,
+  "end_dept": 74.5,
+  "end_next": 76,
+  "next_1": 79,
+  "next_2": 80,
+  "next_3": 81,
+  "end_punch": 83
+ },
+ "sfx": [
+  {
+   "at": "hook",
+   "type": "pop",
+   "gain": 0.8,
+   "what": "first words land on frame 0"
+  },
+  {
+   "at": "hook_w2",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "word group 2"
+  },
+  {
+   "at": "hook_w3",
+   "type": "pop",
+   "gain": 0.55,
+   "what": "word group 3"
+  },
+  {
+   "at": "hook_card",
+   "type": "whoosh",
+   "gain": 0.65,
+   "what": "real page screenshot card rises"
+  },
+  {
+   "at": "hook_cursor",
+   "type": "click",
+   "gain": 0.6,
+   "what": "cursor clicks the search button"
+  },
+  {
+   "at": "pipe",
+   "type": "shutter",
+   "gain": 0.7,
+   "what": "hard cut to the pipeline"
+  },
+  {
+   "at": "pipe_2",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "Screenshot box"
+  },
+  {
+   "at": "pipe_3",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "Vision LLM box"
+  },
+  {
+   "at": "pipe_4",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "Text reply box"
+  },
+  {
+   "at": "pipe_5",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "Parse box"
+  },
+  {
+   "at": "pipe_6",
+   "type": "pop",
+   "gain": 0.55,
+   "what": "Action box"
+  },
+  {
+   "at": "brace",
+   "type": "whoosh",
+   "gain": 0.5,
+   "what": "brace stretches under the slow stages"
+  },
+  {
+   "at": "slow",
+   "type": "thump",
+   "gain": 0.7,
+   "what": "Slow."
+  },
+  {
+   "at": "costly",
+   "type": "thump",
+   "gain": 0.7,
+   "what": "Costly."
+  },
+  {
+   "at": "brittle",
+   "type": "thump",
+   "gain": 0.75,
+   "what": "Brittle."
+  },
+  {
+   "at": "turn",
+   "type": "riser",
+   "gain": 0.6,
+   "what": "riser through the gap, peaks on the turn"
+  },
+  {
+   "at": "turn",
+   "type": "thump",
+   "gain": 0.9,
+   "what": "DOMPilot lands"
+  },
+  {
+   "at": "turn_w2",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "does it"
+  },
+  {
+   "at": "turn_w3",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "differently."
+  },
+  {
+   "at": "dom",
+   "type": "shutter",
+   "gain": 0.6,
+   "what": "cut: raw HTML card"
+  },
+  {
+   "at": "dom_arrow",
+   "type": "whoosh",
+   "gain": 0.6,
+   "what": "extract arrow pushes across"
+  },
+  {
+   "at": "dom_l0",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "[0] link Home"
+  },
+  {
+   "at": "dom_l1",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "[1] input Where from?"
+  },
+  {
+   "at": "dom_l2",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "[2] input Where to?"
+  },
+  {
+   "at": "dom_l3",
+   "type": "pop",
+   "gain": 0.55,
+   "what": "[3] button Search"
+  },
+  {
+   "at": "dom_note",
+   "type": "pop",
+   "gain": 0.45,
+   "what": "thousands of nodes â†’ a few dozen lines"
+  },
+  {
+   "at": "model",
+   "type": "shutter",
+   "gain": 0.6,
+   "what": "cut: model"
+  },
+  {
+   "at": "model_pair",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "[CLS] instruction [SEP] element pair"
+  },
+  {
+   "at": "model_enc",
+   "type": "whoosh",
+   "gain": 0.6,
+   "what": "encoder block grows"
+  },
+  {
+   "at": "head_1",
+   "type": "pop",
+   "gain": 0.55,
+   "what": "Element head"
+  },
+  {
+   "at": "head_2",
+   "type": "pop",
+   "gain": 0.55,
+   "what": "Operation head"
+  },
+  {
+   "at": "head_3",
+   "type": "pop",
+   "gain": 0.55,
+   "what": "Value head"
+  },
+  {
+   "at": "out",
+   "type": "click",
+   "gain": 0.6,
+   "what": "output card"
+  },
+  {
+   "at": 42.45,
+   "to": 45.2,
+   "every": 0.25,
+   "type": "tick",
+   "gain": 0.3,
+   "what": "JSON types on"
+  },
+  {
+   "at": "out_conf",
+   "type": "pop",
+   "gain": 0.6,
+   "what": "confidence 0.94 highlighted"
+  },
+  {
+   "at": "loop",
+   "type": "shutter",
+   "gain": 0.6,
+   "what": "cut: loop"
+  },
+  {
+   "at": "loop_plan",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "LLM Planner"
+  },
+  {
+   "at": "loop_dp",
+   "type": "pop",
+   "gain": 0.55,
+   "what": "DOMPilot"
+  },
+  {
+   "at": "loop_exec",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "Execution Engine"
+  },
+  {
+   "at": "loop_page",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "Web page"
+  },
+  {
+   "at": "loop_ext",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "DOM Extractor"
+  },
+  {
+   "at": "loop_run",
+   "to": "loop_done",
+   "every": 1,
+   "type": "click",
+   "gain": 0.45,
+   "what": "token travels around the loop, one hop per beat"
+  },
+  {
+   "at": "proof",
+   "type": "shutter",
+   "gain": 0.6,
+   "what": "cut: proof"
+  },
+  {
+   "at": "proof_a",
+   "type": "pop",
+   "gain": 0.55,
+   "what": "Mind2Web"
+  },
+  {
+   "at": "proof_b",
+   "type": "pop",
+   "gain": 0.55,
+   "what": "2,000+ tasks Â· 137 websites"
+  },
+  {
+   "at": "proof_c",
+   "type": "pop",
+   "gain": 0.55,
+   "what": "Runs on a laptop CPU"
+  },
+  {
+   "at": "demo_card",
+   "type": "whoosh",
+   "gain": 0.6,
+   "what": "github screenshot card rises"
+  },
+  {
+   "at": 63.45,
+   "to": 67.7,
+   "every": 0.25,
+   "type": "tick",
+   "gain": 0.3,
+   "what": "extractor output types"
+  },
+  {
+   "at": "demo_count",
+   "type": "pop",
+   "gain": 0.6,
+   "what": "14 interactive elements"
+  },
+  {
+   "at": "end",
+   "type": "riser",
+   "gain": 0.55,
+   "what": "riser into the logo"
+  },
+  {
+   "at": "end",
+   "type": "thump",
+   "gain": 0.9,
+   "what": "DOMPilot lockup lands"
+  },
+  {
+   "at": "end_sub",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "full title"
+  },
+  {
+   "at": "end_name",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "name + roll"
+  },
+  {
+   "at": "end_guide",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "guide"
+  },
+  {
+   "at": "end_dept",
+   "type": "pop",
+   "gain": 0.55,
+   "what": "department line"
+  },
+  {
+   "at": "end_next",
+   "type": "pop",
+   "gain": 0.5,
+   "what": "next steps line"
+  },
+  {
+   "at": "next_1",
+   "type": "click",
+   "gain": 0.45,
+   "what": "underline step 1"
+  },
+  {
+   "at": "next_2",
+   "type": "click",
+   "gain": 0.45,
+   "what": "underline step 2"
+  },
+  {
+   "at": "next_3",
+   "type": "click",
+   "gain": 0.5,
+   "what": "underline step 3"
+  },
+  {
+   "at": "end_punch",
+   "type": "thump",
+   "gain": 0.6,
+   "what": "logo punch"
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "chaurasiaprakash/dompilot-laya-train",
+  "title": "dompilot-laya-train",
+  "code_file": "train_laya_kaggle.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": ["chaurasiaprakash/dompilot-laya"],
+  "competition_sources": [],
+  "kernel_sources": []
+}

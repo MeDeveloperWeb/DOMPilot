@@ -1,0 +1,194 @@
+[
+  {
+    "index": 0,
+    "role": "link",
+    "label": "English 7,249,000+ articles",
+    "selector": "[data-dompilot=\"0\"]"
+  },
+  {
+    "index": 1,
+    "role": "link",
+    "label": "\u65e5\u672c\u8a9e 1,521,000+ \u8a18\u4e8b",
+    "selector": "[data-dompilot=\"1\"]"
+  },
+  {
+    "index": 2,
+    "role": "link",
+    "label": "Deutsch 3.156.000+ Artikel",
+    "selector": "[data-dompilot=\"2\"]"
+  },
+  {
+    "index": 3,
+    "role": "link",
+    "label": "Fran\u00e7ais 2 783 000+ articles",
+    "selector": "[data-dompilot=\"3\"]"
+  },
+  {
+    "index": 4,
+    "role": "link",
+    "label": "\u0420\u0443\u0441\u0441\u043a\u0438\u0439 2 121 000+ \u0441\u0442\u0430\u0442\u0435\u0439",
+    "selector": "[data-dompilot=\"4\"]"
+  },
+  {
+    "index": 5,
+    "role": "link",
+    "label": "Espa\u00f1ol 2.141.000+ art\u00edculos",
+    "selector": "[data-dompilot=\"5\"]"
+  },
+  {
+    "index": 6,
+    "role": "link",
+    "label": "Italiano 1.989.000+ voci",
+    "selector": "[data-dompilot=\"6\"]"
+  },
+  {
+    "index": 7,
+    "role": "link",
+    "label": "\u4e2d\u6587 1,559,000+ \u6761\u76ee / \u689d\u76ee",
+    "selector": "[data-dompilot=\"7\"]"
+  },
+  {
+    "index": 8,
+    "role": "link",
+    "label": "Portugu\u00eas 1.184.000+ artigos",
+    "selector": "[data-dompilot=\"8\"]"
+  },
+  {
+    "index": 9,
+    "role": "link",
+    "label": "Polski 1 710 000+ hase\u0142",
+    "selector": "[data-dompilot=\"9\"]"
+  },
+  {
+    "index": 10,
+    "role": "input",
+    "label": "Search Wikipedia",
+    "selector": "[data-dompilot=\"10\"]"
+  },
+  {
+    "index": 11,
+    "role": "button",
+    "label": "Search",
+    "selector": "[data-dompilot=\"11\"]"
+  },
+  {
+    "index": 12,
+    "role": "button",
+    "label": "Read Wikipedia in your language",
+    "selector": "[data-dompilot=\"12\"]"
+  },
+  {
+    "index": 13,
+    "role": "link",
+    "label": "You can support our work with a donation.",
+    "selector": "[data-dompilot=\"13\"]"
+  },
+  {
+    "index": 14,
+    "role": "link",
+    "label": "Download Wikipedia for Android or iOS",
+    "selector": "[data-dompilot=\"14\"]"
+  },
+  {
+    "index": 15,
+    "role": "link",
+    "label": "Google Play Store",
+    "selector": "[data-dompilot=\"15\"]"
+  },
+  {
+    "index": 16,
+    "role": "link",
+    "label": "Apple App Store",
+    "selector": "[data-dompilot=\"16\"]"
+  },
+  {
+    "index": 17,
+    "role": "link",
+    "label": "Commons Free media collection",
+    "selector": "[data-dompilot=\"17\"]"
+  },
+  {
+    "index": 18,
+    "role": "link",
+    "label": "Wikivoyage Free travel guide",
+    "selector": "[data-dompilot=\"18\"]"
+  },
+  {
+    "index": 19,
+    "role": "link",
+    "label": "Wiktionary Free dictionary",
+    "selector": "[data-dompilot=\"19\"]"
+  },
+  {
+    "index": 20,
+    "role": "link",
+    "label": "Wikibooks Free textbooks",
+    "selector": "[data-dompilot=\"20\"]"
+  },
+  {
+    "index": 21,
+    "role": "link",
+    "label": "Wikidata Free knowledge base",
+    "selector": "[data-dompilot=\"21\"]"
+  },
+  {
+    "index": 22,
+    "role": "link",
+    "label": "Wikiversity Free learning resources",
+    "selector": "[data-dompilot=\"22\"]"
+  },
+  {
+    "index": 23,
+    "role": "link",
+    "label": "Wikiquote Free quote compendium",
+    "selector": "[data-dompilot=\"23\"]"
+  },
+  {
+    "index": 24,
+    "role": "link",
+    "label": "MediaWiki Free & open wiki software",
+    "selector": "[data-dompilot=\"24\"]"
+  },
+  {
+    "index": 25,
+    "role": "link",
+    "label": "Wikisource Free content library",
+    "selector": "[data-dompilot=\"25\"]"
+  },
+  {
+    "index": 26,
+    "role": "link",
+    "label": "Wikispecies Free species directory",
+    "selector": "[data-dompilot=\"26\"]"
+  },
+  {
+    "index": 27,
+    "role": "link",
+    "label": "Wikifunctions Free function library",
+    "selector": "[data-dompilot=\"27\"]"
+  },
+  {
+    "index": 28,
+    "role": "link",
+    "label": "Meta-Wiki Community coordination & documentation",
+    "selector": "[data-dompilot=\"28\"]"
+  },
+  {
+    "index": 29,
+    "role": "link",
+    "label": "Creative Commons Attribution-ShareAlike License",
+    "selector": "[data-dompilot=\"29\"]"
+  },
+  {
+    "index": 30,
+    "role": "link",
+    "label": "Terms of Use",
+    "selector": "[data-dompilot=\"30\"]"
+  },
+  {
+    "index": 31,
+    "role": "link",
+    "label": "Privacy Policy",
+    "selector": "[data-dompilot=\"31\"]"
+  }
+]

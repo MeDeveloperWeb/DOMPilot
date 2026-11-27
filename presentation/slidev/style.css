@@ -1,0 +1,70 @@
+:root {
+  --bg: #0F1419;
+  --surface: #1A2029;
+  --text: #E6EDF3;
+  --muted: #8B98A5;
+  --green: #4CC38A;
+  --blue: #5B9CF6;
+  --amber: #F2A541;
+  --purple: #B48CF2;
+  --red: #E5534B;
+  --grey: #3A4452;
+}
+
+.slidev-layout {
+  background: var(--bg) !important;
+  color: var(--text);
+  padding: 2.6rem 3.2rem 2.2rem 3.2rem;
+}
+.slidev-layout h1 { font-size: 2.1rem; font-weight: 600; line-height: 1.15; margin-bottom: 1.1rem; color: var(--text); }
+.slidev-layout h2 { font-size: 1.35rem; font-weight: 600; margin: 0.4rem 0; color: var(--text); }
+.slidev-layout p, .slidev-layout li { font-size: 1.12rem; line-height: 1.45; }
+.slidev-layout ul { padding-left: 1.2rem; }
+.slidev-layout li { margin: 0.3rem 0; }
+.slidev-layout li::marker { color: var(--green); }
+.slidev-layout ol li::marker { color: var(--green); font-weight: 600; }
+.slidev-layout code { font-family: var(--slidev-code-font-family), ui-monospace, Consolas, monospace; background: var(--surface); color: var(--text); padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.92em; }
+.slidev-layout pre { background: var(--surface) !important; border: 1px solid #263040; border-radius: 8px; }
+.slidev-layout table { width: 100%; border-collapse: collapse; font-size: 1.02rem; }
+.slidev-layout th { text-align: left; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--grey); padding: 0.45rem 0.6rem; }
+.slidev-layout td { border-bottom: 1px solid #222a35; padding: 0.5rem 0.6rem; }
+.slidev-layout tr.hi td { color: var(--green); font-weight: 600; background: rgba(76,195,138,0.08); }
+
+.muted { color: var(--muted); }
+.green { color: var(--green); }
+.blue { color: var(--blue); }
+.amber { color: var(--amber); }
+.purple { color: var(--purple); }
+.red { color: var(--red); }
+
+.kicker { font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5rem; }
+.foot { position: absolute; left: 3.2rem; right: 3.2rem; bottom: 1rem; font-size: 0.78rem; color: var(--muted); display: flex; justify-content: space-between; }
+
+.card { background: var(--surface); border: 1px solid #263040; border-radius: 10px; padding: 1.2rem 1.3rem; }
+.card h2 { margin-top: 0; }
+.card .n { font-family: var(--slidev-code-font-family), monospace; font-size: 0.85rem; color: var(--muted); }
+
+.box {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 0.55rem 0.9rem; border-radius: 8px; border: 1.5px solid var(--grey);
+  background: var(--surface); color: var(--text); font-size: 0.98rem; line-height: 1.2; text-align: center;
+  min-height: 3rem;
+}
+.box small { color: var(--muted); font-size: 0.75rem; margin-top: 0.15rem; }
+.box.green { border-color: var(--green); color: var(--text); background: rgba(76,195,138,0.10); }
+.box.blue { border-color: var(--blue); background: rgba(91,156,246,0.10); }
+.box.amber { border-color: var(--amber); background: rgba(242,165,65,0.10); }
+.box.purple { border-color: var(--purple); background: rgba(180,140,242,0.10); }
+.box.red { border-color: var(--red); background: rgba(229,83,75,0.10); }
+.box.grey { border-color: var(--grey); }
+.box.mono { font-family: var(--slidev-code-font-family), monospace; text-align: left; align-items: flex-start; }
+
+.mono { font-family: var(--slidev-code-font-family), ui-monospace, Consolas, monospace; }
+.badge { display: inline-block; font-size: 0.78rem; padding: 0.15rem 0.6rem; border-radius: 999px; border: 1px solid var(--green); color: var(--green); letter-spacing: 0.05em; }
+
+.slidev-vclick-target { transition: opacity 0.35s ease, transform 0.35s ease; }
+.slidev-vclick-hidden { opacity: 0; transform: translateY(8px); }
+
+.progress-dot { width: 0.9rem; height: 0.9rem; border-radius: 50%; border: 2px solid var(--grey); background: var(--bg); }
+.progress-dot.done { background: var(--green); border-color: var(--green); }
+.progress-dot.next { border-color: var(--amber); }

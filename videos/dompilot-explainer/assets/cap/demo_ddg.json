@@ -1,0 +1,752 @@
+[
+  {
+    "index": 0,
+    "role": "link",
+    "label": "Learn about DuckDuckGo",
+    "selector": "[data-dompilot=\"0\"]"
+  },
+  {
+    "index": 1,
+    "role": "button",
+    "label": "Search",
+    "selector": "[data-dompilot=\"1\"]"
+  },
+  {
+    "index": 2,
+    "role": "button",
+    "label": "Ask AI",
+    "selector": "[data-dompilot=\"2\"]"
+  },
+  {
+    "index": 3,
+    "role": "textarea",
+    "label": "Search privately",
+    "selector": "[data-dompilot=\"3\"]"
+  },
+  {
+    "index": 4,
+    "role": "link",
+    "label": "Duck.ai",
+    "selector": "[data-dompilot=\"4\"]"
+  },
+  {
+    "index": 5,
+    "role": "link",
+    "label": "Homepage",
+    "selector": "[data-dompilot=\"5\"]"
+  },
+  {
+    "index": 6,
+    "role": "link",
+    "label": "Themes",
+    "selector": "[data-dompilot=\"6\"]"
+  },
+  {
+    "index": 7,
+    "role": "link",
+    "label": "Settings",
+    "selector": "[data-dompilot=\"7\"]"
+  },
+  {
+    "index": 8,
+    "role": "link",
+    "label": "iOS Browser",
+    "selector": "[data-dompilot=\"8\"]"
+  },
+  {
+    "index": 9,
+    "role": "link",
+    "label": "Android Browser",
+    "selector": "[data-dompilot=\"9\"]"
+  },
+  {
+    "index": 10,
+    "role": "link",
+    "label": "Mac Browser",
+    "selector": "[data-dompilot=\"10\"]"
+  },
+  {
+    "index": 11,
+    "role": "link",
+    "label": "Windows Browser",
+    "selector": "[data-dompilot=\"11\"]"
+  },
+  {
+    "index": 12,
+    "role": "link",
+    "label": "Browser Extensions",
+    "selector": "[data-dompilot=\"12\"]"
+  },
+  {
+    "index": 13,
+    "role": "button",
+    "label": "Dismiss promotion",
+    "selector": "[data-dompilot=\"13\"]"
+  },
+  {
+    "index": 14,
+    "role": "link",
+    "label": "Download Browser",
+    "selector": "[data-dompilot=\"14\"]"
+  },
+  {
+    "index": 15,
+    "role": "link",
+    "label": "Duck.ai",
+    "selector": "[data-dompilot=\"15\"]"
+  },
+  {
+    "index": 16,
+    "role": "link",
+    "label": "Email Protection",
+    "selector": "[data-dompilot=\"16\"]"
+  },
+  {
+    "index": 17,
+    "role": "link",
+    "label": "Newsletter",
+    "selector": "[data-dompilot=\"17\"]"
+  },
+  {
+    "index": 18,
+    "role": "link",
+    "label": "Blog",
+    "selector": "[data-dompilot=\"18\"]"
+  },
+  {
+    "index": 19,
+    "role": "link",
+    "label": "Podcast",
+    "selector": "[data-dompilot=\"19\"]"
+  },
+  {
+    "index": 20,
+    "role": "link",
+    "label": "Collaborations",
+    "selector": "[data-dompilot=\"20\"]"
+  },
+  {
+    "index": 21,
+    "role": "link",
+    "label": "What\u2019s New",
+    "selector": "[data-dompilot=\"21\"]"
+  },
+  {
+    "index": 22,
+    "role": "link",
+    "label": "Compare Privacy",
+    "selector": "[data-dompilot=\"22\"]"
+  },
+  {
+    "index": 23,
+    "role": "link",
+    "label": "About Our Browser",
+    "selector": "[data-dompilot=\"23\"]"
+  },
+  {
+    "index": 24,
+    "role": "link",
+    "label": "About DuckDuckGo",
+    "selector": "[data-dompilot=\"24\"]"
+  },
+  {
+    "index": 25,
+    "role": "link",
+    "label": "Help",
+    "selector": "[data-dompilot=\"25\"]"
+  },
+  {
+    "index": 26,
+    "role": "link",
+    "label": "Community",
+    "selector": "[data-dompilot=\"26\"]"
+  },
+  {
+    "index": 27,
+    "role": "link",
+    "label": "Careers",
+    "selector": "[data-dompilot=\"27\"]"
+  },
+  {
+    "index": 28,
+    "role": "link",
+    "label": "Privacy Policy",
+    "selector": "[data-dompilot=\"28\"]"
+  },
+  {
+    "index": 29,
+    "role": "link",
+    "label": "Terms of Service",
+    "selector": "[data-dompilot=\"29\"]"
+  },
+  {
+    "index": 30,
+    "role": "link",
+    "label": "Press Kit",
+    "selector": "[data-dompilot=\"30\"]"
+  },
+  {
+    "index": 31,
+    "role": "link",
+    "label": "Advertise on Search",
+    "selector": "[data-dompilot=\"31\"]"
+  },
+  {
+    "index": 32,
+    "role": "link",
+    "label": "Set As Default Search",
+    "selector": "[data-dompilot=\"32\"]"
+  },
+  {
+    "index": 33,
+    "role": "link",
+    "label": "Download Browser",
+    "selector": "[data-dompilot=\"33\"]"
+  },
+  {
+    "index": 34,
+    "role": "button",
+    "label": "AI Settings",
+    "selector": "[data-dompilot=\"34\"]"
+  },
+  {
+    "index": 35,
+    "role": "button",
+    "label": "Scroll down to learn more",
+    "selector": "[data-dompilot=\"35\"]"
+  },
+  {
+    "index": 36,
+    "role": "button",
+    "label": "Private Search",
+    "selector": "[data-dompilot=\"36\"]"
+  },
+  {
+    "index": 37,
+    "role": "button",
+    "label": "Duck.ai",
+    "selector": "[data-dompilot=\"37\"]"
+  },
+  {
+    "index": 38,
+    "role": "button",
+    "label": "Subscription",
+    "selector": "[data-dompilot=\"38\"]"
+  },
+  {
+    "index": 39,
+    "role": "button",
+    "label": "Email",
+    "selector": "[data-dompilot=\"39\"]"
+  },
+  {
+    "index": 40,
+    "role": "link",
+    "label": "Download DuckDuckGo for Windows",
+    "selector": "[data-dompilot=\"40\"]"
+  },
+  {
+    "index": 41,
+    "role": "link",
+    "label": "Download from Microsoft Store",
+    "selector": "[data-dompilot=\"41\"]"
+  },
+  {
+    "index": 42,
+    "role": "button",
+    "label": "Evade scams & data-hungry companies PROTECTION",
+    "selector": "[data-dompilot=\"42\"]"
+  },
+  {
+    "index": 43,
+    "role": "button",
+    "label": "Block most ads & cookie pop-ups PRIVACY",
+    "selector": "[data-dompilot=\"43\"]"
+  },
+  {
+    "index": 44,
+    "role": "button",
+    "label": "Search & chat without being tracked PEACE OF MIND",
+    "selector": "[data-dompilot=\"44\"]"
+  },
+  {
+    "index": 45,
+    "role": "link",
+    "label": "Download DuckDuckGo for Windows",
+    "selector": "[data-dompilot=\"45\"]"
+  },
+  {
+    "index": 46,
+    "role": "link",
+    "label": "Compare More Protections",
+    "selector": "[data-dompilot=\"46\"]"
+  },
+  {
+    "index": 47,
+    "role": "link",
+    "label": "Windows",
+    "selector": "[data-dompilot=\"47\"]"
+  },
+  {
+    "index": 48,
+    "role": "link",
+    "label": "Mac",
+    "selector": "[data-dompilot=\"48\"]"
+  },
+  {
+    "index": 49,
+    "role": "link",
+    "label": "Android",
+    "selector": "[data-dompilot=\"49\"]"
+  },
+  {
+    "index": 50,
+    "role": "link",
+    "label": "iOS",
+    "selector": "[data-dompilot=\"50\"]"
+  },
+  {
+    "index": 51,
+    "role": "button",
+    "label": "Goodbye Incognito mode, hello real privacy in every tab",
+    "selector": "[data-dompilot=\"51\"]"
+  },
+  {
+    "index": 52,
+    "role": "button",
+    "label": "Block 3rd-party trackers from Google, Facebook, and others",
+    "selector": "[data-dompilot=\"52\"]"
+  },
+  {
+    "index": 53,
+    "role": "button",
+    "label": "Delete all tabs, history, and browsing data in one click",
+    "selector": "[data-dompilot=\"53\"]"
+  },
+  {
+    "index": 54,
+    "role": "button",
+    "label": "Stop ads following you everywhere",
+    "selector": "[data-dompilot=\"54\"]"
+  },
+  {
+    "index": 55,
+    "role": "button",
+    "label": "Block annoying cookie pop-ups",
+    "selector": "[data-dompilot=\"55\"]"
+  },
+  {
+    "index": 56,
+    "role": "button",
+    "label": "Block ads on YouTube",
+    "selector": "[data-dompilot=\"56\"]"
+  },
+  {
+    "index": 57,
+    "role": "link",
+    "label": "Duck.ai",
+    "selector": "[data-dompilot=\"57\"]"
+  },
+  {
+    "index": 58,
+    "role": "button",
+    "label": "Chat with popular AI models, anonymized by us",
+    "selector": "[data-dompilot=\"58\"]"
+  },
+  {
+    "index": 59,
+    "role": "button",
+    "label": "Your chats stay private and are never used to train AI",
+    "selector": "[data-dompilot=\"59\"]"
+  },
+  {
+    "index": 60,
+    "role": "button",
+    "label": "AI is always optional with DuckDuckGo. Turn it off anytime.",
+    "selector": "[data-dompilot=\"60\"]"
+  },
+  {
+    "index": 61,
+    "role": "button",
+    "label": "Search without being tracked",
+    "selector": "[data-dompilot=\"61\"]"
+  },
+  {
+    "index": 62,
+    "role": "button",
+    "label": "A simple, secure password manager",
+    "selector": "[data-dompilot=\"62\"]"
+  },
+  {
+    "index": 63,
+    "role": "button",
+    "label": "Block hidden trackers in emails",
+    "selector": "[data-dompilot=\"63\"]"
+  },
+  {
+    "index": 64,
+    "role": "link",
+    "label": "a solid cross-platform browser that really can keep up with the Chromes and Edge",
+    "selector": "[data-dompilot=\"64\"]"
+  },
+  {
+    "index": 65,
+    "role": "link",
+    "label": "you're getting maximum protection with minimal effort. David Nield",
+    "selector": "[data-dompilot=\"65\"]"
+  },
+  {
+    "index": 66,
+    "role": "link",
+    "label": "easy and quick to import passwords and bookmarks from other browsers like Chrome",
+    "selector": "[data-dompilot=\"66\"]"
+  },
+  {
+    "index": 67,
+    "role": "link",
+    "label": "frees up bandwidth and lets websites load faster. Zachary McAuliffe",
+    "selector": "[data-dompilot=\"67\"]"
+  },
+  {
+    "index": 68,
+    "role": "link",
+    "label": "DuckDuckGo is a must-try Desire Athow",
+    "selector": "[data-dompilot=\"68\"]"
+  },
+  {
+    "index": 69,
+    "role": "link",
+    "label": "the most intuitive, well laid out, and quick browser I've used. App Store Review",
+    "selector": "[data-dompilot=\"69\"]"
+  },
+  {
+    "index": 70,
+    "role": "link",
+    "label": "absolutely love this browser, and cannot imagine using any other again. App Stor",
+    "selector": "[data-dompilot=\"70\"]"
+  },
+  {
+    "index": 71,
+    "role": "link",
+    "label": "I find it faster than Safari, Chrome, and Firefox, and I feel way more protected",
+    "selector": "[data-dompilot=\"71\"]"
+  },
+  {
+    "index": 72,
+    "role": "link",
+    "label": "Gives me just the peace of mind that I need. Google Play Review",
+    "selector": "[data-dompilot=\"72\"]"
+  },
+  {
+    "index": 73,
+    "role": "link",
+    "label": "it keeps my personal and browsing data away from the big tech companies. Google ",
+    "selector": "[data-dompilot=\"73\"]"
+  },
+  {
+    "index": 74,
+    "role": "link",
+    "label": "Pretty much all you could ask for in a browser. Google Play Review",
+    "selector": "[data-dompilot=\"74\"]"
+  },
+  {
+    "index": 75,
+    "role": "link",
+    "label": "a solid cross-platform browser that really can keep up with the Chromes and Edge",
+    "selector": "[data-dompilot=\"75\"]"
+  },
+  {
+    "index": 76,
+    "role": "link",
+    "label": "you're getting maximum protection with minimal effort. David Nield",
+    "selector": "[data-dompilot=\"76\"]"
+  },
+  {
+    "index": 77,
+    "role": "link",
+    "label": "easy and quick to import passwords and bookmarks from other browsers like Chrome",
+    "selector": "[data-dompilot=\"77\"]"
+  },
+  {
+    "index": 78,
+    "role": "link",
+    "label": "frees up bandwidth and lets websites load faster. Zachary McAuliffe",
+    "selector": "[data-dompilot=\"78\"]"
+  },
+  {
+    "index": 79,
+    "role": "link",
+    "label": "DuckDuckGo is a must-try Desire Athow",
+    "selector": "[data-dompilot=\"79\"]"
+  },
+  {
+    "index": 80,
+    "role": "link",
+    "label": "the most intuitive, well laid out, and quick browser I've used. App Store Review",
+    "selector": "[data-dompilot=\"80\"]"
+  },
+  {
+    "index": 81,
+    "role": "link",
+    "label": "absolutely love this browser, and cannot imagine using any other again. App Stor",
+    "selector": "[data-dompilot=\"81\"]"
+  },
+  {
+    "index": 82,
+    "role": "link",
+    "label": "I find it faster than Safari, Chrome, and Firefox, and I feel way more protected",
+    "selector": "[data-dompilot=\"82\"]"
+  },
+  {
+    "index": 83,
+    "role": "link",
+    "label": "Gives me just the peace of mind that I need. Google Play Review",
+    "selector": "[data-dompilot=\"83\"]"
+  },
+  {
+    "index": 84,
+    "role": "link",
+    "label": "it keeps my personal and browsing data away from the big tech companies. Google ",
+    "selector": "[data-dompilot=\"84\"]"
+  },
+  {
+    "index": 85,
+    "role": "link",
+    "label": "Pretty much all you could ask for in a browser. Google Play Review",
+    "selector": "[data-dompilot=\"85\"]"
+  },
+  {
+    "index": 86,
+    "role": "link",
+    "label": "Download DuckDuckGo Browser",
+    "selector": "[data-dompilot=\"86\"]"
+  },
+  {
+    "index": 87,
+    "role": "link",
+    "label": "Download DuckDuckGo on the App Store",
+    "selector": "[data-dompilot=\"87\"]"
+  },
+  {
+    "index": 88,
+    "role": "link",
+    "label": "Download DuckDuckGo on Google Play",
+    "selector": "[data-dompilot=\"88\"]"
+  },
+  {
+    "index": 89,
+    "role": "button",
+    "label": "What is DuckDuckGo?",
+    "selector": "[data-dompilot=\"89\"]"
+  },
+  {
+    "index": 90,
+    "role": "link",
+    "label": "choose DuckDuckGo over Chrome and other browsers",
+    "selector": "[data-dompilot=\"90\"]"
+  },
+  {
+    "index": 91,
+    "role": "link",
+    "label": "Duck.ai",
+    "selector": "[data-dompilot=\"91\"]"
+  },
+  {
+    "index": 92,
+    "role": "link",
+    "label": "privacy-respecting search ads",
+    "selector": "[data-dompilot=\"92\"]"
+  },
+  {
+    "index": 93,
+    "role": "link",
+    "label": "Learn more",
+    "selector": "[data-dompilot=\"93\"]"
+  },
+  {
+    "index": 94,
+    "role": "button",
+    "label": "How does DuckDuckGo protect my privacy?",
+    "selector": "[data-dompilot=\"94\"]"
+  },
+  {
+    "index": 95,
+    "role": "button",
+    "label": "Does DuckDuckGo block all trackers on websites I visit?",
+    "selector": "[data-dompilot=\"95\"]"
+  },
+  {
+    "index": 96,
+    "role": "button",
+    "label": "How many people use DuckDuckGo?",
+    "selector": "[data-dompilot=\"96\"]"
+  },
+  {
+    "index": 97,
+    "role": "button",
+    "label": "How does DuckDuckGo make money?",
+    "selector": "[data-dompilot=\"97\"]"
+  },
+  {
+    "index": 98,
+    "role": "button",
+    "label": "Why use DuckDuckGo instead of Google?",
+    "selector": "[data-dompilot=\"98\"]"
+  },
+  {
+    "index": 99,
+    "role": "button",
+    "label": "Is Incognito Mode private?",
+    "selector": "[data-dompilot=\"99\"]"
+  },
+  {
+    "index": 100,
+    "role": "button",
+    "label": "How do DuckDuckGo Search results compare to Google's?",
+    "selector": "[data-dompilot=\"100\"]"
+  },
+  {
+    "index": 101,
+    "role": "button",
+    "label": "Is DuckDuckGo owned by Google or any other entity?",
+    "selector": "[data-dompilot=\"101\"]"
+  },
+  {
+    "index": 102,
+    "role": "link",
+    "label": "About DuckDuckGo",
+    "selector": "[data-dompilot=\"102\"]"
+  },
+  {
+    "index": 103,
+    "role": "link",
+    "label": "About Our Browser",
+    "selector": "[data-dompilot=\"103\"]"
+  },
+  {
+    "index": 104,
+    "role": "link",
+    "label": "What\u2019s New",
+    "selector": "[data-dompilot=\"104\"]"
+  },
+  {
+    "index": 105,
+    "role": "link",
+    "label": "Compare Privacy",
+    "selector": "[data-dompilot=\"105\"]"
+  },
+  {
+    "index": 106,
+    "role": "link",
+    "label": "Blog",
+    "selector": "[data-dompilot=\"106\"]"
+  },
+  {
+    "index": 107,
+    "role": "link",
+    "label": "Newsletter",
+    "selector": "[data-dompilot=\"107\"]"
+  },
+  {
+    "index": 108,
+    "role": "link",
+    "label": "Podcast",
+    "selector": "[data-dompilot=\"108\"]"
+  },
+  {
+    "index": 109,
+    "role": "link",
+    "label": "Help",
+    "selector": "[data-dompilot=\"109\"]"
+  },
+  {
+    "index": 110,
+    "role": "link",
+    "label": "Community",
+    "selector": "[data-dompilot=\"110\"]"
+  },
+  {
+    "index": 111,
+    "role": "link",
+    "label": "Careers",
+    "selector": "[data-dompilot=\"111\"]"
+  },
+  {
+    "index": 112,
+    "role": "link",
+    "label": "Privacy Policy",
+    "selector": "[data-dompilot=\"112\"]"
+  },
+  {
+    "index": 113,
+    "role": "link",
+    "label": "Terms of Service",
+    "selector": "[data-dompilot=\"113\"]"
+  },
+  {
+    "index": 114,
+    "role": "link",
+    "label": "Press Kit",
+    "selector": "[data-dompilot=\"114\"]"
+  },
+  {
+    "index": 115,
+    "role": "link",
+    "label": "Advertise on Search",
+    "selector": "[data-dompilot=\"115\"]"
+  },
+  {
+    "index": 116,
+    "role": "link",
+    "label": "Collaborations",
+    "selector": "[data-dompilot=\"116\"]"
+  },
+  {
+    "index": 117,
+    "role": "link",
+    "label": "choose DuckDuckGo over Chrome and other browsers",
+    "selector": "[data-dompilot=\"117\"]"
+  },
+  {
+    "index": 118,
+    "role": "link",
+    "label": "Duck.ai",
+    "selector": "[data-dompilot=\"118\"]"
+  },
+  {
+    "index": 119,
+    "role": "link",
+    "label": "privacy-respecting search ads",
+    "selector": "[data-dompilot=\"119\"]"
+  },
+  {
+    "index": 120,
+    "role": "link",
+    "label": "Mac",
+    "selector": "[data-dompilot=\"120\"]"
+  },
+  {
+    "index": 121,
+    "role": "link",
+    "label": "Windows",
+    "selector": "[data-dompilot=\"121\"]"
+  },
+  {
+    "index": 122,
+    "role": "link",
+    "label": "iOS",
+    "selector": "[data-dompilot=\"122\"]"
+  },
+  {
+    "index": 123,
+    "role": "link",
+    "label": "Android",
+    "selector": "[data-dompilot=\"123\"]"
+  },
+  {
+    "index": 124,
+    "role": "link",
+    "label": "DuckDuckGo",
+    "selector": "[data-dompilot=\"124\"]"
+  }
+]

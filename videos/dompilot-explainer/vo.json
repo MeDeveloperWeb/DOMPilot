@@ -1,0 +1,68 @@
+{
+ "voice": {
+  "provider": "gemini-tts",
+  "id": "Kore",
+  "name": "Gemini TTS - Kore (gemini-2.5-flash-preview-tts; n8 on gemini-3.8-flash-tts)"
+ },
+ "phrases": [
+  {
+   "id": "n1",
+   "take": "n1",
+   "from": 0.1,
+   "to": 3.55,
+   "at": "hook",
+   "text": "AI agents can already book your flights and fill your forms."
+  },
+  {
+   "id": "n2",
+   "take": "n2",
+   "from": 0.0,
+   "to": 4.66,
+   "at": "pipe",
+   "tempo": 1.08,
+   "text": "But each click means a screenshot, a vision model, and a text reply to parse."
+  },
+  {
+   "id": "n3",
+   "take": "n3",
+   "from": 0.12,
+   "to": 2.0,
+   "at": "turn",
+   "text": "DOMPilot skips all of that."
+  },
+  {
+   "id": "n4",
+   "take": "n4",
+   "from": 0.17,
+   "to": 5.36,
+   "at": "dom",
+   "text": "Instead of a picture, it reads the page as a numbered list of buttons, links and inputs."
+  },
+  {
+   "id": "n5",
+   "take": "n5",
+   "from": 0.16,
+   "to": 6.09,
+   "at": "model",
+   "tempo": 1.06,
+   "text": "One small encoder scores each element and picks the action and the text to type, in a single pass."
+  },
+  {
+   "id": "n6",
+   "take": "n6",
+   "from": 0.06,
+   "to": 5.97,
+   "at": "loop",
+   "text": "A large language model still plans the task. DOMPilot executes each step and reads the page again."
+  },
+  {
+   "id": "n7",
+   "take": "n7",
+   "from": 0.1,
+   "to": 6.66,
+   "at": "proof",
+   "tempo": 1.12,
+   "text": "It learns from Mind2Web, runs on a laptop CPU, and the extractor already works on real sites."
+  }
+ ]
+}

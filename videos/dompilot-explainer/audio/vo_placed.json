@@ -1,0 +1,51 @@
+[
+ {
+  "id": "n1",
+  "text": "AI agents can already book your flights and fill your forms.",
+  "at": "hook",
+  "t0": 0.0,
+  "t1": 3.45
+ },
+ {
+  "id": "n2",
+  "text": "But each click means a screenshot, a vision model, and a text reply to parse.",
+  "at": "pipe",
+  "t0": 4.0,
+  "t1": 8.322
+ },
+ {
+  "id": "n3",
+  "text": "DOMPilot skips all of that.",
+  "at": "turn",
+  "t0": 10.0,
+  "t1": 11.88
+ },
+ {
+  "id": "n4",
+  "text": "Instead of a picture, it reads the page as a numbered list of buttons, links and inputs.",
+  "at": "dom",
+  "t0": 12.0,
+  "t1": 17.19
+ },
+ {
+  "id": "n5",
+  "text": "One small encoder scores each element and picks the action and the text to type, in a single pass.",
+  "at": "model",
+  "t0": 18.0,
+  "t1": 23.609
+ },
+ {
+  "id": "n6",
+  "text": "A large language model still plans the task. DOMPilot executes each step and reads the page again.",
+  "at": "loop",
+  "t0": 24.0,
+  "t1": 29.91
+ },
+ {
+  "id": "n7",
+  "text": "It learns from Mind2Web, runs on a laptop CPU, and the extractor already works on real sites.",
+  "at": "proof",
+  "t0": 30.0,
+  "t1": 35.865
+ }
+]

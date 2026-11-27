@@ -1,0 +1,86 @@
+[
+  {
+    "index": 0,
+    "role": "input",
+    "label": "Username or email address",
+    "selector": "[data-dompilot=\"0\"]"
+  },
+  {
+    "index": 1,
+    "role": "input",
+    "label": "Password",
+    "selector": "[data-dompilot=\"1\"]"
+  },
+  {
+    "index": 2,
+    "role": "link",
+    "label": "Forgot password?",
+    "selector": "[data-dompilot=\"2\"]"
+  },
+  {
+    "index": 3,
+    "role": "button",
+    "label": "Sign in",
+    "selector": "[data-dompilot=\"3\"]"
+  },
+  {
+    "index": 4,
+    "role": "button",
+    "label": "Continue with Google",
+    "selector": "[data-dompilot=\"4\"]"
+  },
+  {
+    "index": 5,
+    "role": "button",
+    "label": "Continue with Apple",
+    "selector": "[data-dompilot=\"5\"]"
+  },
+  {
+    "index": 6,
+    "role": "link",
+    "label": "Create an account",
+    "selector": "[data-dompilot=\"6\"]"
+  },
+  {
+    "index": 7,
+    "role": "button",
+    "label": "Sign in with a passkey",
+    "selector": "[data-dompilot=\"7\"]"
+  },
+  {
+    "index": 8,
+    "role": "link",
+    "label": "Terms",
+    "selector": "[data-dompilot=\"8\"]"
+  },
+  {
+    "index": 9,
+    "role": "link",
+    "label": "Privacy",
+    "selector": "[data-dompilot=\"9\"]"
+  },
+  {
+    "index": 10,
+    "role": "link",
+    "label": "Docs",
+    "selector": "[data-dompilot=\"10\"]"
+  },
+  {
+    "index": 11,
+    "role": "link",
+    "label": "Contact GitHub Support",
+    "selector": "[data-dompilot=\"11\"]"
+  },
+  {
+    "index": 12,
+    "role": "button",
+    "label": "Manage cookies",
+    "selector": "[data-dompilot=\"12\"]"
+  },
+  {
+    "index": 13,
+    "role": "button",
+    "label": "Do not share my personal information",
+    "selector": "[data-dompilot=\"13\"]"
+  }
+]

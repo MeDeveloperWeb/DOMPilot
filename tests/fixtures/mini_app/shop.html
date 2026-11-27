@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><title>Mini Shop - Products</title></head>
+<body>
+<p>Welcome, <span id="who"></span></p>
+<a href="#cart" id="cart">Cart (0)</a>
+<ul>
+  <li><span>Blue Mug</span> <button class="add">Add to cart</button></li>
+  <li><span>Red Lamp</span> <button class="add">Add to cart</button></li>
+  <li><span>Green Plant</span> <button class="add">Add to cart</button></li>
+</ul>
+<button id="checkout">Checkout</button>
+<p id="msg"></p>
+<script>
+  document.getElementById('who').textContent = new URLSearchParams(location.search).get('user') || '?';
+  let n = 0;
+  document.querySelectorAll('.add').forEach((b) => b.addEventListener('click', () => {
+    n++; document.getElementById('cart').textContent = `Cart (${n})`; b.textContent = 'Added';
+  }));
+  document.getElementById('checkout').addEventListener('click', () => {
+    document.getElementById('msg').textContent = n ? `Thank you for your order of ${n} item(s)` : 'Your cart is empty';
+  });
+</script>
+</body></html>

@@ -1,0 +1,20 @@
+<!doctype html>
+<html><head><title>Mini Shop - Sign in</title></head>
+<body>
+<h1>Mini Shop</h1>
+<form id="f">
+  <label for="u">Username</label> <input id="u" name="username"><br>
+  <label for="p">Password</label> <input id="p" name="password" type="password"><br>
+  <button type="submit">Log in</button>
+</form>
+<p id="err" style="color:#b00"></p>
+<script>
+  // test accounts (fixture): demo / demo123
+  document.getElementById('f').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const u = document.getElementById('u').value, p = document.getElementById('p').value;
+    if (u === 'demo' && p === 'demo123') location.href = 'shop.html?user=' + encodeURIComponent(u);
+    else document.getElementById('err').textContent = 'Wrong username or password';
+  });
+</script>
+</body></html>

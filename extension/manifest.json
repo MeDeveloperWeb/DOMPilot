@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "DOMPilot (test panel)",
+  "version": "0.1.0",
+  "description": "Type a goal or a step command; DOMPilot carries it out on the current tab. Needs dompilot/server.py running.",
+  "permissions": ["sidePanel", "scripting", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "side_panel": { "default_path": "panel.html" },
+  "action": { "default_title": "Open DOMPilot" }
+}
