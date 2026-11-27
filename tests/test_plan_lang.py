@@ -506,3 +506,90 @@ def test_verified_runs_become_training_examples_with_secrets_masked(tmp_path):
     it2.run(prog)
     it2.learn(ok=False)                                                      # failed runs teach nothing
     assert len((tmp_path / "_training.jsonl").read_text(encoding="utf-8").splitlines()) == 3
+
+
+# ----------------------------------------------------------------------------- bench findings (E37)
+
+class ActEnv(FakeEnv):
+    """FakeEnv whose TYPE actions can change the page (an autocomplete showing suggestions) and whose
+    elements can be inside a dialog, and with optional visible text."""
+
+    def __init__(self, *a, on_type=None, dialog=(), text="", **kw):
+        super().__init__(*a, **kw)
+        self.on_type, self.dialog_labels, self._text = on_type or {}, set(dialog), text
+
+    def observe(self):
+        els = super().observe()
+        for e in els:
+            e.dialog = e.label in self.dialog_labels
+        return els
+
+    def act(self, result, press_enter=False):
+        super().act(result, press_enter)
+        target = self.on_type.get((self.url, result["element"].label)) if result["op"] == "TYPE" else None
+        if target:
+            self.url = self.title = target
+
+
+def test_select_on_a_div_dropdown_opens_it_and_clicks_the_option():
+    pages = {"shop": [("link", "Footwear", ""), ("input", "Sort by: Featured ▾", "")],
+             "open": [("link", "Footwear", ""), ("input", "Sort by: Featured ▾", ""), ("button", "Featured", ""),
+                      ("button", "Price: Low to High", ""), ("button", "Price: High to Low", "")]}
+    env = ActEnv(pages, "shop", on_click={("shop", "Sort by: Featured ▾"): "open"})
+    res = make(env).run('select "Price: High to Low" from "Sort by"\ndone "sorted"')
+    assert res["status"] == "done" and res["stats"]["llm_calls"] == 0
+    assert env.actions == [("CLICK", "Sort by: Featured ▾", "", False), ("CLICK", "Price: High to Low", "", False)]
+
+
+def test_select_on_an_autocomplete_types_then_clicks_the_suggestion():
+    pages = {"form": [("input", "Country", ""), ("button", "Continue", "")],
+             "sugg": [("input", "Country", ""), ("button", "India", ""), ("button", "Indonesia", ""), ("button", "Continue", "")]}
+    env = ActEnv(pages, "form", on_type={("form", "Country"): "sugg"})
+    res = make(env).run('select "India" from "Country"\ndone "ok"')
+    assert res["status"] == "done"
+    assert env.actions == [("CLICK", "Country", "", False), ("TYPE", "Country", "India", False), ("CLICK", "India", "", False)]
+
+
+LOAD_MORE = {"p1": [("button", "Load more", ""), ("button", "Other", "")],
+             "p2": [("button", "Load more", ""), ("button", "Other", "")],
+             "p3": [("button", "Add to cart", ""), ("button", "Other", "")]}
+LOAD_PROG = ('repeat 3:\n    if found "Milton Flask":\n        click "Add to cart"\n        done "added"\n'
+             '    else:\n        click "Load more"\ndone "x"')
+
+
+def test_a_loop_round_patch_does_not_replace_a_line_that_worked_in_other_rounds():
+    env = ActEnv(LOAD_MORE, "p1", on_click={("p1", "Load more"): "p2", ("p2", "Load more"): "p3"})
+    planner = FakePlanner(patch=['click "Add to cart"\ndone "added"'])
+    res = make(env, planner).run(LOAD_PROG)
+    assert res["status"] == "done" and res["stats"]["patches"] == 1
+    assert 'click "Load more"' in res["program"]                # the else branch keeps its line
+
+
+def test_if_found_sees_a_plain_text_name_on_the_page():
+    class TextEnv(ActEnv):
+        def text(self):
+            return "Milton Flask  Rs 899" if self.url == "p3" else "Products"
+    env = TextEnv(LOAD_MORE, "p1", on_click={("p1", "Load more"): "p2", ("p2", "Load more"): "p3"})
+    res = make(env).run(LOAD_PROG)
+    assert res["status"] == "done" and res["message"] == "added" and res["stats"]["llm_calls"] == 0
+
+
+def test_new_input_rearms_a_submit_button_on_the_same_page():
+    env = ActEnv({"cart": [("input", "Coupon code", ""), ("button", "Apply", "")]}, "cart")
+    res = make(env).run('type "A1" into "Coupon code"\nclick "Apply"\ntype "B2" into "Coupon code"\nclick "Apply"\n'
+                        'done "applied"')
+    assert res["status"] == "done" and [a[0] for a in env.actions] == ["TYPE", "CLICK", "TYPE", "CLICK"]
+    env2 = ActEnv({"cart": [("input", "Coupon code", ""), ("button", "Apply", "")]}, "cart")
+    res2 = make(env2).run('type "A1" into "Coupon code"\nclick "Apply"\nclick "Apply"\ndone "x"')
+    assert res2["status"] == "stopped"                            # the same submit twice is still stopped
+
+
+def test_if_found_no_while_a_dialog_is_open_asks_the_planner():
+    pages = {"users": [("button", "Delete", ""), ("link", "Karan Malhotra", "")],
+             "confirm": [("button", "Cancel", ""), ("button", "Delete user", "")]}
+    env = ActEnv(pages, "users", on_click={("users", "Delete"): "confirm"}, dialog={"Cancel", "Delete user"})
+    planner = FakePlanner(patch=['click "Delete user"'])
+    make(env, planner, allow_irreversible=True).run('click "Delete"\nif found "Confirm":\n    click "Confirm"\n'
+                                                    'done "deleted"')
+    assert ("CLICK", "Delete user", "", False) in env.actions
+    assert "a dialog is open" in planner.calls[0][1]["error"]

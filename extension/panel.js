@@ -125,7 +125,8 @@ async function readPage(tabId) {
   for (const f of frames) {
     (f.result || []).forEach((e, local) => {
       frameOf.push({ frameId: f.frameId || 0, local });
-      elements.push({ index: elements.length, role: e.role, label: e.label, href: e.href || '', path: e.path || '' });
+      elements.push({ index: elements.length, role: e.role, label: e.label, href: e.href || '', path: e.path || '',
+                      dialog: !!e.dialog });
     });
   }
   return { url: tab.url, title: tab.title, elements, text: txt.result || '' };

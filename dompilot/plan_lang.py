@@ -32,6 +32,8 @@ MAX_REPEAT = 20
 NEXT_RATIO = 0.25          # "next": candidates scoring >= 25% of the best match
 RESULT_MIN_ITEMS = 3       # `open next result`: a result list has >= 3 links to different places
 RESULT_MIN_WORDS = 3.0     # ... whose labels average >= 3 words (titles, not menus) - RESEARCH E21
+ACTION_KINDS = {"search", "click", "open", "type", "select", "click_near", "open_near", "click_next", "open_next",
+                "next_result", "back"}   # statements that act on the page (E37 effective-program rule)
 FRESH_S = 2.0              # env.observe() reads the page again when its snapshot is older (E31)
 DO_MAX_STEPS = 8           # v1.5: DOMPilot runs a `do` sub-goal itself for at most this many actions
 RISKY = re.compile(r"\b(buy|pay|purchase|place order|order now|checkout|check out|delete|send|post|"
@@ -411,6 +413,7 @@ class Interpreter:
         self.log: list[str] = []
         self.program: list[Stmt] = []
         self.replaced: dict[int, tuple] = {}           # id(stmt) -> (stmt, the lines that ran instead)
+        self.ran_ok: dict[int, Stmt] = {}              # id(stmt) -> stmt, for lines that ran as written (E37)
         self.acted: list[tuple] = []                   # (url, command, role, label, nth, how) of each action
         self.examples: list[dict] = []                 # executor training examples (memory.log_training)
         self._pages_seen: set[str] = set()
@@ -491,7 +494,9 @@ class Interpreter:
         out = []
         for st in stmts:
             rep = self.replaced.get(id(st))
-            if rep is not None and rep[0] is st and depth < 20:
+            if rep is not None and rep[0] is st and depth < 20 and id(st) not in self.ran_ok:
+                # (a line that failed in one loop round but worked in others keeps its form: the patch was
+                # for that round - E37, bench F3 "Load more")
                 out += self._effective(rep[1], depth + 1)   # a patch / report reply / pick that ran instead
             elif st.body or st.orelse:
                 out.append(replace(st, body=self._effective(st.body, depth),
@@ -504,12 +509,16 @@ class Interpreter:
         """The program with every patch, report reply and pick applied: what to replay next time."""
         return to_text(self._effective(self.program))
 
-    def learn(self, ok: bool, recalled: dict | None = None) -> None:
-        """After the run: ok = verified (or done when nothing can verify). Stores the effective program and,
-        from verified runs, the decisions; a failed run counts against the memory decisions it used."""
+    def learn(self, ok: bool, recalled: dict | None = None, verified: bool = False) -> None:
+        """After the run: ok = the task was done; verified = a check confirmed it (bench check / MCP expect_text),
+        not only the planner's "done" - unverified programs are candidates in the memory (E36). Stores the
+        effective program and, from ok runs, the decisions; a failed run counts against the memory decisions it
+        used. Every typed value is shown to the memory first, so passwords are scrubbed everywhere."""
         if self.memory is None:
             return
-        self.memory.learn_program(self.goal, self.effective_program(), ok, recalled)
+        for url, command, role, label, nth, how in self.acted:
+            self.memory.note_typed(command, label)
+        self.memory.learn_program(self.goal, self.effective_program(), ok, recalled, verified=verified)
         for url, command, role, label, nth, how in self.acted:
             if ok or how == "memory":
                 self.memory.learn_decision(url, command, role, label, nth, ok)
@@ -524,6 +533,8 @@ class Interpreter:
             st = stmts[i]
             try:
                 extra = self._stmt(st, st.ctx)
+                if st.kind in ACTION_KINDS:
+                    self.ran_ok[id(st)] = st                  # E37 (bench F3): it worked at least once as written
             except StepFailed as e:
                 extra = self._patch(stmts, i, str(e))
             if extra:                                     # report/patch lines run next
@@ -542,6 +553,13 @@ class Interpreter:
         if k == "if_found":
             found = any(self._found(a) for a in st.args)        # any of them (E36)
             self.log.append(f'if found {what} -> {"yes" if found else "no"}')
+            if not found:
+                dlg = [e for e in self.env.observe() if getattr(e, "dialog", False)]
+                if dlg:
+                    # E37 (bench F6): a guessed confirm button ("Confirm") must not be skipped silently when the
+                    # dialog's button is named otherwise ("Delete user") - show the planner the dialog
+                    shown = ", ".join(f'"{e.label[:40]}"' for e in dlg[:10])
+                    raise StepFailed(f"{what} is not on the page, but a dialog is open with: {shown}")
             self._block(st.body if found else st.orelse)
             return None
         if k == "if_text":
@@ -590,8 +608,15 @@ class Interpreter:
             return self._act(f"type {st.args[0]} into {st.args[1]}", "TYPE", st.args[0], want_role="input",
                              field=st.args[1])
         if k == "select":
-            return self._act(f"select {st.args[0]} from {st.args[1]}", "SELECT", st.args[0], want_role="select",
-                             field=st.args[1])
+            if not any(e.role == "select" for e in self.env.observe()):
+                return self._select_custom(st.args[0], st.args[1])      # E37 (bench F1)
+            try:
+                return self._act(f"select {st.args[0]} from {st.args[1]}", "SELECT", st.args[0], want_role="select",
+                                 field=st.args[1])
+            except StepFailed as e:
+                if "but this needs a select" not in str(e):
+                    raise
+                return self._select_custom(st.args[0], st.args[1])
         if k in ("click_next", "open_next"):
             return self._next(st)
         if k == "next_result":
@@ -633,6 +658,49 @@ class Interpreter:
                              "(no shared word) - that field may not be on this page")
         self._do_action(el, op, value, press_enter, command, how=f"DOMPilot {r['confidence']:.2f}")
         self.stats["fast"] += 1
+
+    def _select_custom(self, value: str, field: str):
+        """E37 (bench F1): a dropdown that is not a <select> - a combobox trigger + a list of role=option items, as
+        component libraries render them, or an autocomplete input. Open it (or type the value), read the page
+        again, click the option with that label (one that just appeared first)."""
+        norm = lambda s: " ".join(s.lower().split()).strip(" :▾▼")    # noqa: E731
+        r, els = self._decide(f"click {field}")
+        trig = r["element"]
+        if r["status"] != "act":
+            raise StepFailed(f'cannot find the dropdown "{field}" ({r.get("reason", "")})')
+        before = {(e.role, norm(e.label)) for e in els}
+        v = norm(value)
+
+        def option():
+            opts = [e for e in self.env.observe() if norm(e.label) != norm(trig.label)]
+            new = [e for e in opts if (e.role, norm(e.label)) not in before]
+            for group in (new, opts):                        # an option that just appeared first
+                exact = [e for e in group if norm(e.label) == v]
+                starts = [e for e in group if norm(e.label).startswith(v)]
+                contains = [e for e in group if v in norm(e.label)]
+                pick = exact[:1] or (starts if len(starts) == 1 else []) or (contains if len(contains) == 1 else [])
+                if pick:
+                    return pick[0], None
+            return None, ", ".join(f'"{e.label[:30]}"' for e in (new or opts)[:12])
+
+        # open it first (a div combobox is collected as an input too, and clicking a real input only focuses it);
+        # an autocomplete shows its options only after typing
+        self._do_action(trig, "CLICK", "", False, f"click {field}", how="dropdown: open")
+        self.stats["fast"] += 1
+        if hasattr(self.env, "wait"):
+            self.env.wait(250)
+        opt, shown = option()
+        if opt is None and trig.role == "input":
+            self._do_action(trig, "TYPE", value, False, f"type {value} into {field}", how="dropdown: type")
+            self.stats["fast"] += 1
+            if hasattr(self.env, "wait"):
+                self.env.wait(400)
+            opt, shown = option()
+        if opt is None:
+            raise StepFailed(f'opened "{trig.label[:40]}" but no option "{value}" appeared (options: {shown})')
+        self._do_action(opt, "CLICK", "", False, f"select {value} from {field}", how="dropdown: option")
+        self.stats["fast"] += 1
+        return None
 
     def _remembered(self, command: str, want_role=None):
         if self.memory is None:
@@ -768,6 +836,16 @@ class Interpreter:
         self.stats["fast"] += 1
 
     def _found(self, what: str) -> bool:
+        """An element matching `what`, or (E37, bench F3) the page's visible text showing it: product names are
+        often plain text, not elements, and a "no" there sent a loop down the wrong branch."""
+        if self._found_element(what):
+            return True
+        if not hasattr(self.env, "text"):
+            return False
+        norm = lambda x: " ".join(x.lower().split())       # noqa: E731
+        return len(norm(what)) >= 3 and norm(what) in norm(self.env.text())
+
+    def _found_element(self, what: str) -> bool:
         # same rule as a normal action: the best element plus its exact duplicates (a list of
         # identical "level 7" links is still "found"); an even spread over the page is not
         # RESEARCH E16: the calibrated confidence said "found" on 37% of pages where the thing
@@ -847,6 +925,11 @@ class Interpreter:
                 raise Stop(f'stopped before pressing "{el.label}" again: this run already created '
                            "something with it - put one-time steps before the loop")
             self.committed.add(key)
+        if op in ("TYPE", "SELECT"):
+            # E37 (bench F5): new input on this page re-arms its submit buttons - trying a second coupon after the
+            # first was rejected is not "the same submit again"
+            here = self.env.url.split("#")[0].split("?")[0]
+            self.committed = {c for c in self.committed if c[0] != here}
         result = {"element": el, "op": op, "value": value, "command": command}
         url = self.env.url
         page_els = self.env.observe()

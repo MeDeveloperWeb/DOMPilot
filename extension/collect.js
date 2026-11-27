@@ -31,7 +31,11 @@ globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a
   // a frame too small to see (ads, trackers, hidden iframes) has nothing to click
   if (window !== window.top && (innerWidth < 150 || innerHeight < 100)) return [];
   if (globalThis.__dompilotWake()) await new Promise((r) => setTimeout(r, 120));
-  const SELECTOR = 'a[href], button, input, select, textarea, [role="button"], [role="link"], [role="textbox"], [role="combobox"], [role="checkbox"], [onclick], [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
+  const SELECTOR = 'a[href], button, input, select, textarea, [role="button"], [role="link"], [role="textbox"], [role="combobox"], [role="checkbox"], [onclick], [contenteditable="true"], [tabindex]:not([tabindex="-1"]), ' +
+    // E37 (bench F1): widget items of component libraries - dropdown options, menu items, tabs, switches - are
+    // often tabindex=-1 divs that only these roles reveal
+    '[role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="tab"], ' +
+    '[role="radio"], [role="switch"], [role="treeitem"]';
 
   function visible(el) {
     const style = getComputedStyle(el);
@@ -57,6 +61,8 @@ globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a
     const r = el.getAttribute('role');
     if (r === 'textbox' || r === 'combobox') return 'input';
     if (r === 'link') return 'link';
+    if (r === 'checkbox' || r === 'switch' || r === 'menuitemcheckbox') return 'checkbox';
+    if (r === 'radio' || r === 'menuitemradio') return 'radio';
     return 'button';
   }
 
@@ -177,18 +183,28 @@ globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a
   document.querySelectorAll('[data-dompilot]').forEach(e => e.removeAttribute('data-dompilot'));
   const out = [];
   const seen = new Set();
+  const DIALOG = '[role="dialog"], [role="alertdialog"], dialog[open], [aria-modal="true"]';
   for (const el of document.querySelectorAll(SELECTOR)) {
-    if (seen.has(el) || !visible(el)) continue;
+    // E37 (bench F4): a radio / checkbox hidden by CSS (sr-only "radio cards", styled switches) is clicked through
+    // its visible label - the label gets the stamp
+    let target = el;
+    if (!visible(el) && el.tagName === 'INPUT' && /^(radio|checkbox)$/i.test(el.type || '')) {
+      const lab = el.closest('label') || (el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
+      if (lab && visible(lab)) target = lab;
+    }
+    if (seen.has(target) || !visible(target)) continue;
     const r = role(el);
     if (!r) continue;
     const l = label(el);
     if (!l) continue;              // unlabeled elements are useless to the model
     seen.add(el);
+    seen.add(target);
     const id = String(start + out.length);
-    el.setAttribute('data-dompilot', id);                    // stable handle for later
+    target.setAttribute('data-dompilot', id);                // stable handle for later
     out.push({ role: r, label: l.slice(0, 80), selector: `[data-dompilot="${id}"]`,
                href: typeof el.href === 'string' ? el.href : '',      // SVG links have an object here
-               path: path(el) });
+               path: path(target),
+               dialog: !!target.closest(DIALOG) });              // E37 (bench F6): inside an open dialog
   }
   return out;
 };

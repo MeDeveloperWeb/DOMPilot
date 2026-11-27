@@ -32,6 +32,7 @@ class Element:
     href: str = "" # link target; two same-label links to one href are the same choice (Phase 5)
     path: str = "" # tag.class path of its last 6 ancestors; items of one list share it (Phase 8)
     frame: str = "" # URL of the frame it lives in ("" = the page itself); players are iframes (E31)
+    dialog: bool = False  # inside an open dialog / modal (E37: a guessed `if found` must not skip past it)
 
 
 # JavaScript that runs INSIDE the page. It walks the DOM, keeps only visible
@@ -60,7 +61,7 @@ def extract(page: Page) -> list[Element]:
         except Exception:
             continue
     return [Element(index=i, role=r["role"], label=r["label"], selector=r["selector"], href=r.get("href", ""),
-                    path=r.get("path", ""), frame=url)
+                    path=r.get("path", ""), frame=url, dialog=bool(r.get("dialog", False)))
             for i, (r, url) in enumerate(raw)]
 
 

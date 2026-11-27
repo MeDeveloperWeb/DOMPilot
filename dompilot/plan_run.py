@@ -42,6 +42,10 @@ Rules:
   report only when the next steps cannot even be guessed without reading the page (rare).
 - Do exactly what the goal asks, no more: "search for X" ends after the search; open a result only
   when the goal says so.
+- Use `if found` only for things that may or may not be there (a cookie banner, a pop-up, "already logged
+  in"). A step that must happen - the button in a confirm dialog, Next / Continue, Save - is a plain line: a
+  wrong guess there is fixed for you, but inside `if found` a wrong guess is silently skipped.
+- For ANY dropdown (also ones that are not real <select> menus) write select "<option>" from "<dropdown label>".
 - Use loops instead of repeating lines. Use open next / click next to go through results.
 - One-time steps (create a playlist or list, log in, open a menu once) go BEFORE the loop. A do inside
   a loop must be the same small step every round (e.g. do "save this video to playlist X"), because
@@ -280,7 +284,7 @@ def run_task(url, goal, show=False, program=None, allow_irreversible=False, max_
             # learn only from a run that did the task: verified when a check exists, else "done"
             ok = (result["verified"] and result["status"] in ("done", "finished")) if verify is not None \
                 else result["status"] == "done"
-            it.learn(bool(ok), recalled)
+            it.learn(bool(ok), recalled, verified=bool(verify is not None and result["verified"]))
             result["memory"] = {"recalled": recalled["goal"] if recalled else None, **site.stats()}
         if screenshot:
             page.screenshot(path=screenshot)
