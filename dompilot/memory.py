@@ -357,6 +357,116 @@ def fill_template(goal: str, goal_re: str, prog_t: str, kinds: list[str]) -> str
     return out
 
 
+# ----------------------------------------------------------------------------- fuzzy recall (E38, bench F2)
+# Paraphrased goals ("show me the Clothing category" after "open the Bags category") miss the exact template. They
+# may still reuse it when the words line up: the slots are the parts that differ, and every OTHER difference is a
+# filler word or a synonym from this short list - so "remove the Red Lamp" can never reuse "add the {0} to the cart".
+SYNONYMS = {"show": "open", "view": "open", "display": "open", "visit": "open", "go": "open", "navigate": "open",
+            "launch": "open", "browse": "open", "sign": "log", "signin": "login", "put": "add", "place": "add",
+            "find": "search", "look": "search", "lookup": "search", "choose": "select", "pick": "select",
+            "set": "change", "switch": "change", "turn": "change", "make": "change", "enter": "type", "fill": "type",
+            "press": "click", "tap": "click", "hit": "click", "buy": "purchase", "page": "section", "tab": "section",
+            "area": "section", "panel": "section"}
+FILLER = {"please", "now", "then", "also", "just", "me", "my", "i", "want", "would", "like", "can", "you", "could",
+          "for", "up", "out", "over", "into", "onto", "using", "via", "as", "by", "so", "that", "this", "its", "your",
+          "our", "some", "any"}
+PUNCT = ",.;:!?\"'()[]"
+
+
+def _tokens(text: str) -> list[str]:
+    return [t.strip(PUNCT) for t in text.split() if t.strip(PUNCT)]
+
+
+def _canon(w: str) -> str:
+    w = w.lower()
+    return SYNONYMS.get(w, w)
+
+
+def _quiet(w: str) -> bool:
+    w = w.lower()
+    return w in STOP or w in FILLER
+
+
+def _template_tokens(item: dict) -> list[str] | None:
+    """The item's goal as tokens with its slots as "{n}" (a secret's copies are all the same "{n}")."""
+    toks = [t.lower() for t in _tokens(item.get("goal_norm", ""))]
+    for n, kind in enumerate(item.get("kinds") or []):
+        ph = "{" + str(n) + "}"
+        if kind.startswith("text:"):
+            vt = [t.lower() for t in _tokens(kind[5:])]
+            at = next((i for i in range(len(toks) - len(vt) + 1) if toks[i:i + len(vt)] == vt), None)
+            if not vt or at is None:
+                return None
+            toks[at:at + len(vt)] = [ph]
+        elif kind.startswith("secret:"):
+            idx = [i for i, t in enumerate(toks) if t == "***"]
+            if not idx:
+                return None
+            for i in idx:
+                toks[i] = ph
+        elif kind.startswith("num:"):
+            at = next((i for i, t in enumerate(toks) if _num(t) == int(kind[4:])), None)
+            if at is None:
+                return None
+            toks[at] = ph
+    return toks
+
+
+def fuzzy_fill(goal: str, item: dict) -> str | None:
+    """Fill the item's program template from a PARAPHRASED goal, or None when the alignment is not clean."""
+    import difflib
+    kinds = item.get("kinds") or []
+    T = _template_tokens(item)
+    if not kinds or T is None:
+        return None
+    G = _tokens(goal)
+    g = [t.lower() for t in G]
+    content = [t for t in T if not t.startswith("{") and not _quiet(t)]
+    matched, values = 0, {}
+    sm = difflib.SequenceMatcher(None, T, g, autojunk=False)
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            matched += sum(1 for t in T[i1:i2] if not t.startswith("{") and not _quiet(t))
+            continue
+        phs = [t for t in T[i1:i2] if t.startswith("{")]
+        lits = [t for t in T[i1:i2] if not t.startswith("{")]
+        if len(set(phs)) > 1:
+            return None                                       # two slots in one changed region: ambiguous
+        seg = list(range(j1, j2))
+        extra = seg
+        if phs:
+            lit_c = {_canon(t) for t in lits}
+            a, b = 0, len(seg)                                # the value: the region minus filler / synonyms at its edges
+            while a < b and (_quiet(g[seg[a]]) or _canon(g[seg[a]]) in lit_c):
+                a += 1
+            while b > a and (_quiet(g[seg[b - 1]]) or _canon(g[seg[b - 1]]) in lit_c):
+                b -= 1
+            if a == b:
+                return None
+            val = " ".join(G[k] for k in seg[a:b])
+            n = int(phs[0][1:-1])
+            if values.get(n, val) != val:
+                return None                                   # a repeated secret must be the same value
+            values[n] = val
+            extra = seg[:a] + seg[b:]
+        if sorted(_canon(t) for t in lits if not _quiet(t)) != sorted(_canon(g[k]) for k in extra if not _quiet(g[k])):
+            return None                                       # a real difference ("add" vs "remove")
+    if len(values) != len(kinds) or (content and matched < max(1, (len(content) + 1) // 2)):
+        return None
+    out = item["program_t"]
+    for n, kind in enumerate(kinds):
+        val = values[n]
+        if kind.startswith("num:"):
+            num = _num(val)
+            if num is None:
+                return None
+            val = str(num)
+        elif not _slot_fits(val, kind.split(":", 1)[1]):
+            return None
+        out = out.replace("{" + str(n) + "}", val)
+    return out
+
+
 def _ckey(command: str) -> str:
     """A command without the value it types or selects: "type demo123 into Password" -> "type|password".
     E36: no secrets in keys, and every value typed into one field shares one decision."""
@@ -546,6 +656,13 @@ class SiteMemory:
                 rank = 1
             if prog is not None:
                 fits.append((rank, item, prog))
+        if not fits:
+            # E38 (bench F2): no exact repeat and no template regex fits - a paraphrase may still line up
+            for item in self.programs:
+                if self._trusted(item) and item.get("kinds"):
+                    prog = fuzzy_fill(goal, item)
+                    if prog is not None:
+                        fits.append((0, item, prog))
         if any(item.get("verified") for _, item, _ in fits):
             fits = [f for f in fits if self._strong(f[1])]
         if not fits:

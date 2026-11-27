@@ -431,3 +431,31 @@ def test_password_like_url_parameters_are_masked_in_fragments_and_training_rows(
           "elements": [["button", "Done"]], "target": 0, "history": []}
     m.log_training("finish", [ex])
     assert "BBB222" not in (tmp_path / "_training.jsonl").read_text(encoding="utf-8")
+
+
+# ----------------------------------------------------------------------------- fuzzy recall (E38, bench F2)
+
+def _learned(tmp_path, goal, program):
+    m = mem.SiteMemory("shop.test", folder=tmp_path)
+    m.learn_program(goal, program, ok=True, verified=True)
+    return m
+
+
+def test_paraphrase_reuses_the_template(tmp_path):
+    m = _learned(tmp_path, "open the Bags category", 'click "Bags"')
+    assert m.recall("show me the Clothing category")[0] == 'click "Clothing"'
+    assert m.recall("view the Home & Kitchen category")[0] == 'click "Home & Kitchen"'
+
+
+def test_login_paraphrase_fills_both_slots(tmp_path):
+    m = _learned(tmp_path, "log in with admin@acme.test and password Admin@123",
+                 'type "admin@acme.test" into "Work email"\ntype "Admin@123" into "Password"\nclick "Sign in"')
+    prog, _ = m.recall("sign in as support@acme.test, password Support@123")
+    assert 'type "support@acme.test" into "Work email"' in prog and 'type "Support@123" into "Password"' in prog
+
+
+def test_a_different_verb_never_reuses(tmp_path):
+    m = _learned(tmp_path, "add the Red Lamp to the cart", 'click "Add to cart" near "Red Lamp"')
+    assert m.recall("remove the Red Lamp from the cart") is None
+    assert m.recall("go to Home & Kitchen") is None
+    assert m.recall("add the red lamp and the blue mug to the cart") is None        # a list is not one value
