@@ -76,17 +76,71 @@ globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a
       clean(el.getAttribute('alt')),
     ];
     // label[for=id] for inputs
-    if (el.id) {
-      const lab = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-      if (lab) candidates.unshift(clean(lab.innerText));
-    }
+    const lab = el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+    if (lab) candidates.unshift(clean(lab.innerText));
     // <label>Customer name: <input></label>  (label wrapped around the input)
     const wrap = el.parentElement && el.parentElement.closest('label');
     if (wrap && !clean(el.innerText)) candidates.unshift(clean(wrap.innerText));
     // images inside links/buttons
     const img = el.querySelector('img[alt]');
     if (img) candidates.push(clean(img.getAttribute('alt')));
-    return candidates.find(c => c.length > 0) || '';
+    const found = candidates.find(c => c.length > 0) || '';
+    // RESEARCH E36: visible text that is empty or only digits/symbols ("1", "99+", a close or menu glyph) names
+    // nothing: the saucedemo cart link read "1" (its badge) or was dropped when empty, and "open shopping cart"
+    // went to Laya, which picked Login / Add to cart. Real words in the text: the label is unchanged.
+    const text = clean(el.innerText);
+    if (text && !/^[^\p{L}]{1,3}$/u.test(text)) return found;
+    if (!text) return found || codeName(el);
+    const svgTitle = el.querySelector('svg title');
+    const named = [lab && lab.innerText, el.getAttribute('placeholder'), el.getAttribute('aria-label'),
+                   el.getAttribute('title'), el.getAttribute('alt'), img && img.getAttribute('alt'),
+                   svgTitle && svgTitle.textContent].map(clean).find(c => c);
+    const count = /\d/.test(text) ? text.replace(/^\((.+)\)$/, '$1') : '';
+    if (named) return count && !named.includes(count) ? `${named} (${count})` : named;
+    // a pager's "2" is the link's own text, not a badge in a child: it names itself
+    if (count && [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return found;
+    const code = codeName(el);
+    return code ? `${code} (${count || text})` : found;   // keep the symbol: "qty plus (+)" vs "qty minus (-)"
+  }
+
+  // The words a developer gave an unnamed icon control (E36): data-test, id, name, its classes, its icon's
+  // classes, then the link's last path part. "shopping_cart_link" -> "shopping cart", "fa fa-trash" -> "trash".
+  // Utility classes (Tailwind, Bootstrap), hashes (css-1x2y3z) and words like btn/icon/link name nothing.
+  const GENERIC = new Set(['link', 'links', 'btn', 'button', 'buttons', 'icon', 'icons', 'ico', 'svg', 'img',
+    'image', 'wrapper', 'wrap', 'container', 'inner', 'outer', 'item', 'element', 'component', 'root', 'base',
+    'react', 'css', 'jsx', 'lucide', 'material', 'symbols', 'outlined', 'filled', 'rounded', 'glyphicon', 'fas',
+    'far', 'fab', 'mdi', 'ion', 'ios', 'primary', 'secondary', 'default', 'small', 'large', 'active', 'selected',
+    'disabled', 'badge', 'count', 'nav']);
+  const UTILITY = new RegExp('^(p[xytblrse]?|m[xytblrse]?|w|h|size|min|max|text|bg|border|rounded|flex|grid|items|'
+    + 'justify|content|self|place|gap|space|shadow|font|leading|tracking|transition|duration|ease|delay|animate|inline|'
+    + 'block|hidden|absolute|relative|fixed|sticky|static|top|left|right|bottom|inset|z|overflow|cursor|select|opacity|'
+    + 'ring|outline|sr|d|col|row|align|float|order|visible|invisible|pointer|transform|scale|rotate|translate|fill|'
+    + 'stroke|object|aspect|shrink|grow|basis|truncate|whitespace|underline|uppercase|group|peer|dark)(-|$)');
+
+  function codeWords(s) {
+    const out = [];
+    for (let w of (s || '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/)) {
+      w = w.replace(/\d+$/, '');                                  // "cart3" -> "cart"; "1x2y3z" stays out
+      if (w.length > 2 && !/\d/.test(w) && !GENERIC.has(w) && !out.includes(w)) out.push(w);
+    }
+    return out.slice(0, 4).join(' ');
+  }
+
+  function codeName(el) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 100 || r.height > 100) return '';       // an icon is small; a big empty box is a card/overlay
+    const classes = (n) => (n ? [...n.classList] : []).filter(c => !/[:[]/.test(c) && !UTILITY.test(c));
+    const raw = el.getAttribute('href') || '';
+    const path = raw && !/^(#|javascript:)/i.test(raw) && typeof el.pathname === 'string'
+      ? (el.pathname.split('/').filter(Boolean).pop() || '').replace(/\.\w+$/, '') : '';
+    const sources = [...['data-test', 'data-testid', 'data-test-id', 'data-cy', 'data-qa'].map(a => el.getAttribute(a)),
+                     el.id, el.getAttribute('name'), ...classes(el),
+                     ...classes(el.querySelector('svg[class], i[class], span[class*="icon"]')), path];
+    for (const s of sources) {
+      const w = codeWords(s);
+      if (w) return w;
+    }
+    return '';
   }
 
   // Where the element sits in the page: tag + first class for its last 6 ancestors, no
