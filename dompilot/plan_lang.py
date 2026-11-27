@@ -422,6 +422,7 @@ class Interpreter:
         self.ran_ok: dict[int, Stmt] = {}              # id(stmt) -> stmt, for lines that ran as written (E37)
         self._text_before: str | None = None           # page text before the last action (E37 done-check)
         self._done_warned: set[str] = set()
+        self._revealed: set[tuple] = set()             # (url, target) hover reveals tried (E38)
         self.acted: list[tuple] = []                   # (url, command, role, label, nth, how) of each action
         self.examples: list[dict] = []                 # executor training examples (memory.log_training)
         self._pages_seen: set[str] = set()
@@ -667,6 +668,8 @@ class Interpreter:
             self.stats["memory_hits"] += 1
             return
         r, els = self._decide(command)
+        if (r["status"] != "act" or r.get("mismatch")) and self._reveal(field or re.sub(r"^\s*\S+\s+", "", command)):
+            r, els = self._decide(command)                # E38: it was a hover menu - read again after hovering
         el = r["element"]
         if r["status"] != "act":
             raise StepFailed(f'DOMPilot is unsure ({r["reason"]}, confidence {r["confidence"]:.2f})')
@@ -762,6 +765,16 @@ class Interpreter:
         self._do_action(opt, "CLICK", "", False, f"select {value} from {field}", how="dropdown: option")
         self.stats["fast"] += 1
         return None
+
+    def _reveal(self, target: str) -> bool:
+        """Ask the browser to show a hover-only element named `target` (once per target and page)."""
+        if not hasattr(self.env, "reveal") or not target.strip():
+            return False
+        key = (self.env.url, target.strip().lower())
+        if key in self._revealed:
+            return False
+        self._revealed.add(key)
+        return bool(self.env.reveal(target.strip()))
 
     def _remembered(self, command: str, want_role=None):
         if self.memory is None:

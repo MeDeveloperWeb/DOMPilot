@@ -643,3 +643,19 @@ def test_a_patch_is_told_about_a_fresh_form_error():
     planner = FakePlanner(patch=['done "gave up"', 'done "gave up"'])
     make(env, planner).run('click "Continue"\nclick "Pro plan"\ndone "x"')
     assert "This field is required" in planner.calls[0][1]["error"]
+
+
+def test_a_line_retries_once_after_the_env_reveals_a_hover_menu():
+    class HoverEnv(ActEnv):
+        revealed = []
+
+        def reveal(self, text):
+            self.revealed.append(text)
+            self.url = self.title = "open"
+            return True
+    pages = {"profile": [("img", "Profile picture", ""), ("button", "Save", "")],
+             "open": [("img", "Profile picture", ""), ("button", "Remove photo", ""), ("button", "Save", "")]}
+    env = HoverEnv(pages, "profile")
+    res = make(env, allow_irreversible=True).run('click "Remove photo"\ndone "removed"')
+    assert env.revealed == ["Remove photo"] and env.actions == [("CLICK", "Remove photo", "", False)]
+    assert res["stats"]["llm_calls"] == 0

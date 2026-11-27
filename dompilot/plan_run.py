@@ -206,6 +206,24 @@ class PlaywrightEnv:
         except Exception:
             return ""
 
+    def reveal(self, text: str) -> bool:
+        """E38: a hover menu - an element named `text` exists but is hidden until the mouse is over its container
+        ("Remove photo" on a profile picture). Hover the container and read the page again. True if it did."""
+        js = ("(t) => { const n = (s) => (s || '').toLowerCase().replace(/\\s+/g, ' ').trim(); const h = globalThis.__dompilotHidden || [];"
+              " const x = h.find((e) => n(e.label) === n(t)) || h.find((e) => n(e.label).includes(n(t)) && n(t).length > 2);"
+              " return x ? x.anchor : null; }")
+        try:
+            self.observe()                                   # the hidden list belongs to the latest read
+            sel = self.page.evaluate(js, text)
+            if not sel:
+                return False
+            self.page.locator(sel).first.hover(timeout=3000)
+            self.page.wait_for_timeout(250)
+        except Exception:
+            return False
+        self._cache = None
+        return True
+
     def nearest(self, anchor: str, candidates):
         """`click X near "<text>"` when the text is not an element (E32): the candidate that shares
         the deepest DOM ancestor with the visible text (same card / row), then the closest on screen."""

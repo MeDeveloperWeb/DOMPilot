@@ -93,3 +93,25 @@ def test_shadow_dom_elements_are_read_and_usable(page):
         assert pg.evaluate(f"([i]) => {{ {act}; return actInPage(i, 'CLICK', '', false); }}", [idx])["ok"]
         assert pg.evaluate("document.body.dataset.made") == "ci-bot"
         pg.close()
+
+
+HOVER = """<html><head><style>.wrap { width: 220px; height: 120px; background: #ddd; } .wrap .menu { display: none; }
+.wrap:hover .menu { display: flex; }</style></head><body>
+<div class="wrap"><img alt="Profile picture" width="100" height="100">
+  <div class="menu"><button onclick="document.body.dataset.removed = 'yes'">Remove photo</button></div></div>
+<button>Save</button></body></html>"""
+
+
+def test_hover_menu_is_revealed_by_hovering_its_container(page):
+    from plan_run import PlaywrightEnv
+    pg = page.context.browser.new_page()
+    pg.set_content(HOVER)
+    env = PlaywrightEnv(pg, rt=None)
+    assert by_label(env.observe(), "Remove photo") is None              # hidden until the mouse is over it
+    assert env.reveal("Remove photo") is True
+    el = by_label(env.observe(), "Remove photo")
+    assert el is not None
+    locate(pg, el).click(timeout=3000)
+    assert pg.evaluate("document.body.dataset.removed") == "yes"
+    assert env.reveal("Delete everything") is False                       # nothing hidden by that name
+    pg.close()

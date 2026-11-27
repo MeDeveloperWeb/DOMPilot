@@ -192,6 +192,9 @@ globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a
   const ROOTS = roots();
   const deepAll = (sel) => ROOTS.flatMap((r) => Array.from(r.querySelectorAll(sel)));
   deepAll('[data-dompilot]').forEach(e => e.removeAttribute('data-dompilot'));
+  deepAll('[data-dompilot-hover]').forEach(e => e.removeAttribute('data-dompilot-hover'));
+  const hidden = [];
+  globalThis.__dompilotHidden = hidden;      // read by plan_run.PlaywrightEnv.reveal (E38)
   const out = [];
   const seen = new Set();
   const DIALOG = '[role="dialog"], [role="alertdialog"], dialog[open], [aria-modal="true"]';
@@ -203,7 +206,22 @@ globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a
       const lab = el.closest('label') || (el.id ? el.getRootNode().querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
       if (lab && visible(lab)) target = lab;
     }
-    if (seen.has(target) || !visible(target)) continue;
+    if (!visible(target)) {
+      // E38: an actionable hidden by a display:none ancestor may be a hover menu ("Remove photo" shows on
+      // .avatar-wrap:hover): remember it with its nearest visible ancestor, the thing to hover over
+      if (hidden.length < 60 && role(el) && (getComputedStyle(el).display !== 'none' || el.parentElement)) {
+        let a = el.parentElement;
+        while (a && a !== document.body && !visible(a)) a = a.parentElement || (a.getRootNode() && a.getRootNode().host) || null;
+        const hl = label(el);
+        if (a && a !== document.body && hl) {
+          const hid = String(hidden.length);
+          a.setAttribute('data-dompilot-hover', hid);
+          hidden.push({ label: hl.slice(0, 80), role: role(el), anchor: `[data-dompilot-hover="${hid}"]` });
+        }
+      }
+      continue;
+    }
+    if (seen.has(target)) continue;
     const r = role(el);
     if (!r) continue;
     const l = label(el);
