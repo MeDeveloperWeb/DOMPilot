@@ -514,14 +514,17 @@ class ActEnv(FakeEnv):
     """FakeEnv whose TYPE actions can change the page (an autocomplete showing suggestions) and whose
     elements can be inside a dialog, and with optional visible text."""
 
-    def __init__(self, *a, on_type=None, dialog=(), text="", **kw):
+    def __init__(self, *a, on_type=None, dialog=(), modal=None, text="", **kw):
         super().__init__(*a, **kw)
         self.on_type, self.dialog_labels, self._text = on_type or {}, set(dialog), text
+        # E39: labels inside a MODAL dialog; None = the collector gave no modal flag (any dialog counts as on top)
+        self.modal_labels = None if modal is None else set(modal)
 
     def observe(self):
         els = super().observe()
         for e in els:
             e.dialog = e.label in self.dialog_labels
+            e.modal = None if self.modal_labels is None else e.label in self.modal_labels
         return els
 
     def act(self, result, press_enter=False):
@@ -598,8 +601,9 @@ def test_if_found_no_while_a_dialog_is_open_asks_the_planner():
 def test_a_guessed_error_check_that_misses_the_real_error_asks_the_planner():
     # E37 F7: the planner guessed "Invalid coupon"; the page says "This coupon has expired"
     class CouponEnv(ActEnv):
-        def text(self):
-            return "Cart  Subtotal Rs 2,398  This coupon has expired.  Apply" if self.actions else "Cart"
+        def text(self):          # the message appears when Apply is pressed (E39: only text new since the last action counts)
+            return ("Cart  Subtotal Rs 2,398  This coupon has expired.  Apply" if any(a[1] == "Apply" for a in self.actions)
+                    else "Cart")
     env = CouponEnv({"cart": [("input", "Promo code", ""), ("button", "Apply", "")]}, "cart")
     planner = FakePlanner(patch=['type "FLAT200" into "Promo code"\nclick "Apply"'])
     res = make(env, planner).run('type "WELCOME20" into "Promo code"\nclick "Apply"\nif found "Invalid coupon":\n'
