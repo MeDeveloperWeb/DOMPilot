@@ -563,6 +563,16 @@ Hypotheses for run 5 (E18):
 - **Lesson:** a feature that passes its own unit tests is not done - every one of these had tests; the adversarial reviewers found the scenarios the tests did not cover. Also: the E38 public run in progress measures the defective version (e.g. YouTube warm replays paid 1 patch call from false error checks).
 - **Action:** three fix groups (interpreter / memory / collector) in separate clones, each re-reviewed adversarially before merging; then the local and public suites are re-run (E40).
 
+
+### E40 — Re-run after the E39 fixes (hypothesis before measuring)
+- **Merged:** E39 fix groups G1 (interpreter, 14 findings + re-review fixes), G2 (memory, 8), G3 (collector, 8 + a `modal` flag): 402 tests.
+- **H40 (localhost, same 35 tasks, paired with e37_local):** verified not lower than E37 (108/140) and LLM calls/run lower (the false error checks are gone); no new false "done".
+
+### E41 — Root causes of the 24 failing public tasks (analysis, 2026-11-28)
+- **Method:** 3 read-only agents, each with one headless browser on the live sites, read every failed run's log + the task check/reference (`research_notes/autopilot/public_failure_analysis.json`, 36 entries).
+- **By layer:** page reading 16 (rich-text editors shown as buttons; calendar day cells `role=gridcell` with roving tabindex; fields named by aria-labelledby / a broken `label for` / a fieldset legend; the value attribute used as a name; JS-click spans with only `cursor:pointer` - animekai's Sub/Dub switch; sortable table headers; tree toggles; no checked/selected state; `<select>` options; nav chrome), interpreter 8 (patches never see earlier failed attempts; a setup-only patch ends without typing the value -> false done; `open next result` twice without going back; nested `do` patches; hover reveal missing for `near`/`next`; no `check`/`uncheck`; `open` ticking a filter checkbox), executor/action 6 (typing not verified - an overlay cleared the field -> false done; "Episode 250" clicked "Episode 130" - numbers must match; click timeouts without a reason; pop-under ads swallowing the first click), checks too strict 3 (YouTube's Shorts shelf counts as "a video" for a person).
+- **Action:** E41 fix workflow (3 groups in own clones, re-reviewed): collector (P1), interpreter + planner (P2), runtime + actions (P3).
+
 ---
 
 ## 6. Threats to validity (things that could make our numbers wrong)
