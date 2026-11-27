@@ -467,3 +467,168 @@ def test_a_number_inside_a_value_is_the_slot(tmp_path):
                  'search "Solo Leveling"\nopen "Solo Leveling"\nopen "Episode 5"')
     prog, _ = m.recall("open death note episode 12")
     assert prog == 'search "death note"\nopen "death note"\nopen "Episode 12"'
+
+
+# ----------------------------------------------------------------------------- E39 review fixes (fuzzy recall, slots)
+SAUCE_LOGIN = 'type "standard_user" into "Username"\ntype "secret_sauce" into "Password"\nclick "Login"\ndone "logged in"'
+ACME_LOGIN = 'type "admin@acme.test" into "Email"\ntype "Admin@123" into "Password"\nclick "Log in"'
+ACME_SIGNUP = 'click "Create account"\ntype "admin@acme.test" into "Email"\ntype "Admin@123" into "Password"\n' \
+              'click "Register"'
+
+
+def test_sign_up_log_out_and_sign_out_never_reuse_a_log_in_template(tmp_path):
+    # review E39 #4: "sign" = "log", and "up" / "out" / "in" were filler, so sign up replayed the log-in program
+    m = _learned(tmp_path, "log in as standard_user with password secret_sauce", SAUCE_LOGIN)
+    item = m.programs[0]
+    for goal in ("sign up as newuser with password hunter22", "log out as bob with password x1",
+                 "sign out as bob with password x1"):
+        assert mem.fuzzy_fill(goal, item) is None, goal
+        assert m.recall(goal) is None, goal
+    m2 = _learned(tmp_path / "acme", "log in with email admin@acme.test and password Admin@123", ACME_LOGIN)
+    assert m2.programs[0]["kinds"] == ["text:admin@acme.test", "secret:*"]
+    assert m2.recall("sign up with email new@x.dev and password Hunter#22") is None
+    assert m2.recall("log out with email a@b.c and password z") is None
+    # the paraphrase the feature was built for (bench admin-login) still fits
+    prog, _ = m.recall("sign in as bob with password x1")
+    assert 'type "bob" into "Username"' in prog and 'type "x1" into "Password"' in prog
+
+
+def test_a_sign_up_template_is_not_replayed_for_sign_in_log_in_or_log_out(tmp_path):
+    # review E39 #17 / #9: the registration program came back for "sign in", "log in" and "log out"
+    m = _learned(tmp_path, "sign up with admin@acme.test and password Admin@123", ACME_SIGNUP)
+    for goal in ("sign in with bob@x.test and password Bob@123", "log in with bob@x.test and password Bob@123",
+                 "log out with bob@x.test and password Bob@123"):
+        assert m.recall(goal) is None, goal
+    # with both templates stored, "sign in" gets the log-in program, not the newer sign-up one
+    m.learn_program("log in with admin@acme.test and password Admin@123", ACME_LOGIN, ok=True, verified=True)
+    m.programs[0]["last"] = m.programs[1]["last"] + 1                      # the sign-up item is the most recent
+    prog, _ = m.recall("sign in with bob@x.test and password Bob@123")
+    assert 'click "Log in"' in prog and "Register" not in prog
+
+
+def test_opposite_particles_never_reuse_each_others_program(tmp_path):
+    # review E39 #9 / #17: in/out, to/from, on/off carry the meaning - also for verified items
+    cases = [("check in the guest Alice Smith", 'click "Check in" near "Alice Smith"', "check out the guest Bob Jones"),
+             ("move the Report file to trash", 'click "Move to trash" near "Report"', "move the Report file out of trash"),
+             ("move the Blue Mug to the wishlist", 'click "Move to wishlist" near "Blue Mug"',
+              "move the Red Lamp from the wishlist"),
+             ("log in to the Acme workspace", 'click "Log in"\nclick "Acme"', "log out of the Beta workspace"),
+             ("opt in to the Weekly digest emails", 'click "opt" near "Weekly digest"',
+              "opt out of the Monthly news emails"),
+             ("turn on dark mode", 'click "dark mode"\nclick "Save"', "turn off dark mode"),
+             ("turn dark mode on", 'click "dark mode"\nclick "Save"', "turn off dark mode")]
+    for n, (goal, prog, opposite) in enumerate(cases):
+        m = _learned(tmp_path / str(n), goal, prog)
+        assert m.programs[0]["kinds"], goal                                   # it is a template
+        assert m.recall(opposite) is None, (goal, opposite)
+
+
+def test_fuzzy_recall_needs_a_strong_item(tmp_path):
+    # review E39 #9: one unchecked "done" (a candidate, 1 win) must not be paraphrase-matched
+    m = mem.SiteMemory("shop.test", folder=tmp_path)
+    m.learn_program("open the Bags category", 'click "Bags"', ok=True)
+    assert m.recall("open the Shoes category")[0] == 'click "Shoes"'         # its own template: as before
+    assert m.recall("show me the Clothing category") is None
+    m.learn_program("open the Bags category", 'click "Bags"', ok=True)       # 2 wins, no fail: strong
+    assert m.recall("show me the Clothing category")[0] == 'click "Clothing"'
+
+
+def test_negations_and_exclusions_never_enter_a_slot(tmp_path):
+    # review E39 #16 (exact and fuzzy): "do not archive" became the slot value -> the Archive button was clicked
+    goal_re, prog_t, kinds = mem.make_template("archive the Budget thread", 'click "Archive" near "Budget"')
+    assert kinds == ["text:Archive", "text:Budget"]
+    for g in ("do not archive the Budget thread", "don't archive the Budget thread", "never archive the Budget thread"):
+        assert mem.fill_template(g, goal_re, prog_t, kinds) is None, g
+    assert mem.fill_template("mute the Budget thread", goal_re, prog_t, kinds) == 'click "mute" near "Budget"'
+    m = _learned(tmp_path / "a", "archive the Budget thread", 'click "Archive" near "Budget"')
+    for g in ("do not archive the Budget thread", "please never archive the budget thread now",
+              "do not archive the Budget thread for me"):
+        assert m.recall(g) is None, g
+    # review E39 #10: "everything except X" / "all but X" / "no X" - the opposite item
+    m = _learned(tmp_path / "b", "remove the Red Lamp from the cart", 'click "Remove" near "Red Lamp"')
+    for g in ("remove everything except Red Lamp from the cart", "remove all but Red Lamp from the cart",
+              "remove the items except Red Lamp from the cart", "remove anything without Red Lamp from the cart"):
+        assert m.recall(g) is None, g
+    assert m.recall("remove the Blue Mug from the cart")[0] == 'click "Remove" near "Blue Mug"'
+    m = _learned(tmp_path / "c", "add the Red Lamp to the cart", 'click "Add to cart" near "Red Lamp"')
+    for g in ("add everything except Red Lamp to the cart", "add no Red Lamp to the cart"):
+        assert m.recall(g) is None, g
+    # an original value that has the word may be replaced by another one that has it
+    assert mem._slot_fits("No Country for Old Men", "No Time to Die")
+    assert not mem._slot_fits("do not archive", "Archive")
+    # a word that IS the whole value is an option's label ("Never", "No", "On"), not a modifier of the action
+    assert mem._slot_fits("Never", "Daily") and mem._slot_fits("No", "Impressive")
+    m = _learned(tmp_path / "d", "select the Impressive radio button", 'click "Impressive"')
+    assert m.recall("select the No radio button")[0] == 'click "No"'
+    assert m.recall("choose the No radio button")[0] == 'click "No"'                # fuzzy
+    m = _learned(tmp_path / "e", "set the Wi-Fi switch to Off", 'select "Off" from "Wi-Fi"')
+    assert m.recall("change the Wi-Fi switch to On")[0] == 'select "On" from "Wi-Fi"'   # fuzzy
+
+
+def test_a_failed_fuzzy_recall_leaves_the_item_trusted_for_its_own_goal(tmp_path):
+    # review E39 #19: one failed paraphrase fit made a verified template untrusted, for its exact goal too
+    goal = "open the Bags category"
+    m = _learned(tmp_path, goal, 'click "Bags"')
+    prog, item = m.recall("show me the Clothing category")                 # a fuzzy fit
+    m.learn_program("show me the Clothing category", prog, ok=False, recalled=item)
+    m.save()
+    for mm in (m, mem.SiteMemory("shop.test", folder=tmp_path)):
+        assert mm.recall(goal)[0] == 'click "Bags"'
+        assert mm.recall("open the Shoes category")[0] == 'click "Shoes"'     # its regex template: still used
+        assert mm.examples(goal) == [(goal, 'click "Bags"')]
+        it = mm.programs[0]
+        assert (it["wins"], it["fails"], it["verified"]) == (1, 0, True)
+        assert mm.recall("show me the Clothing category") is None            # only its fuzzy use stopped
+
+
+def test_a_fuzzy_recall_the_planner_patched_does_not_credit_the_template(tmp_path):
+    # review E39 #19, the other direction: only an unpatched fuzzy replay counts for the template
+    m = mem.SiteMemory("shop.test", folder=tmp_path)
+    for _ in range(2):
+        m.learn_program("open the Bags category", 'click "Bags"', ok=True)   # a strong candidate (2 wins)
+    prog, item = m.recall("show me the Clothing category")
+    m.learn_program("show me the Clothing category", 'click "Clothing"\nclick "All"', ok=True, recalled=item,
+                    verified=True)
+    assert (item["wins"], item["fails"], item["verified"]) == (2, 0, False)
+    assert item.get("fuzzy_wins", 0) == 0
+    prog, item = m.recall("view the Shoes category")
+    assert prog == 'click "Shoes"'
+    m.learn_program("view the Shoes category", prog, ok=True, recalled=item, verified=True)
+    assert (item["wins"], item["verified"], item["fuzzy_wins"]) == (2, False, 1)
+    assert any(i["goal"] == "view the Shoes category" and i["verified"] for i in m.programs)   # learned as its own
+
+
+def test_fuzzy_values_keep_their_punctuation(tmp_path):
+    # review E39 #21: "Secret!2024!" was typed as "Secret!2024"
+    m = _learned(tmp_path, "log in with admin@acme.test and password Admin@123",
+                 'type "admin@acme.test" into "Work email"\ntype "Admin@123" into "Password"\nclick "Sign in"')
+    typed = lambda g: [ln for ln in m.recall(g)[0].splitlines() if "Password" in ln][0]   # noqa: E731
+    assert typed("sign in with bob@acme.test and password Secret!2024!") == 'type "Secret!2024!" into "Password"'
+    assert typed("sign in with bob@acme.test and password (Secret?) now") == 'type "Secret?" into "Password"'
+    assert typed("sign in with bob@acme.test and password Secret!2024! now") == 'type "Secret!2024!" into "Password"'
+    assert typed('sign in with bob@acme.test and password "Secret!"') == 'type "Secret!" into "Password"'
+    assert typed("sign in with bob@acme.test and password Secret.") == 'type "Secret" into "Password"'
+    prog, _ = m.recall("sign in as support@acme.test, password Support@123")     # separators are not values
+    assert 'type "support@acme.test" into "Work email"' in prog
+    # the exact template: a password at the end keeps its "!" too
+    assert typed("log in with bob@acme.test and password Secret!2024!") == 'type "Secret!2024!" into "Password"'
+    assert typed("log in with bob@acme.test and password Secret!2024") == 'type "Secret!2024" into "Password"'
+    m2 = _learned(tmp_path / "b", "open the Bags category", 'click "Bags"')
+    assert m2.recall("show me the Dr. Martens category")[0] == 'click "Dr. Martens"'
+
+
+def test_quoted_values_are_escaped_and_unparsable_recalls_are_skipped(tmp_path):
+    # review E39 #22: a value with a double quote gave a program that does not parse (PlanError, never demoted)
+    import plan_lang
+    m = _learned(tmp_path, "search for lamps", 'search "lamps"')
+    for g, want in (('search for "red shoes"', '"red shoes"'), ('search for 5"x7" frames', '5"x7" frames')):
+        prog, _ = m.recall(g)
+        assert plan_lang.parse(prog)[0].args == [want], (g, prog)
+    m2 = _learned(tmp_path / "b", "open the Bags category", 'click "Bags"')
+    prog, _ = m2.recall('show me the 5"x7" Frames category')                # the fuzzy path
+    assert plan_lang.parse(prog)[0].args[0] == '5"x7" Frames'
+    m3 = mem.SiteMemory("shop.test", folder=tmp_path / "c")
+    m3.learn_program("open the Bags category", 'click "Bags"', ok=True, verified=True)
+    m3.learn_program("open the Bags category now", 'flurb "Bags"', ok=True, verified=True)   # not a statement
+    assert m3.recall("open the Bags category now")[0] == 'click "Bags"'       # it fuzzy-fits the parsable item
+    assert m3.recall("open the Bags category")[0] == 'click "Bags"'

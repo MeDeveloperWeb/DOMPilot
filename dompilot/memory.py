@@ -24,6 +24,13 @@ Hardening (RESEARCH E36):
   - trust: items learned from an unchecked "done" are candidates; they are recalled only after 2 wins with no
     fail, or when no verified item fits. A remembered commit/create-like click needs 2 wins.
   - save() merges with the file on disk under a lock file: the extension server and the MCP server can both write.
+
+Review fixes (RESEARCH E39):
+  - fuzzy (paraphrase) recall: particles (in / out / up / on / off / to / from ...) are content words, so "sign up",
+    "log out", "check out", "turn off" never replay "log in", "check in", "turn on"; only strong items are used;
+    a paraphrase fit's outcome is counted apart (fuzzy_wins / fuzzy_fails) and never untrusts the item's own goal.
+  - slots: no added negation / exclusion ("do not archive", "everything except X"); values keep their own
+    punctuation ("Secret!2024!") and are escaped in the program; a recalled program that does not parse is skipped.
 """
 
 from __future__ import annotations
@@ -51,6 +58,10 @@ SECRET = re.compile(r"pass(?:word|code|phrase)|passwd|\bpass\b|\bpwd\b|\bpin\b|\
 STOP = {"the", "a", "an", "to", "of", "and", "in", "on", "for", "with", "my", "me", "it", "then", "into", "from", "at"}
 SLOT_EXTRA_WORDS = 2       # E36: a slot may hold the original value's word count + 2 words
 SLOT_JOINS = (" and ", ",", ";")   # ... and none of these unless the original had it (one item, not two)
+# E39 (review #10, #16): ... nor a negation / exclusion the original did not have: "do not archive" is not the value
+# "archive", and "everything except Red Lamp" is the opposite of "Red Lamp"
+NEGATIONS = {"not", "no", "never", "none", "nor", "neither", "nothing", "except", "excluding", "without", "but",
+             "unless", "instead", "cannot", "dont", "doesnt", "didnt", "isnt", "arent", "wont", "shouldnt"}
 MIN_FIXED_WORDS = 2        # E36: a goal template needs this much non-slot text, or it fits nearly any goal
 # E36: clicks that commit or create something; a remembered one skips the model only after 2 wins
 # ("Checkout" is left out on purpose: it only opens a page, and plan_lang.RISKY asks permission for it anyway)
@@ -212,12 +223,34 @@ def _shape(value: str) -> str:
     return " ".join("and" if w.lower() == "and" else re.sub(r"[^,;]+", "*", w) for w in value.split()) or "*"
 
 
+def _negations(text: str) -> set[str]:
+    """The negation / exclusion words of a value ("don't", "except", "all but", "other than")."""
+    ws = [w.strip(",.;:!?\"'()[]").lower().replace(chr(0x2019), "'") for w in text.split()]   # typographic apostrophe
+    out = {w for w in ws if w in NEGATIONS or re.fullmatch(r"[a-z]+n't", w)}
+    return out | {"other than" for a, b in zip(ws, ws[1:]) if (a, b) == ("other", "than")}
+
+
 def _slot_fits(val: str, orig: str) -> bool:
-    """E36: one value, not a list - no more than the original's words + 2, no new "and" / "," / ";"."""
+    """E36: one value, not a list - no more than the original's words + 2, no new "and" / "," / ";".
+    E39: no negation or exclusion word the original did not have, unless that word is the whole value (an option
+    labelled "Never" / "No" / "None")."""
     if len(val.split()) > len(orig.split()) + SLOT_EXTRA_WORDS:
         return False
     v, o = f" {val.lower()} ", f" {orig.lower()} "
-    return all(j not in v or j in o for j in SLOT_JOINS)
+    return all(j not in v or j in o for j in SLOT_JOINS) and \
+        (len(val.split()) < 2 or _negations(val) <= _negations(orig))
+
+
+def _esc(value: str) -> str:
+    """A value from the user's goal as the inside of a program string (E39, review #22: 'search for "red shoes"'
+    gave search ""red shoes"", which does not parse)."""
+    return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _end_bang(tail: str, secret: bool) -> str:
+    """What a value at the END of the goal keeps of the sentence punctuation after it (E39, review #21): a full stop
+    or "?" ends the sentence, but a password's "!" is kept - common in passwords, rare at the end of a command."""
+    return re.match(r"!*", tail).group() if secret else ""
 
 
 def _fixed_words(goal_re: str, n_slots: int) -> int:
@@ -336,7 +369,8 @@ def fill_template(goal: str, goal_re: str, prog_t: str, kinds: list[str]) -> str
     # E36: also checked here, so templates saved before the guard existed cannot fit everything
     if kinds and _fixed_words(goal_re, len(kinds)) < MIN_FIXED_WORDS:
         return None
-    m = re.match(goal_re, norm_goal(goal))
+    g = norm_goal(goal)
+    m = re.match(goal_re, g)
     if m is None:
         return None
     out = prog_t
@@ -352,14 +386,19 @@ def fill_template(goal: str, goal_re: str, prog_t: str, kinds: list[str]) -> str
             if not _slot_fits(val, orig):                             # E36: one value, not "X and Y"
                 return None
             # the user's spelling of the value, from the original goal (the match is on the lower-cased goal)
-            spelt = [s.group() for s in re.finditer(r"(?<![A-Za-z0-9])" + re.escape(val) + r"(?![A-Za-z0-9])",
-                                                    goal, re.I)]
+            found = list(re.finditer(r"(?<![A-Za-z0-9])" + re.escape(val) + r"(?![A-Za-z0-9])", goal, re.I))
+            spelt = [s.group() for s in found]
             if kind.startswith("text:") and val == " ".join(orig.lower().split()):
                 val = orig      # E36: the value the verified run used - its spelling ("Student"), not the goal's
-            elif kind.startswith("secret:") and len(set(spelt)) > 1:
-                return None     # E36: passwords are case-sensitive; "Bob ... bob" does not fit one slot typed twice
-            elif spelt:
-                val = spelt[0]
+            else:
+                if kind.startswith("secret:") and len(set(spelt)) > 1:
+                    return None  # E36: passwords are case-sensitive; "Bob ... bob" does not fit one slot typed twice
+                if spelt:
+                    val = spelt[0]
+                    tail = goal[found[-1].end():]
+                    if len(found) == 1 and m.end(f"s{n}") == len(g) and re.fullmatch(r"[\s.!?]*", tail):
+                        val += _end_bang(tail, kind.startswith("secret:"))   # E39: "password Secret!2024!"
+                val = _esc(val)                                       # E39: a quote in the goal stays a quote
         out = out.replace("{" + str(n) + "}", val)
     return out
 
@@ -368,6 +407,7 @@ def fill_template(goal: str, goal_re: str, prog_t: str, kinds: list[str]) -> str
 # Paraphrased goals ("show me the Clothing category" after "open the Bags category") miss the exact template. They
 # may still reuse it when the words line up: the slots are the parts that differ, and every OTHER difference is a
 # filler word or a synonym from this short list - so "remove the Red Lamp" can never reuse "add the {0} to the cart".
+# E39: particles and negations are never filler ("sign up" is not "log in", "do not archive" is not "archive").
 SYNONYMS = {"show": "open", "view": "open", "display": "open", "visit": "open", "go": "open", "navigate": "open",
             "launch": "open", "browse": "open", "sign": "log", "signin": "login", "put": "add", "place": "add",
             "find": "search", "look": "search", "lookup": "search", "choose": "select", "pick": "select",
@@ -375,13 +415,54 @@ SYNONYMS = {"show": "open", "view": "open", "display": "open", "visit": "open", 
             "press": "click", "tap": "click", "hit": "click", "buy": "purchase", "page": "section", "tab": "section",
             "area": "section", "panel": "section"}
 FILLER = {"please", "now", "then", "also", "just", "me", "my", "i", "want", "would", "like", "can", "you", "could",
-          "for", "up", "out", "over", "into", "onto", "using", "via", "as", "by", "so", "that", "this", "its", "your",
-          "our", "some", "any"}
+          "for", "using", "via", "as", "by", "so", "that", "this", "its", "your", "our", "some", "any"}
+# E39 (review #4, #9, #17): particles carry the meaning - "sign up" / "log out" are not "log in", "check out" is not
+# "check in", "move from" is not "move to", "turn off" is not "turn on". They are never filler in a fuzzy fit (some
+# are STOP words for the similarity of `examples`), and never become the edge of a slot value.
+PARTICLES = {"in", "out", "up", "down", "on", "off", "to", "from", "into", "onto", "over"}
 PUNCT = ",.;:!?\"'()[]"
+_CLOSE = {'"': '"', "'": "'", "(": ")", "[": "]"}
 
 
 def _tokens(text: str) -> list[str]:
     return [t.strip(PUNCT) for t in text.split() if t.strip(PUNCT)]
+
+
+def _spans(text: str) -> list[tuple[int, int]]:
+    """Where each of _tokens(text) is in text, punctuation included (slot values are cut from the goal itself)."""
+    return [(m.start(), m.end()) for m in re.finditer(r"\S+", text) if m.group().strip(PUNCT)]
+
+
+def _stray(v: str, ch: str) -> bool:
+    """The quote / bracket ch at an edge of v has no partner in v."""
+    if ch in "\"'":
+        return v.count(ch) % 2 == 1
+    op, cl = ("(", ")") if ch in "()" else ("[", "]")
+    return v.count(op) > v.count(cl) if ch == op else v.count(cl) > v.count(op)
+
+
+def _clean_value(v: str, at_end: bool, secret: bool) -> str:
+    """A slot value cut from the user's goal (E39, review #21: "Secret!2024!" was typed as "Secret!2024"). Its own
+    punctuation stays ("Secret!2024!", "Dr. Martens", '5"x7"'); the goal's goes: a separator or full stop after it,
+    quotes or brackets around it, and at the end of the goal the sentence's "!" / "?" (see _end_bang)."""
+    v = " ".join(v.split())
+    if at_end:
+        tail = re.search(r"[.!?]*$", v).group()
+        v = v[:len(v) - len(tail)] + _end_bang(tail, secret)
+    while v:
+        o, c = v[0], v[-1]
+        if c in ",;:.":
+            v = v[:-1]
+        elif len(v) > 1 and o in _CLOSE and c == _CLOSE[o] and not _stray(v[1:-1], c) \
+                and (o not in "\"'" or o not in v[1:-1]):
+            return v[1:-1]                                    # '"Secret!"', "(Secret?)"
+        elif o in "\"'([" and _stray(v, o):
+            v = v[1:]
+        elif c in "\"')]" and _stray(v, c):
+            v = v[:-1]                                        # "(password Admin@123)" -> Admin@123
+        else:
+            break
+    return v
 
 
 def _canon(w: str) -> str:
@@ -391,7 +472,7 @@ def _canon(w: str) -> str:
 
 def _quiet(w: str) -> bool:
     w = w.lower()
-    return w in STOP or w in FILLER
+    return (w in STOP or w in FILLER) and w not in PARTICLES
 
 
 def _template_tokens(item: dict) -> list[str] | None:
@@ -426,8 +507,8 @@ def fuzzy_fill(goal: str, item: dict) -> str | None:
     T = _template_tokens(item)
     if not kinds or T is None:
         return None
-    G = _tokens(goal)
-    g = [t.lower() for t in G]
+    spans = _spans(goal)
+    g = [goal[i:j].strip(PUNCT).lower() for i, j in spans]
     content = [t for t in T if not t.startswith("{") and not _quiet(t)]
     matched, values = 0, {}
     sm = difflib.SequenceMatcher(None, T, g, autojunk=False)
@@ -442,6 +523,9 @@ def fuzzy_fill(goal: str, item: dict) -> str | None:
         seg = list(range(j1, j2))
         extra = seg
         if phs:
+            n = int(phs[0][1:-1])
+            if n >= len(kinds):
+                return None
             lit_c = {_canon(t) for t in lits}
             a, b = 0, len(seg)                                # the value: the region minus filler / synonyms at its edges
             while a < b and (_quiet(g[seg[a]]) or _canon(g[seg[a]]) in lit_c):
@@ -450,14 +534,22 @@ def fuzzy_fill(goal: str, item: dict) -> str | None:
                 b -= 1
             if a == b:
                 return None
-            val = " ".join(G[k] for k in seg[a:b])
-            n = int(phs[0][1:-1])
-            if values.get(n, val) != val:
+            # E39 (review #17): a particle at the edge of the value belongs to the verb ("turn off" + "dark mode");
+            # a particle that is the whole value is an option's label ("set the switch to On")
+            vt = [g[k] for k in seg[a:b]]
+            ot = [t.lower() for t in _tokens(kinds[n][5:])] if kinds[n].startswith("text:") else []
+            if len(vt) > 1 and ((vt[0] in PARTICLES and ot[:1] != vt[:1]) or
+                                (vt[-1] in PARTICLES and ot[-1:] != vt[-1:])):
+                return None
+            # E39 (review #21): the value as the user wrote it, cut from the goal - not the punctuation-stripped tokens
+            val = _clean_value(goal[spans[seg[a]][0]:spans[seg[b - 1]][1]], at_end=seg[b - 1] == len(g) - 1,
+                               secret=kinds[n].startswith("secret:"))
+            if not val or values.get(n, val) != val:
                 return None                                   # a repeated secret must be the same value
             values[n] = val
             extra = seg[:a] + seg[b:]
         if sorted(_canon(t) for t in lits if not _quiet(t)) != sorted(_canon(g[k]) for k in extra if not _quiet(g[k])):
-            return None                                       # a real difference ("add" vs "remove")
+            return None                                       # a real difference ("add" vs "remove", "in" vs "up")
     if len(values) != len(kinds) or (content and matched < max(1, (len(content) + 1) // 2)):
         return None
     out = item["program_t"]
@@ -468,8 +560,10 @@ def fuzzy_fill(goal: str, item: dict) -> str | None:
             if num is None:
                 return None
             val = str(num)
-        elif not _slot_fits(val, kind.split(":", 1)[1]):
+        elif not _slot_fits(val, kind.split(":", 1)[1]):     # E36 size guard; E39 no negation ("never archive")
             return None
+        else:
+            val = _esc(val)                                   # E39 (review #22): '5"x7" frames' stays one string
         out = out.replace("{" + str(n) + "}", val)
     return out
 
@@ -510,10 +604,57 @@ def _shown_program(item: dict) -> str:
     return out
 
 
+def _plan_lang():
+    """plan_lang, imported on first use (E39): plan_lang never has to import this module at load time."""
+    try:
+        if __package__:
+            from . import plan_lang
+        else:
+            import plan_lang
+        return plan_lang
+    except ImportError:
+        return None
+
+
+def _parses(program: str) -> bool:
+    """E39 (review #22): a recalled program that does not parse is not recalled (it would raise before the run is
+    learned, so it was never demoted and every repeat crashed the same way)."""
+    pl = _plan_lang()
+    if pl is None:
+        return True
+    try:
+        pl.parse(program)
+        return True
+    except Exception:
+        return False
+
+
+def _canonical(program: str) -> str:
+    pl = _plan_lang()
+    if pl is not None:
+        try:
+            return pl.to_text(pl.parse(program))
+        except Exception:
+            pass
+    return "\n".join(ln.rstrip() for ln in program.strip().splitlines() if ln.strip())
+
+
+FUZZY_COUNTS = ("fuzzy_wins", "fuzzy_fails")          # E39: outcomes of paraphrase (fuzzy) fits, kept apart
+
+
+def _copy_counts(new: dict, old: dict) -> None:
+    for c in ("wins", "fails", "last") + FUZZY_COUNTS:
+        if c in old:
+            new[c] = old[c]
+
+
 def _merge_counts(into: dict, other: dict) -> dict:
     """Two copies of one item (this process's and the file's): keep the larger counters (E36)."""
     for c in ("wins", "fails", "last"):
         into[c] = max(into.get(c, 0), other.get(c, 0))
+    for c in FUZZY_COUNTS:
+        if c in into or c in other:
+            into[c] = max(into.get(c, 0), other.get(c, 0))
     if "verified" in into or "verified" in other:
         into["verified"] = bool(into.get("verified") or other.get("verified"))
     return into
@@ -614,8 +755,7 @@ class SiteMemory:
         if item.get("program") and secret_values(item["program"]):
             new = self._make_item(item.get("goal", ""), item["program"], item["verified"])
             if new is not None:
-                for c in ("wins", "fails", "last"):
-                    new[c] = item.get(c, new[c])
+                _copy_counts(new, item)
             return new
         return item
 
@@ -646,29 +786,41 @@ class SiteMemory:
                 return None                               # not a slot (not in the goal): do not store it at all
         return item
 
+    @staticmethod
+    def _fuzzy_ok(item: dict) -> bool:
+        """E39 (review #9, #19): paraphrase fits only from a strong item (verified, or 2 wins and no fail - one
+        unchecked "done" is not enough), and not after a paraphrase fit of it failed more often than it worked."""
+        return SiteMemory._strong(item) and item.get("fuzzy_fails", 0) <= item.get("fuzzy_wins", 0)
+
+    @staticmethod
+    def _exact_fit(goal: str, item: dict) -> tuple[int, str] | None:
+        """(rank, program) when the goal is the item's own goal (2) or fits its template regex (1) and the
+        program parses; None otherwise (no fit, or only a paraphrase fit)."""
+        if item.get("program") and item["goal_norm"] == norm_goal(goal):
+            rank, prog = 2, item["program"]
+        elif item.get("kinds"):
+            rank, prog = 1, fill_template(goal, item["goal_re"], item["program_t"], item["kinds"])
+        else:
+            return None
+        return (rank, prog) if prog is not None and _parses(prog) else None
+
     def recall(self, goal: str) -> tuple[str, dict] | None:
         """A program for this goal: the same goal done before, or a template it fits. (program, item)
         A candidate (learned from an unchecked "done") is used only after 2 wins with no fail, or when no
         verified item fits (E36)."""
-        g = norm_goal(goal)
         fits = []
         for item in self.programs:
             if not self._trusted(item):
                 continue
-            if item.get("program") and item["goal_norm"] == g:
-                prog, rank = item["program"], 2
-            else:
-                prog = fill_template(goal, item["goal_re"], item["program_t"], item["kinds"]) \
-                    if item.get("kinds") else None
-                rank = 1
-            if prog is not None:
-                fits.append((rank, item, prog))
+            hit = self._exact_fit(goal, item)
+            if hit is not None:
+                fits.append((hit[0], item, hit[1]))
         if not fits:
             # E38 (bench F2): no exact repeat and no template regex fits - a paraphrase may still line up
             for item in self.programs:
-                if self._trusted(item) and item.get("kinds"):
+                if self._trusted(item) and self._fuzzy_ok(item) and item.get("kinds"):
                     prog = fuzzy_fill(goal, item)
-                    if prog is not None:
+                    if prog is not None and _parses(prog):
                         fits.append((0, item, prog))
         if any(item.get("verified") for _, item, _ in fits):
             fits = [f for f in fits if self._strong(f[1])]
@@ -683,7 +835,18 @@ class SiteMemory:
         """After a run: ok = the task was done; verified = a check confirmed it (verify / expect_text), not only
         the planner's own "done". Unverified items are candidates (E36)."""
         verified = bool(ok and verified)
-        if recalled is not None:
+        if recalled is not None and self._exact_fit(goal, recalled) is None:
+            # E39 (review #19): a paraphrase (fuzzy) fit is weaker evidence than the item's own goal or template -
+            # a failure must not make a verified program untrusted for its own goal. Its outcome only decides
+            # whether the item serves paraphrases again, and only an unpatched replay counts as a win.
+            if not ok:
+                recalled["fuzzy_fails"] = recalled.get("fuzzy_fails", 0) + 1
+            else:
+                fill = fuzzy_fill(goal, recalled)
+                if fill is not None and _canonical(fill) == _canonical(program or ""):
+                    recalled["fuzzy_wins"] = recalled.get("fuzzy_wins", 0) + 1
+                    recalled["last"] = time.time()
+        elif recalled is not None:
             recalled["wins" if ok else "fails"] = recalled.get("wins" if ok else "fails", 0) + 1
             recalled["last"] = time.time()
             if verified:
@@ -819,8 +982,7 @@ class SiteMemory:
                 # e.g. the program typed into "the second box" and only the element said "Password": template it
                 new = self._make_item(item.get("goal", ""), item["program"], item.get("verified", False), self._secrets)
                 if new is not None:
-                    for c in ("wins", "fails", "last"):
-                        new[c] = item.get(c, new[c])
+                    _copy_counts(new, item)
                     item.clear()
                     item.update(new)                       # in place: run_task may hold this item
             if not leaks(item):
