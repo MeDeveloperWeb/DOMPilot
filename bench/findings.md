@@ -75,3 +75,11 @@ Each: where it showed up (bench run / task / phase), the mechanism, the fix, sta
   open>`, aria-modal) raises StepFailed("a dialog is open: <its buttons>") so the planner can fix it; (3) collector:
   mark elements inside an open dialog (an `in_dialog` flag / path marker) so the interpreter can see it.
 - **Status:** queued (plan_run.py prompt, plan_lang.py, collect.js - after the Phase 2 merges).
+
+## F7 — a guessed error-message check misses the real message -> recovery branch skipped
+- **Seen:** e37_local `shop-coupon-recovery` (all phases): `if found "Invalid coupon": type "FLAT200" ...` - the page
+  says "This coupon has expired" -> "no" -> fallback coupon never applied -> false done (check caught it).
+- **Fix (E37):** `if found` / `if text` whose words look like an error message (invalid, expired, error, failed,
+  minimum, required ...) and that is "no" while the page DOES show an error-like sentence raises StepFailed with that
+  sentence, so the planner sees the real message and picks the branch. Non-error checks stay silent.
+- **Status:** fixed (tests: guessed error check, quiet non-error check).

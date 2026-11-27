@@ -32,6 +32,11 @@ MAX_REPEAT = 20
 NEXT_RATIO = 0.25          # "next": candidates scoring >= 25% of the best match
 RESULT_MIN_ITEMS = 3       # `open next result`: a result list has >= 3 links to different places
 RESULT_MIN_WORDS = 3.0     # ... whose labels average >= 3 words (titles, not menus) - RESEARCH E21
+# words of an error / rejection message (E37, bench F7)
+ERRORISH = re.compile(r"\b(invalid|error|expired|incorrect|failed|failure|not valid|not found|not available|try again|"
+                      r"minimum|required|wrong|denied|unable|cannot|can't|isn't|already (registered|exists|taken))\b", re.I)
+
+
 ACTION_KINDS = {"search", "click", "open", "type", "select", "click_near", "open_near", "click_next", "open_next",
                 "next_result", "back"}   # statements that act on the page (E37 effective-program rule)
 FRESH_S = 2.0              # env.observe() reads the page again when its snapshot is older (E31)
@@ -554,6 +559,7 @@ class Interpreter:
             found = any(self._found(a) for a in st.args)        # any of them (E36)
             self.log.append(f'if found {what} -> {"yes" if found else "no"}')
             if not found:
+                self._guessed_error_check(st.args)
                 dlg = [e for e in self.env.observe() if getattr(e, "dialog", False)]
                 if dlg:
                     # E37 (bench F6): a guessed confirm button ("Confirm") must not be skipped silently when the
@@ -571,6 +577,8 @@ class Interpreter:
             page = norm(self.env.text())
             shown = any(norm(a) in page for a in st.args)
             self.log.append(f'if text {what} -> {"yes" if shown else "no"}')
+            if not shown:
+                self._guessed_error_check(st.args)
             self._block(st.body if shown else st.orelse)
             return None
         if k == "back":
@@ -658,6 +666,20 @@ class Interpreter:
                              "(no shared word) - that field may not be on this page")
         self._do_action(el, op, value, press_enter, command, how=f"DOMPilot {r['confidence']:.2f}")
         self.stats["fast"] += 1
+
+    def _guessed_error_check(self, args) -> None:
+        """E37 (bench F7): `if found "Invalid coupon"` is the planner's GUESS at an error message; when it is "no" but
+        the page does show an error-like sentence ("This coupon has expired"), the branch must not be skipped
+        silently - the planner is shown the real message and decides."""
+        if not any(ERRORISH.search(a) for a in args) or not hasattr(self.env, "text"):
+            return
+        text = " ".join(self.env.text().split())
+        hits = [m.group(0).strip() for m in re.finditer(r"[^.!?\n]{0,80}" + ERRORISH.pattern + r"[^.!?\n]{0,80}", text, re.I)]
+        hits = [h for h in hits if not any(a.lower() in h.lower() for a in args)][:3]
+        if hits:
+            shown = " | ".join(f'"{h[:120]}"' for h in hits)
+            asked = " or ".join(f'"{a}"' for a in args)
+            raise StepFailed(f"checked for {asked}, which is not on the page, but the page says: {shown}")
 
     def _select_custom(self, value: str, field: str):
         """E37 (bench F1): a dropdown that is not a <select> - a combobox trigger + a list of role=option items, as

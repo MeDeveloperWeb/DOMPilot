@@ -593,3 +593,25 @@ def test_if_found_no_while_a_dialog_is_open_asks_the_planner():
                                                     'done "deleted"')
     assert ("CLICK", "Delete user", "", False) in env.actions
     assert "a dialog is open" in planner.calls[0][1]["error"]
+
+
+def test_a_guessed_error_check_that_misses_the_real_error_asks_the_planner():
+    # E37 F7: the planner guessed "Invalid coupon"; the page says "This coupon has expired"
+    class CouponEnv(ActEnv):
+        def text(self):
+            return "Cart  Subtotal Rs 2,398  This coupon has expired.  Apply" if self.actions else "Cart"
+    env = CouponEnv({"cart": [("input", "Promo code", ""), ("button", "Apply", "")]}, "cart")
+    planner = FakePlanner(patch=['type "FLAT200" into "Promo code"\nclick "Apply"'])
+    res = make(env, planner).run('type "WELCOME20" into "Promo code"\nclick "Apply"\nif found "Invalid coupon":\n'
+                                 '    type "FLAT200" into "Promo code"\n    click "Apply"\ndone "applied"')
+    assert "This coupon has expired" in planner.calls[0][1]["error"]
+    assert ("TYPE", "Promo code", "FLAT200", False) in env.actions and res["status"] == "done"
+
+
+def test_a_non_error_check_that_is_absent_stays_quiet():
+    class Env(ActEnv):
+        def text(self):
+            return "Welcome back. Something failed earlier but this is about cookies"
+    env = Env({"home": [("button", "Login", "")]}, "home")
+    res = make(env).run('if found "Accept cookies":\n    click "Accept cookies"\ndone "ok"')
+    assert res["status"] == "done" and res["stats"]["llm_calls"] == 0
