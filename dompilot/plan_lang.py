@@ -278,6 +278,7 @@ class Interpreter:
         self.program: list[Stmt] = []
         self.replaced: dict[int, tuple] = {}           # id(stmt) -> (stmt, the lines that ran instead)
         self.acted: list[tuple] = []                   # (url, command, role, label, nth, how) of each action
+        self.examples: list[dict] = []                 # executor training examples (memory.log_training)
         self._pages_seen: set[str] = set()
         self.stats = {"actions": 0, "fast": 0, "slow": 0, "llm_calls": 0, "llm_s": 0.0,
                       "dompilot_ms": 0, "patches": 0, "reports": 0, "expansions": 0, "skill_hits": 0,
@@ -365,6 +366,8 @@ class Interpreter:
         for url, command, role, label, nth, how in self.acted:
             if ok or how == "memory":
                 self.memory.learn_decision(url, command, role, label, nth, ok)
+        if ok:                                            # only verified runs become training data
+            self.memory.log_training(self.goal, self.examples)
         self.memory.save()
 
     # --- statements ----------------------------------------------------------------------
@@ -670,7 +673,8 @@ class Interpreter:
             self.committed.add(key)
         result = {"element": el, "op": op, "value": value, "command": command}
         url = self.env.url
-        same = [e for e in self.env.observe() if e.role == el.role and e.label == el.label]
+        page_els = self.env.observe()
+        same = [e for e in page_els if e.role == el.role and e.label == el.label]
         nth = next((n for n, e in enumerate(same) if e.index == el.index), 0)
         try:
             self.env.act(result, press_enter)
@@ -681,6 +685,11 @@ class Interpreter:
         self.stats["actions"] += 1
         self.calls_since_action = 0
         self.acted.append((url, command, el.role, el.label, nth, "memory" if how == "memory" else "model"))
+        # a training example for the executor (RESEARCH E35): the page it saw, the command, what was done
+        self.examples.append({"url": url, "title": getattr(self.env, "title", ""), "command": command, "op": op,
+                              "elements": [[e.role, e.label] for e in page_els[:120]],
+                              "target": next((n for n, e in enumerate(page_els[:120]) if e.index == el.index), -1),
+                              "source": how, "history": list(getattr(self.rt, "history", [])[-6:])})
         what = f'{op} {el.role} "{el.label[:50]}"' + (f" = {value}" if op != "CLICK" else "")
         self.log.append(f"{command} -> {what} ({how})")
         self.say(f"  {what}   [{how}]")

@@ -29,6 +29,7 @@ NUM_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "se
              "ten": 10, "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5}
 NUM_RE = r"(?:\d+|" + "|".join(sorted(NUM_WORDS, key=len, reverse=True)) + r")"
 MAX_PROGRAMS, MAX_PAGES, MAX_LABELS, MAX_DECISIONS = 200, 60, 60, 2000
+SECRET = re.compile(r"pass(word|code)?|\bpin\b|secret|token|otp|cvv|card", re.I)
 STOP = {"the", "a", "an", "to", "of", "and", "in", "on", "for", "with", "my", "me", "it", "then", "into", "from", "at"}
 
 
@@ -316,6 +317,23 @@ class SiteMemory:
             shown = ["Goal: " + g + "\n" + "\n".join("  " + line for line in prog.splitlines()) for g, prog in ex]
             parts.append("Programs that worked on this site before:\n" + "\n\n".join(shown))
         return "\n\n".join(parts)
+
+    def log_training(self, goal: str, examples: list[dict]) -> None:
+        """Append a verified run's decisions to the executor's training set (RESEARCH E35): what Laya can be
+        fine-tuned on later. Examples where the LLM picked the element (Laya was unsure) are the most useful.
+        Typed values in password-like fields are masked."""
+        if not examples:
+            return
+        self.folder.mkdir(parents=True, exist_ok=True)
+        with open(self.folder / "_training.jsonl", "a", encoding="utf-8") as f:
+            for ex in examples:
+                ex = dict(ex, host=self.host, goal=goal, time=time.time())
+                if ex.get("target", -1) >= 0 and SECRET.search(ex["elements"][ex["target"]][1] or ""):
+                    ex["command"] = re.sub(r"^(type\s+).*?(\s+into\s+)", r"\1***\2", ex["command"], flags=re.I)
+                # history lines "[input] Password -> TYPE: hunter2" carry typed values too
+                ex["history"] = [re.sub(r"(-> TYPE: ).*", r"\1***", h) if SECRET.search(h.split(" -> ")[0]) else h
+                                 for h in ex.get("history", [])]
+                f.write(json.dumps(ex, ensure_ascii=False) + "\n")
 
     def stats(self) -> dict:
         return {"programs": len(self.programs), "trusted": sum(map(self._trusted, self.programs)),

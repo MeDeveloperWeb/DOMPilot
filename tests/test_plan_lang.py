@@ -489,3 +489,20 @@ def test_a_run_with_its_own_skills_dict_does_not_touch_the_skills_file(tmp_path,
     monkeypatch.setattr(pl, "SKILLS_FILE", tmp_path / "skills.json")
     make(FakeEnv(SHOP, "shop")).run('done "x"')                              # make() passes skills={}
     assert not (tmp_path / "skills.json").exists()
+
+
+def test_verified_runs_become_training_examples_with_secrets_masked(tmp_path):
+    import json
+    import memory as mem
+    m = mem.SiteMemory("shop.test", folder=tmp_path)
+    prog = 'type "u1" into "Username"\ntype "hunter2" into "Password"\nclick "Login"\ndone "in"'
+    it = pl.Interpreter(FakeRT(), FakeEnv(SHOP, "shop"), FakePlanner(), "log in", say=lambda *_: None, memory=m)
+    it.run(prog)
+    it.learn(ok=True)
+    rows = [json.loads(x) for x in (tmp_path / "_training.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["elements"][r["target"]][1] for r in rows] == ["Username", "Password", "Login"]
+    assert all("hunter2" not in json.dumps(r) for r in rows) and rows[0]["host"] == "shop.test"
+    it2 = pl.Interpreter(FakeRT(), FakeEnv(SHOP, "shop"), FakePlanner(), "log in", say=lambda *_: None, memory=m)
+    it2.run(prog)
+    it2.learn(ok=False)                                                      # failed runs teach nothing
+    assert len((tmp_path / "_training.jsonl").read_text(encoding="utf-8").splitlines()) == 3
