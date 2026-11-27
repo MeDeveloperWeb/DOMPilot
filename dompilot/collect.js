@@ -82,7 +82,7 @@ globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a
       clean(el.getAttribute('alt')),
     ];
     // label[for=id] for inputs
-    const lab = el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+    const lab = el.id && el.getRootNode().querySelector(`label[for="${CSS.escape(el.id)}"]`);   // its own shadow root
     if (lab) candidates.unshift(clean(lab.innerText));
     // <label>Customer name: <input></label>  (label wrapped around the input)
     const wrap = el.parentElement && el.parentElement.closest('label');
@@ -180,16 +180,27 @@ globalThis.__dompilotCollect = async (start = 0) => {      // async: waits for a
   }
 
   // clear stamps from an earlier extract on this page, so one stamp = one element
-  document.querySelectorAll('[data-dompilot]').forEach(e => e.removeAttribute('data-dompilot'));
+  // E38: open shadow roots (web components: design systems, Salesforce, settings widgets) are read too - Playwright's
+  // selectors pierce them, and the extension searches them (panel.js deepQuery)
+  function roots() {
+    const out = [document];
+    for (let i = 0; i < out.length && out.length < 200; i++) {
+      for (const e of out[i].querySelectorAll('*')) if (e.shadowRoot) out.push(e.shadowRoot);
+    }
+    return out;
+  }
+  const ROOTS = roots();
+  const deepAll = (sel) => ROOTS.flatMap((r) => Array.from(r.querySelectorAll(sel)));
+  deepAll('[data-dompilot]').forEach(e => e.removeAttribute('data-dompilot'));
   const out = [];
   const seen = new Set();
   const DIALOG = '[role="dialog"], [role="alertdialog"], dialog[open], [aria-modal="true"]';
-  for (const el of document.querySelectorAll(SELECTOR)) {
+  for (const el of deepAll(SELECTOR)) {
     // E37 (bench F4): a radio / checkbox hidden by CSS (sr-only "radio cards", styled switches) is clicked through
     // its visible label - the label gets the stamp
     let target = el;
     if (!visible(el) && el.tagName === 'INPUT' && /^(radio|checkbox)$/i.test(el.type || '')) {
-      const lab = el.closest('label') || (el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
+      const lab = el.closest('label') || (el.id ? el.getRootNode().querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
       if (lab && visible(lab)) target = lab;
     }
     if (seen.has(target) || !visible(target)) continue;

@@ -64,3 +64,32 @@ def test_elements_inside_an_open_dialog_are_flagged(page):
     els = extract(page)
     assert by_label(els, "Delete user").dialog is True and by_label(els, "Cancel").dialog is True
     assert by_label(els, "Outside").dialog is False
+
+
+SHADOW = """<html><body><button>Outside</button><token-box></token-box>
+<script>
+customElements.define('token-box', class extends HTMLElement {
+  connectedCallback() {
+    const r = this.attachShadow({ mode: 'open' });
+    r.innerHTML = '<label for="tn">Token name</label><input id="tn"><button id="nt">New token</button>';
+    r.getElementById('nt').addEventListener('click', () => document.body.dataset.made = r.getElementById('tn').value);
+  }
+});
+</script></body></html>"""
+
+
+def test_shadow_dom_elements_are_read_and_usable(page):
+    import re
+    ROOT = Path(__file__).resolve().parent.parent
+    act = re.search(r"function actInPage\(.*?\n}\n", (ROOT / "extension" / "panel.js").read_text(encoding="utf-8"), re.S).group(0)
+    if True:
+        pg = page.context.new_page()                 # the module's browser (one sync Playwright per thread)
+        pg.set_content(SHADOW)
+        els = extract(pg)
+        name, new = by_label(els, "Token name"), by_label(els, "New token")
+        assert name is not None and name.role == "input" and new is not None
+        locate(pg, name).fill("ci-bot")                                  # Playwright pierces open shadow roots
+        idx = re.search(r'"(\d+)"', new.selector).group(1)               # the extension's own click code finds it too
+        assert pg.evaluate(f"([i]) => {{ {act}; return actInPage(i, 'CLICK', '', false); }}", [idx])["ok"]
+        assert pg.evaluate("document.body.dataset.made") == "ci-bot"
+        pg.close()

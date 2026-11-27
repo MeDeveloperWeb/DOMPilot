@@ -35,7 +35,22 @@ async function checkServer() {
 
 function highlightInPage(index) {
   if (globalThis.__dompilotWake) globalThis.__dompilotWake();    // video controls hide when idle (E31)
-  const el = document.querySelector(`[data-dompilot="${index}"]`);
+  // the element may be inside an open shadow root (E38)
+  const deepQuery = (sel) => {
+    let found = document.querySelector(sel);
+    const stack = [document];
+    while (!found && stack.length) {
+      const r = stack.pop();
+      for (const e of r.querySelectorAll('*')) {
+        if (!e.shadowRoot) continue;
+        found = e.shadowRoot.querySelector(sel);
+        if (found) break;
+        stack.push(e.shadowRoot);
+      }
+    }
+    return found;
+  };
+  const el = deepQuery(`[data-dompilot="${index}"]`);
   if (!el) return false;
   el.scrollIntoView({ block: 'center' });
   const old = el.style.outline;
@@ -46,7 +61,22 @@ function highlightInPage(index) {
 
 function actInPage(index, op, value, pressEnter) {
   if (globalThis.__dompilotWake) globalThis.__dompilotWake();    // video controls hide when idle (E31)
-  const el = document.querySelector(`[data-dompilot="${index}"]`);
+  // the element may be inside an open shadow root (E38)
+  const deepQuery = (sel) => {
+    let found = document.querySelector(sel);
+    const stack = [document];
+    while (!found && stack.length) {
+      const r = stack.pop();
+      for (const e of r.querySelectorAll('*')) {
+        if (!e.shadowRoot) continue;
+        found = e.shadowRoot.querySelector(sel);
+        if (found) break;
+        stack.push(e.shadowRoot);
+      }
+    }
+    return found;
+  };
+  const el = deepQuery(`[data-dompilot="${index}"]`);
   if (!el) return { ok: false, error: 'element not found (the page changed)' };
   el.scrollIntoView({ block: 'center' });
   const fire = (type) => el.dispatchEvent(new Event(type, { bubbles: true }));
