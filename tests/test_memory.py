@@ -632,3 +632,97 @@ def test_quoted_values_are_escaped_and_unparsable_recalls_are_skipped(tmp_path):
     m3.learn_program("open the Bags category now", 'flurb "Bags"', ok=True, verified=True)   # not a statement
     assert m3.recall("open the Bags category now")[0] == 'click "Bags"'       # it fuzzy-fits the parsable item
     assert m3.recall("open the Bags category")[0] == 'click "Bags"'
+
+
+# ----------------------------------------------------------------------------- E39 re-review of the G2 fixes
+def test_exclusions_and_quantifiers_never_enter_a_target_or_anchor_slot(tmp_path):
+    # re-review #1: words outside the first negation list still became the anchor ("everything besides Red Lamp"),
+    # on the fuzzy and on the exact path, and the Remove next to the item the user wanted to keep was clicked
+    m = _learned(tmp_path / "a", "remove the Red Lamp from the cart", 'click "Remove" near "Red Lamp"')
+    for g in ("remove everything besides Red Lamp from the cart", "remove everything bar Red Lamp from the cart",
+              "remove the items besides Red Lamp from the cart", "remove the non Red Lamp items from the cart",
+              "remove the non-Red Lamp items from the cart", "remove the items bar Red Lamp from the cart",
+              "remove the items save the Red Lamp from the cart", "remove the items apart from Red Lamp from the cart",
+              "remove everything besides Blue Mug from the cart", "remove all Blue Mugs from the cart"):
+        assert m.recall(g) is None, g
+    assert m.recall("remove the Blue Mug from the cart")[0] == 'click "Remove" near "Blue Mug"'
+    assert m.recall("remove the big Blue Mug from the cart")[0] == 'click "Remove" near "big Blue Mug"'   # E36 +2
+    m = _learned(tmp_path / "b", "add the Red Lamp to the cart", 'click "Add to cart" near "Red Lamp"')
+    assert m.recall("add everything besides Red Lamp to the cart") is None
+    # "bar" / "save" are names at the edge of a value, exclusions only inside it
+    m = _learned(tmp_path / "c", "open the Bags category", 'open "Bags"')
+    assert m.recall("open the Snack Bar category")[0] == 'open "Snack Bar"'
+    assert m.recall("open the Save Big Deals category")[0] == 'open "Save Big Deals"'
+
+
+def test_go_to_and_put_in_paraphrases_still_fit(tmp_path):
+    # re-review #2: particles as content words made the E38 / bench F2 verb synonyms (go to, navigate to, put ... in)
+    # miss - each of these was a correct 0-call replay
+    m = _learned(tmp_path / "a", "open the Bags category", 'open "Bags"\ndone "Opened the Bags category"')
+    for g, cat in (("go to the Clothing category", "Clothing"), ("navigate to the Clothing category", "Clothing"),
+                   ("go to the Bags category", "Bags"), ("please go to the Home & Kitchen category", "Home & Kitchen")):
+        assert m.recall(g)[0] == f'open "{cat}"\ndone "Opened the {cat} category"', g
+    m = _learned(tmp_path / "b", "add the Red Lamp to the cart", 'click "Add to cart" near "Red Lamp"')
+    for g in ("put the Blue Mug in the cart", "place the Blue Mug into the cart", "add the Blue Mug into my cart"):
+        assert m.recall(g)[0] == 'click "Add to cart" near "Blue Mug"', g
+    assert m.recall("put the Blue Mug out of the cart") is None
+    assert m.recall("remove the Blue Mug from the cart") is None
+    # the particles still carry the meaning everywhere else
+    m = _learned(tmp_path / "c", "log in as standard_user with password secret_sauce", SAUCE_LOGIN)
+    for g in ("sign up as bob with password x1", "log out as bob with password x1", "go out as bob with password x1"):
+        assert m.recall(g) is None, g
+    m = _learned(tmp_path / "d", "check in the guest Alice Smith", 'click "Check in" near "Alice Smith"')
+    assert m.recall("check out the guest Bob Jones") is None
+
+
+def test_an_apostrophe_inside_a_quoted_value_is_not_a_quote(tmp_path):
+    # re-review #3: "'Bob's best friend'" kept its closing quote (the in-word apostrophe made the pair look unmatched)
+    assert mem._clean_value("'Bob's best friend'", False, False) == "Bob's best friend"
+    assert mem._clean_value("'Bob's best friend", False, False) == "Bob's best friend"
+    assert mem._clean_value("Bob's best friend'", True, False) == "Bob's best friend"
+    assert mem._clean_value("'Secret'", False, True) == "Secret"
+    assert mem._clean_value("Levi's", False, False) == "Levi's"
+    m = _learned(tmp_path, "change my bio to 'CS student at LU' and save",
+                 'type "CS student at LU" into "Bio"\nclick "Save changes"')
+    want = 'type "Bob\'s best friend" into "Bio"\nclick "Save changes"'
+    assert m.recall("set my bio to 'Bob's best friend' and save")[0] == want                 # fuzzy
+    assert m.recall("change my bio to 'Bob's best friend' and save")[0] == want              # exact
+
+
+SUPPORT_GOAL = "message support through the chat widget: name Prakash Kumar, email prakash@test.dev, topic Billing, " \
+               "message 'I was charged twice this month'"
+SUPPORT_PROG = 'open "Chat with support"\nclick "Send us a message"\ntype "Prakash Kumar" into "Name"\n' \
+               'type "prakash@test.dev" into "Email"\nselect "Billing" from "Topic"\n' \
+               'type "I was charged twice this month" into "Message"\nclick "Send"\n' \
+               'done "Sent a support chat message as Prakash Kumar (prakash@test.dev), topic Billing: ' \
+               '\'I was charged twice this month\'."'
+
+
+def test_not_and_cant_in_typed_searched_or_selected_data_are_data(tmp_path):
+    # re-review #4: the negation guard is for slots that NAME an element (click / open targets, near anchors); in a
+    # message, a reason or a search query "not" / "can't" / "no" is the user's text (the e37 bench support item)
+    m = _learned(tmp_path / "a", SUPPORT_GOAL, SUPPORT_PROG)
+    assert m.programs[0]["kinds"] == ["text:Prakash Kumar", "text:prakash@test.dev", "text:Billing",
+                                      "text:I was charged twice this month"]
+    for msg in ("My refund has not arrived yet", "I can't download my invoice", "No invoice was sent"):
+        g = "message support through the chat widget: name Riya Singh, email riya@test.dev, topic Billing, " \
+            f"message '{msg}'"
+        prog, _ = m.recall(g)
+        assert f'type "{msg}" into "Message"' in prog and 'type "Riya Singh" into "Name"' in prog, g
+    m = _learned(tmp_path / "b", "cancel my appointment BK-2117 (mobile 9123456780), the reason is schedule conflict",
+                 'click "Manage booking"\ntype "BK-2117" into "Booking reference"\n'
+                 'type "9123456780" into "Mobile number"\nclick "Find booking"\nclick "Cancel appointment"\n'
+                 'select "Schedule conflict" from "Reason"\nclick "Confirm cancellation"')
+    for why in ("I can't come", "no longer needed"):
+        prog, _ = m.recall(f"cancel my appointment BK-2140 (mobile 9988776655), the reason is {why}")
+        assert f'select "{why}" from "Reason"' in prog and 'type "BK-2140" into "Booking reference"' in prog, why
+    m = _learned(tmp_path / "c", "search for lamps", 'search "lamps"')
+    assert m.recall("search for no sugar drinks")[0] == 'search "no sugar drinks"'
+    assert m.recall("search for Not Like Us")[0] == 'search "Not Like Us"'
+    assert m.recall("please search for Not Like Us now")[0] == 'search "Not Like Us"'        # fuzzy
+    assert mem._slot_fits("My refund has not arrived yet", "I was charged twice this month", element=False)
+    assert not mem._slot_fits("My refund has not arrived yet", "I was charged twice this month")
+    # a value that is searched AND opened names an element: the guard stays
+    m = _learned(tmp_path / "d", "search for Red Lamp and open it", 'search "Red Lamp"\nopen "Red Lamp"')
+    assert m.recall("search for Blue Mug and open it")[0] == 'search "Blue Mug"\nopen "Blue Mug"'
+    assert m.recall("search for everything except Red Lamp and open it") is None

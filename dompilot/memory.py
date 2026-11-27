@@ -27,10 +27,13 @@ Hardening (RESEARCH E36):
 
 Review fixes (RESEARCH E39):
   - fuzzy (paraphrase) recall: particles (in / out / up / on / off / to / from ...) are content words, so "sign up",
-    "log out", "check out", "turn off" never replay "log in", "check in", "turn on"; only strong items are used;
-    a paraphrase fit's outcome is counted apart (fuzzy_wins / fuzzy_fails) and never untrusts the item's own goal.
-  - slots: no added negation / exclusion ("do not archive", "everything except X"); values keep their own
-    punctuation ("Secret!2024!") and are escaped in the program; a recalled program that does not parse is skipped.
+    "log out", "check out", "turn off" never replay "log in", "check in", "turn on" ("go to" = "open" and "put ...
+    in" = "add ... to" still fit); only strong items are used; a paraphrase fit's outcome is counted apart
+    (fuzzy_wins / fuzzy_fails) and never untrusts the item's own goal.
+  - slots: a click / open target or near anchor gains no negation, exclusion or quantifier ("do not archive",
+    "everything besides X", "all X"); typed / searched / selected text is the user's data and keeps its "not".
+    Values keep their own punctuation ("Secret!2024!", "'Bob's best friend'" -> Bob's best friend) and are
+    escaped in the program; a recalled program that does not parse is skipped.
 """
 
 from __future__ import annotations
@@ -58,10 +61,15 @@ SECRET = re.compile(r"pass(?:word|code|phrase)|passwd|\bpass\b|\bpwd\b|\bpin\b|\
 STOP = {"the", "a", "an", "to", "of", "and", "in", "on", "for", "with", "my", "me", "it", "then", "into", "from", "at"}
 SLOT_EXTRA_WORDS = 2       # E36: a slot may hold the original value's word count + 2 words
 SLOT_JOINS = (" and ", ",", ";")   # ... and none of these unless the original had it (one item, not two)
-# E39 (review #10, #16): ... nor a negation / exclusion the original did not have: "do not archive" is not the value
-# "archive", and "everything except Red Lamp" is the opposite of "Red Lamp"
-NEGATIONS = {"not", "no", "never", "none", "nor", "neither", "nothing", "except", "excluding", "without", "but",
-             "unless", "instead", "cannot", "dont", "doesnt", "didnt", "isnt", "arent", "wont", "shouldnt"}
+# E39 (review #10, #16): ... and a slot that names an element (a click / open target, a near anchor) gains no negation,
+# exclusion or quantifier the original did not have: "do not archive" is not the value "archive", "everything except
+# Red Lamp" / "everything besides Red Lamp" is the opposite of "Red Lamp", and "all Blue Mugs" is not one element.
+# Typed, searched and selected values are the user's data ("My refund has not arrived yet"): not checked.
+NEGATIONS = {"not", "no", "never", "none", "nor", "neither", "nothing", "except", "excepting", "excluding", "without",
+             "but", "unless", "instead", "cannot", "dont", "doesnt", "didnt", "isnt", "arent", "wont", "shouldnt",
+             "besides", "apart", "aside", "minus", "non", "barring"}
+MID_EXCLUSIONS = {"bar", "save"}     # exclusions only inside a value ("everything bar X"); "Snack Bar", "Save draft"
+QUANTIFIERS = {"everything", "anything", "all", "every", "each"}
 MIN_FIXED_WORDS = 2        # E36: a goal template needs this much non-slot text, or it fits nearly any goal
 # E36: clicks that commit or create something; a remembered one skips the model only after 2 wins
 # ("Checkout" is left out on purpose: it only opens a page, and plan_lang.RISKY asks permission for it anyway)
@@ -223,22 +231,32 @@ def _shape(value: str) -> str:
     return " ".join("and" if w.lower() == "and" else re.sub(r"[^,;]+", "*", w) for w in value.split()) or "*"
 
 
-def _negations(text: str) -> set[str]:
-    """The negation / exclusion words of a value ("don't", "except", "all but", "other than")."""
+def _qualifiers(text: str) -> set[str]:
+    """The negation, exclusion and quantifier words of a value ("don't", "except", "all but", "other than",
+    "non-Red Lamp", "everything bar X")."""
     ws = [w.strip(",.;:!?\"'()[]").lower().replace(chr(0x2019), "'") for w in text.split()]   # typographic apostrophe
-    out = {w for w in ws if w in NEGATIONS or re.fullmatch(r"[a-z]+n't", w)}
+    out = {w for w in ws if w in NEGATIONS or w in QUANTIFIERS or re.fullmatch(r"[a-z]+n't", w)}
+    out |= {"non" for w in ws if w.startswith("non-")}
+    out |= {w for w in ws[1:-1] if w in MID_EXCLUSIONS}
     return out | {"other than" for a, b in zip(ws, ws[1:]) if (a, b) == ("other", "than")}
 
 
-def _slot_fits(val: str, orig: str) -> bool:
+def _slot_fits(val: str, orig: str, element: bool = True) -> bool:
     """E36: one value, not a list - no more than the original's words + 2, no new "and" / "," / ";".
-    E39: no negation or exclusion word the original did not have, unless that word is the whole value (an option
-    labelled "Never" / "No" / "None")."""
+    E39: a value that names an element (element=True) has no negation, exclusion or quantifier word the original
+    did not have, unless that word is the whole value (an option labelled "Never" / "No" / "All")."""
     if len(val.split()) > len(orig.split()) + SLOT_EXTRA_WORDS:
         return False
     v, o = f" {val.lower()} ", f" {orig.lower()} "
     return all(j not in v or j in o for j in SLOT_JOINS) and \
-        (len(val.split()) < 2 or _negations(val) <= _negations(orig))
+        (not element or len(val.split()) < 2 or _qualifiers(val) <= _qualifiers(orig))
+
+
+def _names_element(prog_t: str, n: int) -> bool:
+    """Slot {n} of a program template names an element of the page: a click / open target or a near anchor
+    (DATA_POS[2:]), not only text that is typed, searched or selected (E39 re-review)."""
+    ph = "{" + str(n) + "}"
+    return any(ph in v for rx in DATA_POS[2:] for v in rx.findall(prog_t))
 
 
 def _esc(value: str) -> str:
@@ -383,7 +401,7 @@ def fill_template(goal: str, goal_re: str, prog_t: str, kinds: list[str]) -> str
             val = str(num)
         else:
             orig = kind.split(":", 1)[1]
-            if not _slot_fits(val, orig):                             # E36: one value, not "X and Y"
+            if not _slot_fits(val, orig, _names_element(prog_t, n)):  # E36: one value, not "X and Y"
                 return None
             # the user's spelling of the value, from the original goal (the match is on the lower-cased goal)
             found = list(re.finditer(r"(?<![A-Za-z0-9])" + re.escape(val) + r"(?![A-Za-z0-9])", goal, re.I))
@@ -420,6 +438,11 @@ FILLER = {"please", "now", "then", "also", "just", "me", "my", "i", "want", "wou
 # "check in", "move from" is not "move to", "turn off" is not "turn on". They are never filler in a fuzzy fit (some
 # are STOP words for the similarity of `examples`), and never become the edge of a slot value.
 PARTICLES = {"in", "out", "up", "down", "on", "off", "to", "from", "into", "onto", "over"}
+# E39 re-review: two harmless particle differences of the E38 / bench F2 synonyms. The "to" right after a goal's
+# leading go / navigate / head / switch is part of the verb ("go to the Clothing category" = "open the ..."); after a
+# leading add / put / place, "in" / "into" / "onto" mean "to" ("put the Blue Mug in the cart" = "add ... to the cart")
+GO_VERBS = {"go", "navigate", "head", "switch"}
+ADD_TO = {"in": "to", "into": "to", "onto": "to"}
 PUNCT = ",.;:!?\"'()[]"
 _CLOSE = {'"': '"', "'": "'", "(": ")", "[": "]"}
 
@@ -433,10 +456,15 @@ def _spans(text: str) -> list[tuple[int, int]]:
     return [(m.start(), m.end()) for m in re.finditer(r"\S+", text) if m.group().strip(PUNCT)]
 
 
+def _quotes(v: str, ch: str) -> int:
+    """How many of ch in v are quote marks: an apostrophe between two letters ("Bob's", "don't") is not one."""
+    return len(re.findall(r"(?<![A-Za-z0-9])'|'(?![A-Za-z0-9])", v)) if ch == "'" else v.count(ch)
+
+
 def _stray(v: str, ch: str) -> bool:
     """The quote / bracket ch at an edge of v has no partner in v."""
     if ch in "\"'":
-        return v.count(ch) % 2 == 1
+        return _quotes(v, ch) % 2 == 1
     op, cl = ("(", ")") if ch in "()" else ("[", "]")
     return v.count(op) > v.count(cl) if ch == op else v.count(cl) > v.count(op)
 
@@ -454,8 +482,8 @@ def _clean_value(v: str, at_end: bool, secret: bool) -> str:
         if c in ",;:.":
             v = v[:-1]
         elif len(v) > 1 and o in _CLOSE and c == _CLOSE[o] and not _stray(v[1:-1], c) \
-                and (o not in "\"'" or o not in v[1:-1]):
-            return v[1:-1]                                    # '"Secret!"', "(Secret?)"
+                and (o not in "\"'" or not _quotes(v[1:-1], o)):
+            return v[1:-1]                                    # '"Secret!"', "(Secret?)", "'Bob's best friend'"
         elif o in "\"'([" and _stray(v, o):
             v = v[1:]
         elif c in "\"')]" and _stray(v, c):
@@ -473,6 +501,17 @@ def _canon(w: str) -> str:
 def _quiet(w: str) -> bool:
     w = w.lower()
     return (w in STOP or w in FILLER) and w not in PARTICLES
+
+
+def _verb_particles(toks: list[str]) -> tuple[list[str], list[int]]:
+    """Tokens for the fuzzy comparison: the "to" of a leading go / navigate / head / switch dropped, and after a
+    leading add / put / place "in" / "into" / "onto" read as "to" (see GO_VERBS). Also which tokens are kept."""
+    lead = next((i for i, t in enumerate(toks) if not _quiet(t)), None)
+    if lead is None or toks[lead].startswith("{"):
+        return list(toks), list(range(len(toks)))
+    keep = [i for i in range(len(toks)) if not (i == lead + 1 and toks[i] == "to" and toks[lead] in GO_VERBS)]
+    add = _canon(toks[lead]) == "add"
+    return [ADD_TO.get(toks[i], toks[i]) if add else toks[i] for i in keep], keep
 
 
 def _template_tokens(item: dict) -> list[str] | None:
@@ -508,7 +547,10 @@ def fuzzy_fill(goal: str, item: dict) -> str | None:
     if not kinds or T is None:
         return None
     spans = _spans(goal)
-    g = [goal[i:j].strip(PUNCT).lower() for i, j in spans]
+    g0 = [goal[i:j].strip(PUNCT).lower() for i, j in spans]     # the goal's tokens; g: as compared (go to, put in)
+    T = _verb_particles(T)[0]
+    g, keep = _verb_particles(g0)
+    spans, g0 = [spans[k] for k in keep], [g0[k] for k in keep]
     content = [t for t in T if not t.startswith("{") and not _quiet(t)]
     matched, values = 0, {}
     sm = difflib.SequenceMatcher(None, T, g, autojunk=False)
@@ -536,7 +578,7 @@ def fuzzy_fill(goal: str, item: dict) -> str | None:
                 return None
             # E39 (review #17): a particle at the edge of the value belongs to the verb ("turn off" + "dark mode");
             # a particle that is the whole value is an option's label ("set the switch to On")
-            vt = [g[k] for k in seg[a:b]]
+            vt = [g0[k] for k in seg[a:b]]
             ot = [t.lower() for t in _tokens(kinds[n][5:])] if kinds[n].startswith("text:") else []
             if len(vt) > 1 and ((vt[0] in PARTICLES and ot[:1] != vt[:1]) or
                                 (vt[-1] in PARTICLES and ot[-1:] != vt[-1:])):
@@ -560,8 +602,8 @@ def fuzzy_fill(goal: str, item: dict) -> str | None:
             if num is None:
                 return None
             val = str(num)
-        elif not _slot_fits(val, kind.split(":", 1)[1]):     # E36 size guard; E39 no negation ("never archive")
-            return None
+        elif not _slot_fits(val, kind.split(":", 1)[1], _names_element(item["program_t"], n)):
+            return None                                       # E36 size guard; E39 no negation ("never archive")
         else:
             val = _esc(val)                                   # E39 (review #22): '5"x7" frames' stays one string
         out = out.replace("{" + str(n) + "}", val)
