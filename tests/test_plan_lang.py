@@ -615,3 +615,23 @@ def test_a_non_error_check_that_is_absent_stays_quiet():
     env = Env({"home": [("button", "Login", "")]}, "home")
     res = make(env).run('if found "Accept cookies":\n    click "Accept cookies"\ndone "ok"')
     assert res["status"] == "done" and res["stats"]["llm_calls"] == 0
+
+
+def test_done_after_an_action_that_shows_an_error_asks_the_planner_once():
+    # E37 F8: "Create account" -> "You must accept the Terms of Service to continue"; the program said done
+    class SignupEnv(ActEnv):
+        def text(self):
+            return ("Review  You must accept the Terms of Service to continue" if any(a[1] == "Create account" for a in self.actions)
+                    else "Review your details")
+    env = SignupEnv({"review": [("checkbox", "I agree to the Terms of Service", ""), ("button", "Create account", "")]}, "review")
+    planner = FakePlanner(patch=['click "I agree to the Terms of Service"\nclick "Create account"\ndone "created"'])
+    res = make(env, planner).run('click "Create account"\ndone "created"')
+    assert "Terms of Service" in planner.calls[0][1]["error"] and len(planner.calls) == 1
+    assert ("CLICK", "I agree to the Terms of Service", "", False) in env.actions and res["status"] == "done"
+
+
+def test_with_a_dialog_open_its_fields_come_first():
+    els = [("input", "Search by name or email", ""), ("input", "Full name", ""), ("button", "Send invite", "")]
+    env = ActEnv({"users": els}, "users", dialog={"Full name", "Send invite"})
+    res = make(env).run('type "Neha Bansal" into "Name"\ndone "x"')
+    assert env.actions == [("TYPE", "Full name", "Neha Bansal", False)] and res["status"] == "done"

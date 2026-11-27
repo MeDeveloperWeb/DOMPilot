@@ -83,3 +83,19 @@ Each: where it showed up (bench run / task / phase), the mechanism, the fix, sta
   minimum, required ...) and that is "no" while the page DOES show an error-like sentence raises StepFailed with that
   sentence, so the planner sees the real message and picks the branch. Non-error checks stay silent.
 - **Status:** fixed (tests: guessed error check, quiet non-error check).
+
+## F8 — `done` right after an action that made the page show an error (false done)
+- **Seen:** e37_local `signup-wizard` cold/warm: "Create account" -> "You must accept the Terms of Service to continue"
+  (the program never ticked the box) -> `done`.
+- **Fix:** before `done`, error-like sentences that are NEW since the last action are shown to the planner (once per
+  message); ticking a checkbox/radio or choosing a dropdown option now re-arms the page's submit buttons (F5).
+
+## F9 — with a dialog open, fields of the page behind it were filled
+- **Seen:** e37_local `admin-invite-user`: `type "Neha Bansal" into "Name"` went into the page's "Search by name or
+  email" while the invite dialog's "Full name" was open.
+- **Fix:** with a dialog open, decide among its elements first; the whole page only if nothing in it fits.
+
+## F10 — a native `<select>` elsewhere blocked the custom-dropdown path
+- **Seen:** e37_local `admin-invite-user`: `select "Marketing" from "Team"` (a div dropdown) -> Laya picked the native
+  select "Role" -> field check refused -> 4 patches, stuck.
+- **Fix:** when the decided element is not the field (field check) the custom-dropdown path runs too.

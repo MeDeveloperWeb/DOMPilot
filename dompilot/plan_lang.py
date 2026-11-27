@@ -34,7 +34,8 @@ RESULT_MIN_ITEMS = 3       # `open next result`: a result list has >= 3 links to
 RESULT_MIN_WORDS = 3.0     # ... whose labels average >= 3 words (titles, not menus) - RESEARCH E21
 # words of an error / rejection message (E37, bench F7)
 ERRORISH = re.compile(r"\b(invalid|error|expired|incorrect|failed|failure|not valid|not found|not available|try again|"
-                      r"minimum|required|wrong|denied|unable|cannot|can't|isn't|already (registered|exists|taken))\b", re.I)
+                      r"minimum|required|wrong|denied|unable|cannot|can't|isn't|already (registered|exists|taken)|"
+                      r"you must|must be|please (enter|accept|select|choose|fill|provide|agree))\b", re.I)
 
 
 ACTION_KINDS = {"search", "click", "open", "type", "select", "click_near", "open_near", "click_next", "open_next",
@@ -419,6 +420,8 @@ class Interpreter:
         self.program: list[Stmt] = []
         self.replaced: dict[int, tuple] = {}           # id(stmt) -> (stmt, the lines that ran instead)
         self.ran_ok: dict[int, Stmt] = {}              # id(stmt) -> stmt, for lines that ran as written (E37)
+        self._text_before: str | None = None           # page text before the last action (E37 done-check)
+        self._done_warned: set[str] = set()
         self.acted: list[tuple] = []                   # (url, command, role, label, nth, how) of each action
         self.examples: list[dict] = []                 # executor training examples (memory.log_training)
         self._pages_seen: set[str] = set()
@@ -591,6 +594,7 @@ class Interpreter:
             self.log.append("go back")
             return None
         if k == "done":
+            self._fresh_error_check()
             raise Done(st.args[0])
         if k == "fail":                                   # a `do` expansion's report under its own check
             raise StepFailed(f"the expansion's own check failed: {st.args[0]}")
@@ -622,7 +626,8 @@ class Interpreter:
                 return self._act(f"select {st.args[0]} from {st.args[1]}", "SELECT", st.args[0], want_role="select",
                                  field=st.args[1])
             except StepFailed as e:
-                if "but this needs a select" not in str(e):
+                # E37 (bench F10): the decided <select> is another field ("Role" for "Team") or no select at all
+                if "but this needs a select" not in str(e) and "does not look like" not in str(e):
                     raise
                 return self._select_custom(st.args[0], st.args[1])
         if k in ("click_next", "open_next"):
@@ -642,6 +647,14 @@ class Interpreter:
         if getattr(self.rt, "laya", None) is not None:   # Laya also reads the address, title and page text
             self.rt.page_url, self.rt.page_title = self.env.url, getattr(self.env, "title", "")
             self.rt.page_text = self.env.text() if hasattr(self.env, "text") else ""
+        dlg = [e for e in els if getattr(e, "dialog", False)]
+        if dlg and len(dlg) < len(els):
+            # E37 (bench F9): an open dialog sits on top of the page - its fields first ("Name" is the dialog's
+            # "Full name", not the page's "Search by name"); the whole page only if nothing in it fits
+            r = self.rt.decide(None, command, dlg)
+            self.stats["dompilot_ms"] += r.get("model_ms", 0)
+            if r.get("status") == "act" and not r.get("mismatch"):
+                return r, els
         r = self.rt.decide(None, command, els)
         self.stats["dompilot_ms"] += r.get("model_ms", 0)
         return r, els
@@ -666,6 +679,21 @@ class Interpreter:
                              "(no shared word) - that field may not be on this page")
         self._do_action(el, op, value, press_enter, command, how=f"DOMPilot {r['confidence']:.2f}")
         self.stats["fast"] += 1
+
+    def _fresh_error_check(self) -> None:
+        """E37 (bench F8): the program says done, but the last action made the page show an error ("You must accept
+        the Terms of Service to continue") - the planner sees it first (once per message, so it cannot loop)."""
+        if self._text_before is None or not hasattr(self.env, "text"):
+            return
+        now = " ".join(self.env.text().split())
+        before = self._text_before
+        rx = r"[^.!?\n]{0,80}" + ERRORISH.pattern + r"[^.!?\n]{0,80}"
+        fresh = [m.group(0).strip() for m in re.finditer(rx, now, re.I)]
+        fresh = [h for h in fresh if h not in before and h not in self._done_warned][:3]
+        if fresh:
+            self._done_warned.update(fresh)
+            shown = " | ".join(f'"{h[:120]}"' for h in fresh)
+            raise StepFailed(f"about to finish, but after the last action the page shows: {shown}")
 
     def _guessed_error_check(self, args) -> None:
         """E37 (bench F7): `if found "Invalid coupon"` is the planner's GUESS at an error message; when it is "no" but
@@ -947,12 +975,17 @@ class Interpreter:
                 raise Stop(f'stopped before pressing "{el.label}" again: this run already created '
                            "something with it - put one-time steps before the loop")
             self.committed.add(key)
-        if op in ("TYPE", "SELECT"):
+        if op in ("TYPE", "SELECT") or (op == "CLICK" and (el.role in ("checkbox", "radio") or how.startswith("dropdown"))):
             # E37 (bench F5): new input on this page re-arms its submit buttons - trying a second coupon after the
             # first was rejected is not "the same submit again"
             here = self.env.url.split("#")[0].split("?")[0]
             self.committed = {c for c in self.committed if c[0] != here}
         result = {"element": el, "op": op, "value": value, "command": command}
+        if hasattr(self.env, "text"):
+            try:
+                self._text_before = " ".join(self.env.text().split())
+            except Exception:
+                self._text_before = None
         url = self.env.url
         page_els = self.env.observe()
         same = [e for e in page_els if e.role == el.role and e.label == el.label]
