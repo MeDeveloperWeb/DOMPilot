@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import re
 import time
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from urllib.parse import urlparse
@@ -36,10 +37,57 @@ RESULT_MIN_WORDS = 3.0     # ... whose labels average >= 3 words (titles, not me
 ERRORISH = re.compile(r"\b(invalid|error|expired|incorrect|failed|failure|not valid|not found|not available|try again|"
                       r"minimum|required|wrong|denied|unable|cannot|can't|isn't|already (registered|exists|taken)|"
                       r"you must|must be|please (enter|accept|select|choose|fill|provide|agree))\b", re.I)
+SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
+ERROR_WINDOW = 80          # characters of a long sentence kept on each side of its error word
+
+
+def error_sentences(text: str) -> list[str]:
+    """The error-like sentences of a page's visible text, in page order, each once (E37 F7/F8). E39 (findings 1, 26):
+    each LINE is cut at . ! ? around an ERRORISH word (at most ERROR_WINDOW characters each side), so a sentence never
+    runs into the next block of the page; one pass of ERRORISH plus slicing - the old [^.!?\\n]{0,80} regex
+    backtracked ~80 times per character (1.3 s on a 100k-character page) and ran after newlines were collapsed."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for line in text.splitlines():
+        for m in ERRORISH.finditer(line):
+            ends = [e.end() for e in SENTENCE_END.finditer(line, max(0, m.start() - ERROR_WINDOW), m.start())]
+            lo = ends[-1] if ends else max(0, m.start() - ERROR_WINDOW)
+            stop = SENTENCE_END.search(line, m.end(), min(len(line), m.end() + ERROR_WINDOW))
+            s = " ".join(line[lo:stop.end() if stop else m.end() + ERROR_WINDOW].split())
+            if s and s not in seen:
+                seen.add(s)
+                out.append(s)
+    return out
+
+
+def _norm(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def _ekey(text: str) -> str:
+    """A sentence (or page text) compared as text: case, spacing and numbers aside - a ticking "Sale ends in 00:299"
+    next to "Minimum order 499" is the same sentence a second later (E39, finding 1)."""
+    return re.sub(r"\d+", "0", " ".join(text.lower().split()))
+
+
+def _page_of(url: str) -> str:
+    """A page address without an in-page fragment ("#", "#top"); a hash route ("#/cart", "#!/cart") is a page."""
+    base, _, frag = (url or "").partition("#")
+    return base + ("#" + frag if frag.startswith(("/", "!")) else "")
+
+
+def _modal(el) -> bool:
+    """The element is in a dialog that sits ON TOP of the page (aria-modal, alertdialog, a <dialog> opened as modal).
+    E39 (findings 2, 15): a cookie banner built as role=dialog leaves the page usable. Element lists without the
+    collector's `modal` flag (None / missing) count every dialog, as in E37."""
+    m = getattr(el, "modal", None)
+    return bool(m) if m is not None else bool(getattr(el, "dialog", False))
 
 
 ACTION_KINDS = {"search", "click", "open", "type", "select", "click_near", "open_near", "click_next", "open_next",
                 "next_result", "back"}   # statements that act on the page (E37 effective-program rule)
+CHECKS = ("if_found", "if_text")         # E39 (finding 18): a patch of a check is for this page, not the program
+TARGETED = {"click", "open", "click_near", "open_near", "click_next", "open_next"}   # their first arg is a label
 FRESH_S = 2.0              # env.observe() reads the page again when its snapshot is older (E31)
 DO_MAX_STEPS = 8           # v1.5: DOMPilot runs a `do` sub-goal itself for at most this many actions
 RISKY = re.compile(r"\b(buy|pay|purchase|place order|order now|checkout|check out|delete|send|post|"
@@ -421,7 +469,13 @@ class Interpreter:
         self.replaced: dict[int, tuple] = {}           # id(stmt) -> (stmt, the lines that ran instead)
         self.ran_ok: dict[int, Stmt] = {}              # id(stmt) -> stmt, for lines that ran as written (E37)
         self._text_before: str | None = None           # page text before the last action (E37 done-check)
-        self._done_warned: set[str] = set()
+        self._url_before: str | None = None            # ... and its address (E39: a navigation is not a refusal)
+        self._dialog_before: set | None = None         # (role, label) of dialog elements before the last action
+        self._done_warned: set[str] = set()            # E39: error sentences already shown, once each (_ekey)
+        self._guess_warned: set[tuple] = set()         # (check statement, error sentence) already shown
+        self._dialog_warned: set[tuple] = set()        # (check statement, dialog elements) already shown
+        self._inputs: dict[str, dict] = {}             # page -> {field: value} this run put in (E39: re-arm submit)
+        self._pressed: dict[tuple, dict] = {}          # committed (page, label) -> the page's inputs at that press
         self._revealed: set[tuple] = set()             # (url, target) hover reveals tried (E38)
         self.acted: list[tuple] = []                   # (url, command, role, label, nth, how) of each action
         self.examples: list[dict] = []                 # executor training examples (memory.log_training)
@@ -482,7 +536,12 @@ class Interpreter:
                 extra = {"known": known} if known else {}
                 self.program = self._llm("write", page=page_text(self.env, els), **extra)
             else:
-                self.program = self._parse(program_text)
+                try:
+                    self.program = self._parse(program_text)
+                except PlanError as e:
+                    # E39 (finding 22): a recalled program that does not parse (a value with a quote filled in) is a
+                    # failed run - stopped, so the memory counts it against that program instead of crashing
+                    raise Stop(f"the program does not parse: {e}")
             self.say("program:\n" + to_text(self.program))
             self._block(self.program)
             status, message = "finished", "program ended without done"
@@ -529,6 +588,8 @@ class Interpreter:
             self.memory.note_typed(command, label)
         self.memory.learn_program(self.goal, self.effective_program(), ok, recalled, verified=verified)
         for url, command, role, label, nth, how in self.acted:
+            if how == "dropdown":       # E39 (finding 12): a dropdown's own steps (open, type, option) are no decision
+                continue                # for a plain `type ... into <field>` / `click <field>` line
             if ok or how == "memory":
                 self.memory.learn_decision(url, command, role, label, nth, ok)
         if ok:                                            # only verified runs become training data
@@ -547,7 +608,11 @@ class Interpreter:
             except StepFailed as e:
                 extra = self._patch(stmts, i, str(e))
             if extra:                                     # report/patch lines run next
-                self.replaced[id(st)] = (st, extra)       # (keeps st alive: ids are never reused)
+                # E39 (finding 18): an `if` fails only in its own check (a guessed error message, a dialog), so its
+                # patch is what THIS page needed; the stored program keeps the conditional and a replay checks again
+                # (it used to become the patch: "if found Invalid coupon" -> always type FLAT200)
+                if st.kind not in CHECKS:
+                    self.replaced[id(st)] = (st, extra)   # (keeps st alive: ids are never reused)
                 self._block(extra)
             i += 1
 
@@ -560,16 +625,13 @@ class Interpreter:
             return None
         what = " or ".join(f'"{a}"' for a in st.args) if k in ("if_found", "if_text") else ""
         if k == "if_found":
-            found = any(self._found(a) for a in st.args)        # any of them (E36)
+            # E39 (finding 8): a branch that clicks the label needs an element - page text is not clickable
+            clicked = {_norm(s.args[0]) for s in walk(st.body) if s.kind in TARGETED and s.args}
+            found = any(self._found(a, needs_element=_norm(a) in clicked) for a in st.args)   # any of them (E36)
             self.log.append(f'if found {what} -> {"yes" if found else "no"}')
             if not found:
-                self._guessed_error_check(st.args)
-                dlg = [e for e in self.env.observe() if getattr(e, "dialog", False)]
-                if dlg:
-                    # E37 (bench F6): a guessed confirm button ("Confirm") must not be skipped silently when the
-                    # dialog's button is named otherwise ("Delete user") - show the planner the dialog
-                    shown = ", ".join(f'"{e.label[:40]}"' for e in dlg[:10])
-                    raise StepFailed(f"{what} is not on the page, but a dialog is open with: {shown}")
+                self._guessed_error_check(st)
+                self._dialog_check(st, what)
             self._block(st.body if found else st.orelse)
             return None
         if k == "if_text":
@@ -582,7 +644,7 @@ class Interpreter:
             shown = any(norm(a) in page for a in st.args)
             self.log.append(f'if text {what} -> {"yes" if shown else "no"}')
             if not shown:
-                self._guessed_error_check(st.args)
+                self._guessed_error_check(st)
             self._block(st.body if shown else st.orelse)
             return None
         if k == "back":
@@ -638,7 +700,9 @@ class Interpreter:
         raise StepFailed(f"cannot run {st.src!r}")
 
     # --- DOMPilot-backed primitives --------------------------------------------------------
-    def _decide(self, command: str):
+    def _decide(self, command: str, fits=None):
+        """fits(result) -> bool: may a pick among a dialog's elements alone be used (the kind of element the line
+        needs)? None = any confident pick that carries the command's words."""
         els = self.env.observe()
         if not els:
             raise StepFailed("no interactive elements on the page")
@@ -648,17 +712,32 @@ class Interpreter:
         if getattr(self.rt, "laya", None) is not None:   # Laya also reads the address, title and page text
             self.rt.page_url, self.rt.page_title = self.env.url, getattr(self.env, "title", "")
             self.rt.page_text = self.env.text() if hasattr(self.env, "text") else ""
-        dlg = [e for e in els if getattr(e, "dialog", False)]
-        if dlg and len(dlg) < len(els):
+        dlg = [e for e in els if _modal(e)]
+        if dlg and len(dlg) < len(els) and not self._exact_on_page(command, els, fits):
             # E37 (bench F9): an open dialog sits on top of the page - its fields first ("Name" is the dialog's
-            # "Full name", not the page's "Search by name"); the whole page only if nothing in it fits
+            # "Full name", not the page's "Search by name"); the whole page only if nothing in it fits.
+            # E39 (findings 2, 15): only a MODAL dialog (a role=dialog cookie banner leaves the page usable: "Settings"
+            # clicked "Cookie settings"), never over a label exactly one page element has, and only a pick of the
+            # kind the line needs (a button of a dialog with no fields is no answer to `type ... into "Email"`)
             r = self.rt.decide(None, command, dlg)
             self.stats["dompilot_ms"] += r.get("model_ms", 0)
-            if r.get("status") == "act" and not r.get("mismatch"):
+            if r.get("status") == "act" and not r.get("mismatch") and (fits is None or fits(r)):
                 return r, els
         r = self.rt.decide(None, command, els)
         self.stats["dompilot_ms"] += r.get("model_ms", 0)
         return r, els
+
+    def _exact_on_page(self, command: str, els, fits=None) -> bool:
+        """Runtime.exact_match on the whole page (E34): exactly one element has the label the command names, and it
+        is an element this line can use (a navigating "Team" link is no answer to the dialog's "Team" dropdown)."""
+        exact = getattr(self.rt, "exact_match", None)
+        if not callable(exact):
+            return False
+        try:
+            hit = exact(command, els)
+        except Exception:
+            return False
+        return hit is not None and (fits is None or bool(fits({"element": hit[1], "op": hit[0], "model": "exact"})))
 
     def _act(self, command: str, op: str, value: str, press_enter=False, want_role=None, field=""):
         el = self._remembered(command, want_role)
@@ -667,9 +746,14 @@ class Interpreter:
             self.stats["fast"] += 1
             self.stats["memory_hits"] += 1
             return
-        r, els = self._decide(command)
+        def fits(r):                                      # a dialog-only pick must be what this line needs (E39)
+            e = r["element"]
+            return ((not want_role or e.role == want_role)
+                    and (not field or op not in ("TYPE", "SELECT") or r.get("model") == "exact"
+                         or field_fits(field, e.label, op, value)))
+        r, els = self._decide(command, fits)
         if (r["status"] != "act" or r.get("mismatch")) and self._reveal(field or re.sub(r"^\s*\S+\s+", "", command)):
-            r, els = self._decide(command)                # E38: it was a hover menu - read again after hovering
+            r, els = self._decide(command, fits)          # E38: it was a hover menu - read again after hovering
         el = r["element"]
         if r["status"] != "act":
             raise StepFailed(f'DOMPilot is unsure ({r["reason"]}, confidence {r["confidence"]:.2f})')
@@ -683,69 +767,145 @@ class Interpreter:
         self._do_action(el, op, value, press_enter, command, how=f"DOMPilot {r['confidence']:.2f}")
         self.stats["fast"] += 1
 
-    def _fresh_errors(self) -> list[str]:
-        """Error-like sentences on the page now that were not there before the last action."""
+    def _new_errors(self, same_page: bool = False, limit: int = 10) -> list[str]:
+        """Error-like sentences on the page now that were not on it before the last action (E37). A sentence is old
+        when the text before had it, numbers aside (E39: a ticking counter next to "Minimum order 499" made a "new"
+        window on every read). same_page (E39, finding 1): none after a navigation - every sentence of a new page is
+        new, and its static help text ("If the information is wrong you should see error messages") is no refusal."""
         if self._text_before is None or not hasattr(self.env, "text"):
             return []
+        if same_page and _page_of(self.env.url) != _page_of(self._url_before or ""):
+            return []
         try:
-            now = " ".join(self.env.text().split())
+            now = self.env.text()
         except Exception:
             return []
-        rx = r"[^.!?\n]{0,80}" + ERRORISH.pattern + r"[^.!?\n]{0,80}"
-        return [h for h in (m.group(0).strip() for m in re.finditer(rx, now, re.I)) if h not in self._text_before][:3]
+        before = _ekey(self._text_before)
+        known = {_ekey(s) for s in error_sentences(self._text_before)}
+        out = []
+        for s in error_sentences(now):
+            k = _ekey(s)
+            if k not in known and k not in before:       # (the set first: most sentences of a page are old)
+                out.append(s)
+                if len(out) >= limit:
+                    break
+        return out
+
+    def _fresh_errors(self) -> list[str]:
+        """For a patch: the step may have failed because the page refused the action before it (a form error)."""
+        return self._new_errors()[:3]
 
     def _fresh_error_check(self) -> None:
         """E37 (bench F8): the program says done, but the last action made the page show an error ("You must accept
-        the Terms of Service to continue") - the planner sees it first (once per message, so it cannot loop)."""
-        if self._text_before is None or not hasattr(self.env, "text"):
+        the Terms of Service to continue") - the planner sees it first, once per message, so it cannot loop. E39
+        (finding 1): only sentences new on the SAME page; with LLM help off the run finishes (the log keeps the
+        message) - stopping refused correct runs."""
+        fresh = [h for h in self._new_errors(same_page=True) if _ekey(h) not in self._done_warned][:3]
+        if not fresh:
             return
-        now = " ".join(self.env.text().split())
-        before = self._text_before
-        rx = r"[^.!?\n]{0,80}" + ERRORISH.pattern + r"[^.!?\n]{0,80}"
-        fresh = [m.group(0).strip() for m in re.finditer(rx, now, re.I)]
-        fresh = [h for h in fresh if h not in before and h not in self._done_warned][:3]
-        if fresh:
-            self._done_warned.update(fresh)
-            shown = " | ".join(f'"{h[:120]}"' for h in fresh)
-            raise StepFailed(f"about to finish, but after the last action the page shows: {shown}")
+        self._done_warned.update(_ekey(h) for h in fresh)
+        shown = " | ".join(f'"{h[:120]}"' for h in fresh)
+        if getattr(self.planner, "off", False):
+            self.log.append(f"note: finished, but after the last action the page shows: {shown}")
+            return
+        raise StepFailed(f"about to finish, but after the last action the page shows: {shown} "
+                         "(if the task is done anyway, write the done line again)")
 
-    def _guessed_error_check(self, args) -> None:
+    def _guessed_error_check(self, st: Stmt) -> None:
         """E37 (bench F7): `if found "Invalid coupon"` is the planner's GUESS at an error message; when it is "no" but
         the page does show an error-like sentence ("This coupon has expired"), the branch must not be skipped
-        silently - the planner is shown the real message and decides."""
+        silently - the planner is shown the real message and decides. E39 (finding 1): only a sentence that is new
+        since the last action (a footer's "Can't find your order?" is not the coupon's answer), once per statement
+        and message (a planner that keeps its check was asked until "stuck"); with LLM help off the branch the
+        check chose runs (the log keeps the message)."""
+        args = st.args
         if not any(ERRORISH.search(a) for a in args) or not hasattr(self.env, "text"):
             return
-        text = " ".join(self.env.text().split())
-        hits = [m.group(0).strip() for m in re.finditer(r"[^.!?\n]{0,80}" + ERRORISH.pattern + r"[^.!?\n]{0,80}", text, re.I)]
-        hits = [h for h in hits if not any(a.lower() in h.lower() for a in args)][:3]
-        if hits:
-            shown = " | ".join(f'"{h[:120]}"' for h in hits)
-            asked = " or ".join(f'"{a}"' for a in args)
-            raise StepFailed(f"checked for {asked}, which is not on the page, but the page says: {shown}")
+        hits = [h for h in self._new_errors() if not any(a.lower() in h.lower() for a in args)]
+        hits = [h for h in hits if (st.src, _ekey(h)) not in self._guess_warned][:3]
+        if not hits:
+            return
+        self._guess_warned.update((st.src, _ekey(h)) for h in hits)
+        shown = " | ".join(f'"{h[:120]}"' for h in hits)
+        asked = " or ".join(f'"{a}"' for a in args)
+        if getattr(self.planner, "off", False):
+            self.log.append(f"note: checked for {asked}, which is not on the page, but the page says: {shown}")
+            return
+        raise StepFailed(f"checked for {asked}, which is not on the page, but the page says: {shown} "
+                         "(if that message does not change this step, write the line again)")
+
+    def _dialog_check(self, st: Stmt, what: str) -> None:
+        """E37 (bench F6): a guessed `if found "Confirm"` must not skip a confirm dialog silently when the dialog's
+        button is named otherwise ("Delete user") - the planner is shown the dialog. E39 (finding 3): only for that
+        shape - an `if found` with no else (an else says what to do when it is absent), a dialog that appeared with
+        the last action or is modal (a cookie banner that was already there is not this step's dialog), once per
+        statement and dialog; with LLM help off the line is skipped as before E37 (the log says why)."""
+        if st.orelse:
+            return
+        before = self._dialog_before
+        dlg = [e for e in self.env.observe() if getattr(e, "dialog", False)
+               and (_modal(e) or (before is not None and (e.role, e.label) not in before))]
+        if not dlg:
+            return
+        key = (st.src, tuple(sorted((e.role, e.label) for e in dlg)))
+        if key in self._dialog_warned:
+            return
+        self._dialog_warned.add(key)
+        shown = ", ".join(f'"{e.label[:40]}"' for e in dlg[:10])
+        if getattr(self.planner, "off", False):
+            self.log.append(f"note: {what} is not on the page, but a dialog is open with: {shown}")
+            return
+        raise StepFailed(f"{what} is not on the page, but a dialog is open with: {shown} (if this step needs the "
+                         "dialog, write the line for it; if not, write the line again)")
+
+    @staticmethod
+    def _trigger_problem(r: dict, field: str, value: str) -> str:
+        """Why the element decided for `click <field>` cannot be that dropdown's trigger ("" = it can be). E39: the
+        trigger is clicked and may be typed into, so it must look like the field (finding 12: "City name" opened and
+        overwrote "Full name" - the same check as a `type` line) and must not be a button that commits or creates
+        (finding 13: "Confirm delivery slot" was pressed to "open" the slot dropdown) unless the field itself is
+        named with that word ("Sort order"); a link that goes somewhere is no dropdown either."""
+        el = r["element"]
+        if el.role not in ("input", "button", "link") or (el.role == "link" and el.href and not el.href.endswith("#")):
+            return f'DOMPilot picked the {el.role} "{el.label[:40]}" for the dropdown "{field}", which does not open a list'
+        commits = {w.lower() for w in COMMIT.findall(el.label)} - {w.lower() for w in COMMIT.findall(field)}
+        if commits or (CREATE.search(el.label) and not CREATE.search(field)):
+            return (f'the best match for the dropdown "{field}" is "{el.label[:40]}", which would submit or create, '
+                    "not open a list")
+        if r.get("model") != "exact" and not field_fits(field, el.label, "SELECT", value):
+            return (f'DOMPilot picked the {el.role} "{el.label[:40]}", which does not look like the dropdown "{field}" '
+                    "- that field may not be on this page")
+        return ""
 
     def _select_custom(self, value: str, field: str):
         """E37 (bench F1): a dropdown that is not a <select> - a combobox trigger + a list of role=option items, as
         component libraries render them, or an autocomplete input. Open it (or type the value), read the page
-        again, click the option with that label (one that just appeared first)."""
+        again, click the option with that label among the elements that just appeared. E39 (findings 6, 14): only
+        those (the whole page gave "Blue" links and "Upgrade to Premium" buttons), and only the exact label or the
+        value as whole words of one ("UK" is not "Ukraine")."""
         norm = lambda s: " ".join(s.lower().split()).strip(" :▾▼")    # noqa: E731
-        r, els = self._decide(f"click {field}")
+        r, els = self._decide(f"click {field}", fits=lambda r: not self._trigger_problem(r, field, value))
         trig = r["element"]
         if r["status"] != "act":
             raise StepFailed(f'cannot find the dropdown "{field}" ({r.get("reason", "")})')
-        before = {(e.role, norm(e.label)) for e in els}
+        problem = self._trigger_problem(r, field, value)
+        if problem:
+            raise StepFailed(problem)
+        before = Counter((e.role, norm(e.label)) for e in els)
         v = norm(value)
+        word = re.compile(rf"(?<!\w){re.escape(v)}(?!\w)")
 
         def option():
-            opts = [e for e in self.env.observe() if norm(e.label) != norm(trig.label)]
-            new = [e for e in opts if (e.role, norm(e.label)) not in before]
-            for group in (new, opts):                        # an option that just appeared first
-                exact = [e for e in group if norm(e.label) == v]
-                starts = [e for e in group if norm(e.label).startswith(v)]
-                contains = [e for e in group if v in norm(e.label)]
-                pick = exact[:1] or (starts if len(starts) == 1 else []) or (contains if len(contains) == 1 else [])
-                if pick:
-                    return pick[0], None
-            return None, ", ".join(f'"{e.label[:30]}"' for e in (new or opts)[:12])
+            now = [e for e in self.env.observe() if norm(e.label) != norm(trig.label)]
+            have = Counter((e.role, norm(e.label)) for e in now)
+            new = [e for e in now if have[(e.role, norm(e.label))] > before[(e.role, norm(e.label))]]
+            exact = [e for e in new if norm(e.label) == v]
+            starts = [e for e in new if word.match(norm(e.label))] if len(v) >= 3 else []
+            inside = [e for e in new if word.search(norm(e.label))] if len(v) >= 3 else []
+            pick = exact[:1] or (starts if len(starts) == 1 else []) or (inside if len(inside) == 1 else [])
+            if pick:
+                return pick[0], None
+            return None, ", ".join(f'"{e.label[:30]}"' for e in new[:12]) or "nothing new appeared"
 
         # open it first (a div combobox is collected as an input too, and clicking a real input only focuses it);
         # an autocomplete shows its options only after typing
@@ -760,9 +920,13 @@ class Interpreter:
             if hasattr(self.env, "wait"):
                 self.env.wait(400)
             opt, shown = option()
+        if opt is None and hasattr(self.env, "wait"):
+            self.env.wait(600)                            # E39 (finding 14): a list that renders late - read again
+            opt, shown = option()
         if opt is None:
-            raise StepFailed(f'opened "{trig.label[:40]}" but no option "{value}" appeared (options: {shown})')
-        self._do_action(opt, "CLICK", "", False, f"select {value} from {field}", how="dropdown: option")
+            raise StepFailed(f'opened "{trig.label[:40]}" but no option "{value}" appeared (new on the page: {shown})')
+        self._do_action(opt, "CLICK", "", False, f"select {value} from {field}", how="dropdown: option",
+                        field_key=field)
         self.stats["fast"] += 1
         return None
 
@@ -909,15 +1073,17 @@ class Interpreter:
         self._do_action(el, "CLICK", "", False, f'{verb} {what} near {anchor}', how=how)
         self.stats["fast"] += 1
 
-    def _found(self, what: str) -> bool:
+    def _found(self, what: str, needs_element: bool = False) -> bool:
         """An element matching `what`, or (E37, bench F3) the page's visible text showing it: product names are
-        often plain text, not elements, and a "no" there sent a loop down the wrong branch."""
+        often plain text, not elements, and a "no" there sent a loop down the wrong branch. E39 (finding 8): the
+        text must show it as whole words ("Close" is not in "closed on Sundays"), and needs_element (the branch
+        clicks that label: text cannot be clicked) skips the text."""
         if self._found_element(what):
             return True
-        if not hasattr(self.env, "text"):
+        if needs_element or not hasattr(self.env, "text"):
             return False
-        norm = lambda x: " ".join(x.lower().split())       # noqa: E731
-        return len(norm(what)) >= 3 and norm(what) in norm(self.env.text())
+        w = _norm(what)
+        return len(w) >= 3 and re.search(rf"(?<!\w){re.escape(w)}(?!\w)", _norm(self.env.text())) is not None
 
     def _found_element(self, what: str) -> bool:
         # same rule as a normal action: the best element plus its exact duplicates (a list of
@@ -980,17 +1146,24 @@ class Interpreter:
         except PlanError:
             pass
 
-    def _do_action(self, el, op, value, press_enter, command, how):
+    def _do_action(self, el, op, value, press_enter, command, how, field_key: str = ""):
         if self.stats["actions"] >= self.max_actions:
             raise Stop(f"action budget ({self.max_actions}) used up")
         if not self.allow_irreversible and (RISKY.search(el.label) or RISKY.search(command)):
             raise Stop(f'needs permission: "{el.label}" looks irreversible (run with --allow-irreversible)')
+        here = self.env.url.split("#")[0].split("?")[0]
         if op == "CLICK" and COMMIT.search(el.label):
-            spot = (self.env.url.split("#")[0].split("?")[0], el.label.strip().lower())
-            if spot in self.committed:
+            spot = (here, el.label.strip().lower())
+            inputs = self._inputs.get(here, {})
+            # E37 (bench F5): new input on this page re-arms its submit buttons - trying a second coupon after the
+            # first was rejected is not "the same submit again". E39 (findings 5, 11, 13): only input that CHANGED
+            # since that press - re-filling the same values and pressing again is the E23 re-submit this guard
+            # is for; opening a dropdown or ticking a box twice changes nothing
+            if spot in self.committed and self._pressed.get(spot) == inputs:
                 raise Stop(f'stopped before pressing "{el.label}" a second time on this page '
                            "(it may submit again); check the page and decide")
             self.committed.add(spot)
+            self._pressed[spot] = dict(inputs)
         if op == "CLICK" and CREATE.search(el.label):
             # creating things (a playlist, an item) happens once per run: a `do` replayed inside a
             # loop must not create one per round (RESEARCH E25: 7 playlists named alike)
@@ -999,19 +1172,16 @@ class Interpreter:
                 raise Stop(f'stopped before pressing "{el.label}" again: this run already created '
                            "something with it - put one-time steps before the loop")
             self.committed.add(key)
-        if op in ("TYPE", "SELECT") or (op == "CLICK" and (el.role in ("checkbox", "radio") or how.startswith("dropdown"))):
-            # E37 (bench F5): new input on this page re-arms its submit buttons - trying a second coupon after the
-            # first was rejected is not "the same submit again"
-            here = self.env.url.split("#")[0].split("?")[0]
-            self.committed = {c for c in self.committed if c[0] != here}
         result = {"element": el, "op": op, "value": value, "command": command}
         if hasattr(self.env, "text"):
             try:
-                self._text_before = " ".join(self.env.text().split())
+                self._text_before = self.env.text()       # raw: its line breaks end sentences (E39)
             except Exception:
                 self._text_before = None
         url = self.env.url
         page_els = self.env.observe()
+        self._url_before = url
+        self._dialog_before = {(e.role, e.label) for e in page_els if getattr(e, "dialog", False)}
         same = [e for e in page_els if e.role == el.role and e.label == el.label]
         nth = next((n for n, e in enumerate(same) if e.index == el.index), 0)
         try:
@@ -1022,7 +1192,9 @@ class Interpreter:
             raise StepFailed(f"the browser could not do it: {type(e).__name__}")
         self.stats["actions"] += 1
         self.calls_since_action = 0
-        self.acted.append((url, command, el.role, el.label, nth, "memory" if how == "memory" else "model"))
+        self._note_input(here, el, op, value, how, field_key)
+        source = "memory" if how == "memory" else ("dropdown" if how.startswith("dropdown") else "model")
+        self.acted.append((url, command, el.role, el.label, nth, source))
         # a training example for the executor (RESEARCH E35): the page it saw, the command, what was done
         self.examples.append({"url": url, "title": getattr(self.env, "title", ""), "command": command, "op": op,
                               "elements": [[e.role, e.label] for e in page_els[:120]],
@@ -1031,6 +1203,23 @@ class Interpreter:
         what = f'{op} {el.role} "{el.label[:50]}"' + (f" = {value}" if op != "CLICK" else "")
         self.log.append(f"{command} -> {what} ({how})")
         self.say(f"  {what}   [{how}]")
+
+    def _note_input(self, here: str, el, op: str, value: str, how: str, field_key: str = "") -> None:
+        """What this run has put into the fields of page `here` (E39): a submit button pressed again re-arms only if
+        this changed since its last press. A checkbox counts as ticked by this run when clicked an odd number of
+        times; a radio is the choice of its group (same place in the page structure); a custom dropdown is the
+        option chosen for its field."""
+        state = self._inputs.setdefault(here, {})
+        label = el.label.strip().lower()
+        if op in ("TYPE", "SELECT"):
+            state[("field", label)] = value
+        elif op == "CLICK" and el.role == "checkbox":
+            if state.pop(("check", label), None) is None:
+                state[("check", label)] = True
+        elif op == "CLICK" and el.role == "radio":
+            state[("radio", el.path)] = label
+        elif op == "CLICK" and how == "dropdown: option":
+            state[("dropdown", field_key.strip().lower())] = label
 
     # --- LLM-backed statements --------------------------------------------------------------
     def _do(self, subgoal: str) -> None:
@@ -1105,8 +1294,11 @@ class Interpreter:
                 s.ctx = st                                # op + value come from the failing line
                 s.seen = els                              # its number is from THIS list
         # a single plain replacement is kept for later loop rounds; `pick` (element numbers
-        # change from page to page), `report` and `done` are one-off
-        if len(lines) == 1 and lines[0].kind not in ("pick", "report", "done"):
+        # change from page to page), `report` and `done` are one-off. E39: not for a line that already worked as
+        # written in an earlier round (finding 20: round 3's patch overwrote "Load more" for every round - the E37
+        # loop rule only saw multi-line patches), nor for a check (finding 18: the patch is for this page)
+        if (len(lines) == 1 and lines[0].kind not in ("pick", "report", "done") and st.kind not in CHECKS
+                and id(st) not in self.ran_ok):
             stmts[i] = lines[0]
         return lines
 
