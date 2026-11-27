@@ -311,7 +311,9 @@ class Runs:
         if job["kind"] == "program" and not job["llm_help"]:
             planner = OffPlanner()
         elif job["kind"] == "test":
-            planner = ClaudePlanner("haiku", if_text=True)
+            # default prompt, no `if text`: E23 refuted it (guessed confirmations, re-submitted forms) and the
+            # caller's expect_text is the check (E36; audit: 2 extra calls in the MCP runs)
+            planner = ClaudePlanner("haiku")
         holder = {}
 
         def verify(page):
