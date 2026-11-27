@@ -17,8 +17,8 @@
 | | |
 |---|---|
 | **Phase** | 8 — Plan language: built + evaluated (E16–E24; final: 32/32 verified, 1.38 LLM calls/task, 4.2× fewer than the step loop). Phase 9: v1.5 tried and rejected (E18). Phases 1–7 experiments done |
-| **Next step** | **Phase 10 — Laya replaces MiniLM (2026-11-26):** Laya is the runtime default. Fine-tune on Kaggle (`dompilot-laya-train`, H28) → evaluate vs v1 + laya-browser (E26 steps, planner set, live gates) → set the default checkpoint. Later: final report; real-extension check |
-| **Blockers** | None |
+| **Next step** | **Phase 11 — autopilot (2026-11-27/28): one planner call, then learning per site.** Site memory (E33), exact fast path (E34), training log (E35), 4 parallel packages (E36), hard-benchmark fixes (E37). Hard benchmark: `bench/` (35 localhost + 45 public tasks, cold/warm/variant). Next: E37 re-run result, public suite, int8/short gates, fine-tune push (Prakash), fuzzy templates |
+| **Blockers** | Kaggle push needs Prakash (dataset version + kernel push denied to the agent: external account) |
 
 ### Setup checklist
 
@@ -290,3 +290,12 @@ Small, working-level decisions. Big ones also go in `HANDOFF.md` §4.
 - Built `dompilot/mcp_server.py` (stdio JSON-RPC, no SDK): `dompilot_run_test`, `dompilot_run_program` (`llm_help=false` = zero LLM calls), `dompilot_get_run`, `dompilot_list_runs`; traces in `runs/<id>/` + `runs/index.jsonl` (git-ignored; password-like values masked). `LANGUAGE` moved to `plan_lang` (light import for the tool description). `plan_run.run_task` takes `planner=` / `tracer=`. `compare_modes` keeps step logs.
 - E2E on `tests/fixtures/mini_app` (localhost) found and fixed: `near` with a plain-text anchor (`PlaywrightEnv.nearest`, same card/row), `done` inside a `do` expansion ended the whole task. `expect_text` caught a false "done". 61 tests pass.
 - Register in the project to test: `claude mcp add dompilot -- D:\re-light\minor-project\.venv\Scripts\python.exe D:\re-light\minor-project\dompilot\mcp_server.py`. Don't run `server.py` (extension) at the same time (two Laya models).
+
+### 2026-11-27/28 (autopilot run, Phase 11)
+- Prakash: "it's all yours ... single planner call ... it should be learning every time ... make a team like a company". Laya stays (MiniLM "dumb"), make it faster; git allowed (local repo in minor-project, checkpoint commits, never pushed); all-out usage; laptop safety: Laya capped at 6 threads, RAM/CPU watcher (`dompilot/resources.py`) + bench waits for resources.
+- Phase 1 workflow (7 agents): research (plan caching & memory, self-learning, CPU speed) + failure audit + code map -> `research_notes/autopilot/`; hard benchmark built and validated: `bench/local` (7 SPA apps, 35 tasks, 70 variants) and `bench/public` (45 tasks: youtube, video, shopping, forms).
+- Built: site memory (`dompilot/memory.py`, E33: replay verified programs as templates, page map for the planner, verified decisions, per-site skills), exact-label fast path (E34: 16/16, 1.2 calls/task, 17 s), training log (E35), `bench/run.py` + `bench/report.py`.
+- Phase 2 workflow (11 agents: 4 implementers + reviewers + fixers): page reading/actions, interpreter/planner, memory hardening, Laya speed (loader 40.9 -> 4.8 s, 2.77 -> 1.08 GB) -> merged, 303 tests.
+- Bench baseline e33_local_v2: cold 22/35, 3.40 calls; warm 23/35, 1.66; variant 46/70, 2.29 (warm vs cold where both verified: 2.43 -> 0.38 calls, 13.5 -> 4.9 s). Findings F1-F6 fixed (E37), 312 tests; re-run e37_local running (first 20 runs: 0 failures).
+- Kaggle fine-tune "COMPLETE" but crashed (KeyError 'options'; no checkpoint). Fixed + CPU smoke run OK; **Prakash: push it** - `kaggle datasets version -p kaggle_laya/dataset -m "fix options" --dir-mode zip`, then `kaggle kernels push -p kaggle_laya/kernel`.
+- Leftover: 4 agent worktrees in D:e-light\.claude\worktrees (outer repo; removal was denied to the agent) - `git -C D:e-light worktree remove --force <path>` + `git branch -D worktree-wf_634087fd-033-N`.
