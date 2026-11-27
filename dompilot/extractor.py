@@ -33,6 +33,7 @@ class Element:
     path: str = "" # tag.class path of its last 6 ancestors; items of one list share it (Phase 8)
     frame: str = "" # URL of the frame it lives in ("" = the page itself); players are iframes (E31)
     dialog: bool = False  # inside an open dialog / modal (E37: a guessed `if found` must not skip past it)
+    modal: bool = False   # inside a MODAL dialog: aria-modal, alertdialog, <dialog> by showModal() (E39: blocks the page)
 
 
 # JavaScript that runs INSIDE the page. It walks the DOM, keeps only visible
@@ -43,6 +44,9 @@ _JS_COLLECT = (
     + "\nreturn globalThis.__dompilotCollect(start || 0);\n}"
 )   # the collector lives in collect.js (shared with the browser extension)
 _JS_WAKE = "() => globalThis.__dompilotWake ? globalThis.__dompilotWake() : 0"
+# E38/E39: find a hidden hover-menu item by label and stamp the container to hover over -> {anchor, label} or null
+_JS_HOVER = _JS_COLLECT.replace("(start) => {", "(text) => {", 1).replace(
+    "return globalThis.__dompilotCollect(start || 0);", "return globalThis.__dompilotCollect(0, text);")
 
 
 def normalize_url(url: str) -> str:
@@ -61,7 +65,8 @@ def extract(page: Page) -> list[Element]:
         except Exception:
             continue
     return [Element(index=i, role=r["role"], label=r["label"], selector=r["selector"], href=r.get("href", ""),
-                    path=r.get("path", ""), frame=url, dialog=bool(r.get("dialog", False)))
+                    path=r.get("path", ""), frame=url, dialog=bool(r.get("dialog", False)),
+                    modal=bool(r.get("modal", False)))
             for i, (r, url) in enumerate(raw)]
 
 

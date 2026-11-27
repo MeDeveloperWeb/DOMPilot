@@ -130,26 +130,49 @@ _JS_NEAREST = r"""([anchor, ids]) => {
   const want = norm(anchor);
   const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
                           return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  // E39 (review #7, #23): the page in rendered order with its open shadow roots - a host's shadow tree where the host
+  // sits, light children where its <slot>s show them (web-component cards: slotted title, shadow-DOM "Add to cart")
+  const nodes = [], done = new Set(), stack = document.body ? [document.body] : [];
+  const push = (kids) => { for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]); };
+  while (stack.length) {
+    const n = stack.pop();
+    if (done.has(n)) continue;
+    done.add(n);
+    nodes.push(n);
+    if (n.nodeType !== 1) continue;
+    push(n.childNodes);
+    if (n.shadowRoot) push(n.shadowRoot.childNodes);
+    else if (n.tagName === 'SLOT' && n.assignedNodes) push(n.assignedNodes());
+  }
+  const host = (n) => n.parentNode && n.parentNode.host;                       // the top of a shadow tree
+  const up = (n) => n.assignedSlot || n.parentElement || host(n) || null;      // the parent on screen
+  const byId = new Map();
+  for (const n of nodes)
+    if (n.nodeType === 1 && n.hasAttribute('data-dompilot') && !byId.has(n.getAttribute('data-dompilot')))
+      byId.set(n.getAttribute('data-dompilot'), n);
   // where the text is: text nodes first (fast); a name split over tags ("<b>Red</b> Lamp") -> smallest element
   let anchors = [];
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let n = walk.nextNode(); n && anchors.length < 20; n = walk.nextNode())
-    if (norm(n.textContent).includes(want) && n.parentElement && shown(n.parentElement)) anchors.push(n.parentElement);
+  for (const n of nodes) {
+    if (anchors.length >= 20) break;
+    const p = n.nodeType === 3 && (n.parentElement || host(n));
+    if (p && norm(n.textContent).includes(want) && shown(p)) anchors.push(p);
+  }
   if (!anchors.length) {
-    const els = [...document.body.querySelectorAll('*')].filter((e) => !['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(e.tagName)
+    const els = nodes.filter((e) => e.nodeType === 1 && e !== document.body && !['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(e.tagName)
       && norm(e.textContent).includes(want) && shown(e));
     els.sort((a, b) => a.textContent.length - b.textContent.length);
     anchors = els.slice(0, 5);
   }
   if (!anchors.length) return null;
-  const depth = (el) => { let d = 0; for (let n = el; n; n = n.parentElement) d++; return d; };
+  const depth = (el) => { let d = 0; for (let n = el; n; n = up(n)) d++; return d; };
   const centre = (el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const chains = anchors.map((a) => { const s = new Set(); for (let n = a; n; n = up(n)) s.add(n); return s; });
   let best = null;
   for (const id of ids) {
-    const c = document.querySelector(`[data-dompilot="${id}"]`);
+    const c = byId.get(String(id));
     if (!c) continue;
-    for (const a of anchors) {
-      let lca = c; while (lca && !lca.contains(a)) lca = lca.parentElement;
+    for (const [k, a] of anchors.entries()) {
+      let lca = c; while (lca && !chains[k].has(lca)) lca = up(lca);         // deepest shared ancestor, across shadow roots
       const [x1, y1] = centre(a), [x2, y2] = centre(c);
       const score = [lca ? depth(lca) : 0, -Math.hypot(x1 - x2, y1 - y2)];
       if (!best || score[0] > best.score[0] || (score[0] === best.score[0] && score[1] > best.score[1])) best = { id, score };
@@ -208,21 +231,23 @@ class PlaywrightEnv:
 
     def reveal(self, text: str) -> bool:
         """E38: a hover menu - an element named `text` exists but is hidden until the mouse is over its container
-        ("Remove photo" on a profile picture). Hover the container and read the page again. True if it did."""
-        js = ("(t) => { const n = (s) => (s || '').toLowerCase().replace(/\\s+/g, ' ').trim(); const h = globalThis.__dompilotHidden || [];"
-              " const x = h.find((e) => n(e.label) === n(t)) || h.find((e) => n(e.label).includes(n(t)) && n(t).length > 2);"
-              " return x ? x.anchor : null; }")
+        ("Remove photo" on a profile picture). Hover the container and read the page again. True if the element
+        shows now. E39 (review #24, #29, #30): the hidden element is looked up now, in the live page, by label."""
+        from extractor import _JS_HOVER
+        norm = lambda s: " ".join((s or "").lower().split())        # noqa: E731
         try:
-            self.observe()                                   # the hidden list belongs to the latest read
-            sel = self.page.evaluate(js, text)
-            if not sel:
+            hit = self.page.evaluate(_JS_HOVER, text)
+            if not hit:
                 return False
-            self.page.locator(sel).first.hover(timeout=3000)
+            self.page.locator(hit["anchor"]).first.hover(timeout=3000)
             self.page.wait_for_timeout(250)
+            self._cache = None
+            # a hover that shows nothing (an element hidden for good, a menu that opens on click) is no reveal
+            want = {norm(hit["label"]), norm(text)}
+            return any(w == norm(e.label) or (len(w) > 2 and w in norm(e.label)) for e in self.observe() for w in want)
         except Exception:
+            self._cache = None
             return False
-        self._cache = None
-        return True
 
     def nearest(self, anchor: str, candidates):
         """`click X near "<text>"` when the text is not an element (E32): the candidate that shares
