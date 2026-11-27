@@ -172,9 +172,10 @@ def test_a_non_modal_banner_does_not_take_a_page_click():
     assert env.actions == [("CLICK", "Settings", "", False)] and res["status"] == "done"
 
 
-def test_a_dialog_pick_never_beats_a_full_page_exact_label():
-    # 2: even with a modal dialog, an exact label that exactly one page element has wins
-    env = ActEnv(BANNER_PAGE, "home", dialog=BANNER, modal=BANNER)
+def test_without_a_modal_flag_a_full_page_exact_label_beats_a_dialog_pick():
+    # 2: the collector gave no modal flag (every dialog counts as on top): an exact label that exactly one page
+    # element has wins. With a KNOWN modal the page behind it is blocked (re-review 1, below).
+    env = ActEnv(BANNER_PAGE, "home", dialog=BANNER)
     interp(env, rt=ExactRT()).run('click "Settings"\ndone "x"')
     assert env.actions == [("CLICK", "Settings", "", False)]
 
@@ -450,3 +451,203 @@ def test_a_given_program_that_does_not_parse_stops_and_counts_as_a_fail(tmp_path
     recalled = {"goal": "search for {0}", "wins": 1, "fails": 0}
     it.learn(res["status"] == "done", recalled)
     assert recalled["fails"] == 1
+
+
+# ----------------------------------------------------------------------------- re-review of G1 (E39)
+
+def test_a_known_modal_keeps_the_page_behind_it_out_even_for_an_exact_page_label():
+    # re-review 1 (F9): the modal blocks the page, so the page's exact "Save" / "Email" is not what the line means
+    modal = {"Display name", "Cancel", "Save changes"}
+    els = [("link", "Home", ""), ("button", "Save", ""), ("input", "Display name", ""), ("button", "Cancel", ""),
+           ("button", "Save changes", "")]
+    env = ActEnv({"profile": els}, "profile", dialog=modal, modal=modal)
+    interp(env, rt=ExactRT()).run('click "Save"\ndone "x"')
+    assert env.actions == [("CLICK", "Save changes", "", False)]
+    invite = {"Full name", "Email address", "Send invite"}
+    els2 = [("input", "Email", ""), ("input", "Full name", ""), ("input", "Email address", ""),
+            ("button", "Send invite", "")]
+    env2 = ActEnv({"users": els2}, "users", dialog=invite, modal=invite)
+    interp(env2, rt=ExactRT()).run('type "neha@acme.test" into "Email"\ndone "x"')
+    assert env2.actions == [("TYPE", "Email address", "neha@acme.test", False)]
+
+
+def test_a_dialog_check_patch_is_stored_inside_the_check_and_replays_without_the_planner(tmp_path):
+    # re-review 2 (F6): the stored program kept the wrong guess, so every warm replay asked the planner again,
+    # and with LLM help off it ended "done" without deleting the user
+    import memory as mem
+    m = mem.SiteMemory("admin.test", folder=tmp_path)
+    goal = "delete the user Karan Malhotra"
+
+    def env():
+        return ActEnv(DELETE_PAGES, "users", on_click={("users", "Delete"): "confirm"},
+                      dialog={"Cancel", "Delete user"})
+    e1 = env()
+    it = pl.Interpreter(FakeRT(), e1, FakePlanner(patch=['click "Delete user"']), goal, say=lambda *_: None,
+                        memory=m, allow_irreversible=True)
+    res = it.run(DELETE_PROG)
+    assert res["status"] == "done" and e1.actions[-1] == ("CLICK", "Delete user", "", False)
+    assert res["program"].startswith('click "Delete"\nif found "Confirm":')      # the check is kept
+    it.learn(ok=True, verified=True)
+    prog, _ = m.recall(goal)
+    for planner in (FakePlanner(), Off()):
+        e2 = env()
+        r2 = pl.Interpreter(FakeRT(), e2, planner, goal, say=lambda *_: None, memory=m,
+                            allow_irreversible=True).run(prog)
+        assert r2["status"] == "done" and r2["stats"]["llm_calls"] == 0
+        assert e2.actions[-1] == ("CLICK", "Delete user", "", False)
+
+
+def test_a_stored_dialog_patch_runs_only_when_that_dialog_is_there():
+    # re-review 2 / finding 18: the patch of a cookie-banner check must not fail replays without the banner
+    banner = [("button", "Allow all", ""), ("button", "Reject", "")]
+    pages = {"home": banner + [("link", "Products", "")], "products": [("link", "Home", "")]}
+    clicks = {("home", "Products"): "products"}
+    env = ActEnv(pages, "home", on_click=clicks, dialog={"Allow all", "Reject"})
+    res = make(env, FakePlanner(patch=['click "Allow all"'])).run(
+        'if found "Accept cookies":\n    click "Accept cookies"\nopen "Products"\ndone "x"')
+    prog = res["program"]
+    assert prog.startswith('if found "Accept cookies":') and 'click "Allow all"' in prog
+    plain = ActEnv({"home": [("link", "Products", "")], "products": [("link", "Home", "")]}, "home", on_click=clicks)
+    r2 = make(plain, Off()).run(prog)
+    assert r2["status"] == "done" and plain.actions == [("CLICK", "Products", "", False)]
+    again = ActEnv(pages, "home", on_click=clicks, dialog={"Allow all", "Reject"})
+    r3 = make(again, Off()).run(prog)
+    assert r3["status"] == "done" and again.actions[0] == ("CLICK", "Allow all", "", False)
+
+
+def test_a_guessed_error_patch_is_stored_under_a_check_on_the_real_message():
+    # re-review 2 (F7): the warm replay of the coupon program asked the planner again; a working coupon must
+    # still not be replaced by FLAT200 (finding 18)
+    def expired(env):
+        return "Cart\nThis coupon has expired." if any(a[1] == "Apply" for a in env.actions) else "Cart"
+
+    def works(env):
+        return "Cart\nCoupon applied." if any(a[1] == "Apply" for a in env.actions) else "Cart"
+    prog = ('type "WELCOME20" into "Promo code"\nclick "Apply"\nif found "Invalid coupon":\n'
+            '    type "FLAT200" into "Promo code"\n    click "Apply"\ndone "applied"')
+    env = PageEnv(PROMO_PAGE, "cart", texts=expired)
+    res = make(env, FakePlanner(patch=['type "FLAT200" into "Promo code"\nclick "Apply"'])).run(prog)
+    stored = res["program"]
+    assert 'if text "This coupon has expired."' in stored and 'if found "Invalid coupon":' in stored
+    for planner in (FakePlanner(), Off()):
+        e2 = PageEnv(PROMO_PAGE, "cart", texts=expired)
+        r2 = make(e2, planner).run(stored)
+        assert r2["status"] == "done" and r2["stats"]["llm_calls"] == 0
+        assert ("TYPE", "Promo code", "FLAT200", False) in e2.actions
+    e3 = PageEnv(PROMO_PAGE, "cart", texts=works)
+    r3 = make(e3, Off()).run(stored)
+    assert r3["status"] == "done" and all(a[2] != "FLAT200" for a in e3.actions)
+
+
+def test_a_planner_that_writes_the_check_again_leaves_it_as_it_was():
+    # re-review 2: "write the line again" = the message does not change this step - nothing new to store
+    def texts(env):
+        return "Cart\nThis coupon has expired." if any(a[1] == "Apply" for a in env.actions) else "Cart"
+    check = 'if found "Invalid coupon":\n    type "FLAT200" into "Promo code"\n    click "Apply"'
+    env = PageEnv(PROMO_PAGE, "cart", texts=texts)
+    res = make(env, FakePlanner(patch=[check])).run('type "WELCOME20" into "Promo code"\nclick "Apply"\n' + check)
+    assert res["program"] == 'type "WELCOME20" into "Promo code"\nclick "Apply"\n' + check
+
+
+def _signup_env():
+    def texts(env):
+        return ("Review\nYou must accept the Terms of Service to continue"
+                if any(a[1] == "Create account" for a in env.actions) else "Review your details")
+    return PageEnv({"review": [("checkbox", "I agree to the Terms of Service", ""),
+                               ("button", "Create account", "")]}, "review", texts=texts)
+
+
+def test_with_llm_help_off_the_check_notes_are_said_as_problems():
+    # re-review 3: mcp_server returns the say() lines starting with "!" (its `problems`), not the log
+    def problems(env, prog, **kw):
+        lines = []
+        res = pl.Interpreter(FakeRT(), env, Off(), "test goal", say=lines.append, skills={}, **kw).run(prog)
+        return res, [line.strip() for line in lines if line.strip().startswith("!")]
+    res, said = problems(_signup_env(), 'click "Create account"\ndone "created"')
+    assert res["status"] == "done" and any("You must accept the Terms of Service" in p for p in said)
+
+    def coupon(env):
+        return "Cart\nThis coupon has expired." if any(a[1] == "Apply" for a in env.actions) else "Cart"
+    res, said = problems(PageEnv(PROMO_PAGE, "cart", texts=coupon),
+                         'type "WELCOME20" into "Promo code"\nclick "Apply"\nif found "Invalid coupon":\n'
+                         '    click "Apply"\ndone "applied"')
+    assert any("This coupon has expired" in p for p in said)
+    res, said = problems(ActEnv(DELETE_PAGES, "users", on_click={("users", "Delete"): "confirm"},
+                                dialog={"Cancel", "Delete user"}), DELETE_PROG, allow_irreversible=True)
+    assert any("Delete user" in p and "dialog" in p for p in said)
+
+
+def test_the_mcp_result_of_an_llm_off_run_carries_the_done_check_note(tmp_path):
+    # re-review 3, through the real mcp_server.Runs._result (in a child process: mcp_server takes over fd 0 / 1)
+    import json
+    import subprocess
+    root = Path(__file__).resolve().parent.parent
+    code = r"""
+import json, sys
+from pathlib import Path
+from types import SimpleNamespace
+sys.path.insert(0, sys.argv[1]); sys.path.insert(0, sys.argv[2])
+import mcp_server, plan_lang as pl
+from test_plan_lang import FakeRT
+from test_plan_lang_e39 import _signup_env
+trace = SimpleNamespace(log=[], dir=Path(sys.argv[3]), final=None, reads=[])
+r = pl.Interpreter(FakeRT(), _signup_env(), mcp_server.OffPlanner(), "sign up", say=trace.log.append,
+                   skills={}).run('click "Create account"\ndone "created"')
+Path(sys.argv[4]).write_text(json.dumps(mcp_server.Runs._result({"run_id": "r1", "expect_text": ""}, trace, r)))
+"""
+    out = tmp_path / "out.json"
+    subprocess.run([sys.executable, "-c", code, str(root / "dompilot"), str(root / "tests"), str(tmp_path), str(out)],
+                   check=True, timeout=120, capture_output=True, stdin=subprocess.DEVNULL)
+    result = json.loads(out.read_text())
+    assert result["dompilot_status"] == "done"
+    assert any("You must accept the Terms of Service" in p for p in result.get("problems", []))
+
+
+EDIT_ROWS = [("link", "Karan Malhotra", ""), ("button", "Edit", ""), ("link", "Neha Bansal", ""),
+             ("button", "Edit", "")]
+EDIT_MODAL = [("select", "Team", ""), ("button", "Cancel", ""), ("button", "Save changes", "")]
+EDIT_PAGES = {"/users": EDIT_ROWS, "/users#edit": EDIT_ROWS + EDIT_MODAL}      # the same page, a modal open
+EDIT_ONE = 'click "Edit" near "{}"\nselect "Marketing" from "Team"\nclick "Save changes"\n'
+
+
+def test_the_same_value_saved_for_another_record_in_a_new_dialog_is_not_a_resubmit():
+    # re-review 4: a bulk edit (same team for two people) was stopped at the second "Save changes"
+    clicks = {("/users", "Edit"): "/users#edit", ("/users#edit", "Save changes"): "/users"}
+    env = ActEnv(EDIT_PAGES, "/users", on_click=clicks, dialog={"Team", "Cancel", "Save changes"})
+    res = make(env).run(EDIT_ONE.format("Karan Malhotra") + EDIT_ONE.format("Neha Bansal") + 'done "moved"')
+    assert res["status"] == "done" and [a[1] for a in env.actions].count("Save changes") == 2
+
+
+def test_an_identical_refill_in_the_same_open_dialog_is_still_stopped():
+    # re-review 4, E23 kept: the dialog stayed open after Save; the same value again + Save is a re-submit
+    env = ActEnv(EDIT_PAGES, "/users", on_click={("/users", "Edit"): "/users#edit"},
+                 dialog={"Team", "Cancel", "Save changes"})
+    res = make(env).run(EDIT_ONE.format("Karan Malhotra") + 'select "Marketing" from "Team"\nclick "Save changes"\n'
+                        'done "x"')
+    assert res["status"] == "stopped" and [a[1] for a in env.actions].count("Save changes") == 1
+    # ... and so is the same record's dialog opened again (the same Edit button) with the same value
+    clicks = {("/users", "Edit"): "/users#edit", ("/users#edit", "Save changes"): "/users"}
+    env2 = ActEnv(EDIT_PAGES, "/users", on_click=clicks, dialog={"Team", "Cancel", "Save changes"})
+    res2 = make(env2).run(EDIT_ONE.format("Karan Malhotra") * 2 + 'done "x"')
+    assert res2["status"] == "stopped" and [a[1] for a in env2.actions].count("Save changes") == 1
+
+
+def test_a_page_submit_is_not_rearmed_by_a_dialog_that_appeared_after_it():
+    # re-review 4, E23 kept: a "Thanks" dialog after Submit, then the same re-fill + Submit
+    pages = {"form": [("input", "Name", ""), ("button", "Submit", "")],
+             "form#thanks": [("input", "Name", ""), ("button", "Submit", ""), ("button", "Close", ""),
+                             ("link", "Back to shop", "")]}
+    env = ActEnv(pages, "form", on_click={("form", "Submit"): "form#thanks"}, dialog={"Close", "Back to shop"})
+    res = make(env).run('type "Bob" into "Name"\nclick "Submit"\ntype "Bob" into "Name"\nclick "Submit"\ndone "x"')
+    assert res["status"] == "stopped" and [a[1] for a in env.actions].count("Submit") == 1
+
+
+def test_a_combobox_trigger_showing_a_commit_word_as_its_value_is_opened():
+    # re-review 5: "Sort by: Order date" has "order" in its current value; a combobox submits nothing
+    pages = {"list": [("link", "Orders", ""), ("input", "Sort by: Order date ▾", "")],
+             "open": [("link", "Orders", ""), ("input", "Sort by: Order date ▾", ""), ("button", "Order date", ""),
+                      ("button", "Price: High to Low", "")]}
+    env = ActEnv(pages, "list", on_click={("list", "Sort by: Order date ▾"): "open"})
+    res = make(env).run('select "Price: High to Low" from "Sort by"\ndone "sorted"')
+    assert res["status"] == "done" and res["stats"]["llm_calls"] == 0
+    assert env.actions == [("CLICK", "Sort by: Order date ▾", "", False), ("CLICK", "Price: High to Low", "", False)]
