@@ -17,7 +17,8 @@ anything it cannot do is patched by the planner and learned again.
 Hardening (RESEARCH E36):
   - no secrets on disk: a value typed into a password-like field is kept only as a template slot (the goal is
     stored masked, the exact repeat is recalled through the template); if it is not a slot the program is not
-    stored. Decision keys hold no typed values; secrets seen in a run are scrubbed from pages / decisions / skills.
+    stored. A secret repeated in the goal (user name = password) is one slot plus back-references.
+    Decision keys hold no typed values; secrets seen in a run are scrubbed from pages / decisions / skills.
   - bounded slots: a slot holds at most the original's words + 2 and no extra "and" / "," / ";"; a template
     needs >= 2 fixed words, so "add the red lamp and the blue mug" does not fit the one-item template.
   - trust: items learned from an unchecked "done" are candidates; they are recalled only after 2 wins with no
@@ -33,14 +34,20 @@ import re
 import threading
 import time
 from pathlib import Path
-from urllib.parse import parse_qsl, urlencode, urlparse
+from urllib.parse import unquote_plus, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 NUM_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
              "ten": 10, "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5}
 NUM_RE = r"(?:\d+|" + "|".join(sorted(NUM_WORDS, key=len, reverse=True)) + r")"
 MAX_PROGRAMS, MAX_PAGES, MAX_LABELS, MAX_DECISIONS = 200, 60, 60, 2000
-SECRET = re.compile(r"pass(word|code)?|\bpin\b|secret|token|otp|cvv|card", re.I)
+# password-like field names (E36): what is typed into them is masked and never stored literally. Narrow on purpose:
+# "Token name", "Passenger", "Passport", "Card title", "Coupon code" are normal fields, and scrubbing their values
+# deletes normal learning; CVC, security / verification / 6-digit codes are secrets too
+SECRET = re.compile(r"pass(?:word|code|phrase)|passwd|\bpass\b|\bpwd\b|\bpin\b|\bsecret\b|\bcvv2?\b|\bcvc2?\b|\bcsc\b"
+                    r"|\botp\b|\b2fa\b|\bmfa\b|(?:security|verification|one ?time|auth\w*|access|sms|login|\d ?digit)"
+                    r" code|card (?:number|no\b|#)|\b(?:api|private|access|secret) ?key\b"
+                    r"|\btoken\b(?! (?:name|label|title|description|note|scope|type|expir))", re.I)
 STOP = {"the", "a", "an", "to", "of", "and", "in", "on", "for", "with", "my", "me", "it", "then", "into", "from", "at"}
 SLOT_EXTRA_WORDS = 2       # E36: a slot may hold the original value's word count + 2 words
 SLOT_JOINS = (" and ", ",", ";")   # ... and none of these unless the original had it (one item, not two)
@@ -108,11 +115,18 @@ def _unq(s: str) -> str:
     return s.replace('\\"', '"').replace("\\\\", "\\")
 
 
+def is_secret_field(name: str) -> bool:
+    """A password-like field name: a label, a program's field or a URL parameter ("new_password", "apiKey" and
+    "access-token" are read as words)."""
+    s = re.sub(r"([a-z])([A-Z])", r"\1 \2", name or "")
+    return bool(SECRET.search(" ".join(re.sub(r"[_.-]+", " ", s).split())))
+
+
 def secret_values(program: str) -> set[str]:
     """Values a program types into password-like fields, as written in the program (quotes escaped).
     A {n} placeholder is a slot, not a value."""
     return {v for v, field in TYPED.findall(program)
-            if v and not re.fullmatch(r"\{\d+\}", v) and SECRET.search(_unq(field))}
+            if v and not re.fullmatch(r"\{\d+\}", v) and is_secret_field(_unq(field))}
 
 
 def _command_secrets(command: str, label: str = "") -> set[str]:
@@ -122,7 +136,7 @@ def _command_secrets(command: str, label: str = "") -> set[str]:
     out = set()
     for cut in re.finditer(r"\s+into\s+", m.group(1) if m else "", re.I):
         v, field = m.group(1)[:cut.start()].strip(), m.group(1)[cut.end():]
-        if SECRET.search(field) or SECRET.search(label or ""):
+        if is_secret_field(field) or is_secret_field(label):
             v = v[1:-1] if len(v) > 1 and v[0] == v[-1] == '"' else v
             if v:
                 out.add(v)
@@ -139,9 +153,30 @@ def _forms(secret: str) -> set[str]:
     return out
 
 
+def _strings(obj):
+    """The strings inside a JSON-like value. E36: dict keys and numbers are not data - a 3-digit secret must not
+    match a timestamp ("last": 1795810737.674276 holds "427"), nor a secret "label" every decision's key name."""
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, (list, tuple)):
+        for x in obj:
+            yield from _strings(x)
+    elif isinstance(obj, dict):
+        for x in obj.values():
+            yield from _strings(x)
+
+
+def _leaker(secrets):
+    """A test 'does this value contain one of the secrets' (any spelling of it, case-insensitive, in its strings;
+    a decision key is a string, checked on its own)."""
+    forms = {f for s in secrets if s for f in _forms(s)}
+    if not forms:
+        return lambda obj: False
+    return lambda obj: any(f in json.dumps(s, ensure_ascii=False)[1:-1].lower() for s in _strings(obj) for f in forms)
+
+
 def _leaks(obj, secrets) -> bool:
-    blob = json.dumps(obj, ensure_ascii=False).lower()
-    return any(f in blob for s in secrets if s for f in _forms(s))
+    return _leaker(secrets)(obj)
 
 
 def _mask(text: str, secrets) -> str:
@@ -162,16 +197,14 @@ def _scrub(obj, secrets):
     return obj
 
 
+URL_PARAM = re.compile(r"([?&#;])([^=&#;?/]+)=([^&#;]*)")
+
+
 def _mask_url(url: str) -> str:
-    """Query parameters with password-like names (a GET login form) are masked."""
-    u = urlparse(url)
-    if not u.query:
-        return url
-    q = parse_qsl(u.query, keep_blank_values=True)
-    if not any(SECRET.search(k) for k, _ in q):
-        return url
-    q = [(k, "***" if SECRET.search(k) else v) for k, v in q]
-    return u._replace(query=urlencode(q, safe="*")).geturl()
+    """Parameters with password-like names are masked: in the query (a GET login form) and, E36, in the fragment
+    (an OAuth redirect's #access_token=...). The rest of the address is kept as it was."""
+    return URL_PARAM.sub(lambda m: m.group(1) + m.group(2) + "=" + (
+        "***" if m.group(3) and is_secret_field(unquote_plus(m.group(2))) else m.group(3)), url or "")
 
 
 def _shape(value: str) -> str:
@@ -189,10 +222,22 @@ def _slot_fits(val: str, orig: str) -> bool:
 
 def _fixed_words(goal_re: str, n_slots: int) -> int:
     """Words of a goal template outside its slots."""
-    s = goal_re
+    s = re.sub(r"\(\?P=s\d+\)", " ", goal_re)                  # a repeated secret's back-reference is a slot too
     for n in range(n_slots):
         s = s.replace(f"(?P<s{n}>{NUM_RE})", " ").replace(f"(?P<s{n}>.+?)", " ")
     return len(re.findall(r"[a-z0-9]+", re.sub(r"\\(.)", r"\1", s)))
+
+
+def _whole_word_at(g: str, v: str, taken: list[bool]) -> list[int]:
+    """Where v is in g as whole words ("Lamp" inside "Lamps" is not), in order, not overlapping a slot."""
+    out, i = [], g.find(v)
+    while i >= 0:
+        j = i + len(v)
+        if not any(taken[i:j]) and not (i > 0 and g[i - 1].isalnum()) and not (j < len(g) and g[j].isalnum()) \
+                and not (out and i < out[-1] + len(v)):
+            out.append(i)
+        i = g.find(v, i + 1)
+    return out
 
 
 def _slot_values(program: str, g: str) -> list[str]:
@@ -218,42 +263,46 @@ def make_template(goal: str, program: str, secrets=()) -> tuple[str, str, list[s
     prog = program
     values = _slot_values(program, g)
     secret = {_unq(s).lower() for s in secret_values(program)} | {s.lower() for s in secrets if s}
-    slots: list[tuple[int, int, str, str]] = []             # (start, end, kind, value) in g
+    slots: list[tuple] = []                     # (start, end, kind, value, value id, is a back-reference) in g
     taken = [False] * len(g)
     kinds: list[str] = []
     vals: list[str] = []
-    for v in values:
-        i = g.find(v.lower())
-        while i >= 0 and any(taken[i:i + len(v)]):
-            i = g.find(v.lower(), i + 1)
-        if i < 0:
+    for vid, v in enumerate(values):
+        at = _whole_word_at(g, v.lower(), taken)       # whole words only: "Lamp" inside "Lamps" is not a slot
+        if not at:
             continue
-        # whole words only: "Lamp" inside "Lamps" is not a slot
-        if (i > 0 and g[i - 1].isalnum()) or (i + len(v) < len(g) and g[i + len(v)].isalnum()):
-            continue
-        for k in range(i, i + len(v)):
-            taken[k] = True
-        slots.append((i, i + len(v), "secret:" + _shape(v) if _unq(v).lower() in secret else "text:" + v, v))
+        is_secret = _unq(v).lower() in secret
+        kind = "secret:" + _shape(v) if is_secret else "text:" + v
+        # E36: a secret leaves no literal copy in the template - its other copies in the goal ("username admin and
+        # password admin", practice task 6) are back-references to its slot. A repeated text value stays literal.
+        for k, i in enumerate(at if is_secret else at[:1]):
+            for p in range(i, i + len(v)):
+                taken[p] = True
+            slots.append((i, i + len(v), kind, v, vid, k > 0))
     counts = {int(m[1]) for m in REPEAT.findall(program)}       # numbers used as `repeat N` counts
     for m in re.finditer(r"\b" + NUM_RE + r"\b", g):
         if any(taken[m.start():m.end()]) or _num(m.group()) not in counts:
             continue
         for k in range(m.start(), m.end()):
             taken[k] = True
-        slots.append((m.start(), m.end(), "num:" + str(_num(m.group())), m.group()))
-    slots.sort()
+        slots.append((m.start(), m.end(), "num:" + str(_num(m.group())), m.group(), -1, False))
+    slots.sort(key=lambda s: s[0])                  # a value's first copy (its slot) comes before its back-references
     # E36: too little fixed text ("{0}", "buy {0}") would fit almost any goal - no template then
     fixed = "".join(" " if taken[k] else g[k] for k in range(len(g)))
     if len(re.findall(r"[a-z0-9]+", fixed)) < MIN_FIXED_WORDS:
         slots = []
     # the goal template (regex) and the program template ({0}, {1} ...)
-    parts, last = [], 0
-    for n, (a, b, kind, v) in enumerate(slots):
+    parts, last, group = [], 0, {}
+    for a, b, kind, v, vid, ref in slots:
         parts.append(re.escape(g[last:a]))
-        parts.append(f"(?P<s{n}>{NUM_RE})" if kind.startswith("num:") else f"(?P<s{n}>.+?)")
+        if ref:
+            parts.append(f"(?P=s{group[vid]})")
+        else:
+            n = group[vid] = len(kinds)
+            parts.append(f"(?P<s{n}>{NUM_RE})" if kind.startswith("num:") else f"(?P<s{n}>.+?)")
+            kinds.append(kind)
+            vals.append(v)
         last = b
-        kinds.append(kind)
-        vals.append(v)
     parts.append(re.escape(g[last:]))
     goal_re = "^" + "".join(parts) + "$"
     # text slots: every whole-word occurrence inside quoted strings, longest value first, via sentinels so a
@@ -292,11 +341,18 @@ def fill_template(goal: str, goal_re: str, prog_t: str, kinds: list[str]) -> str
                 return None
             val = str(num)
         else:
-            if not _slot_fits(val, kind.split(":", 1)[1]):          # E36: one value, not "X and Y"
+            orig = kind.split(":", 1)[1]
+            if not _slot_fits(val, orig):                             # E36: one value, not "X and Y"
                 return None
-            # keep the user's spelling of the value, from the original goal
-            i = goal.lower().find(val)
-            val = goal[i:i + len(val)] if i >= 0 else val
+            # the user's spelling of the value, from the original goal (the match is on the lower-cased goal)
+            spelt = [s.group() for s in re.finditer(r"(?<![A-Za-z0-9])" + re.escape(val) + r"(?![A-Za-z0-9])",
+                                                    goal, re.I)]
+            if kind.startswith("text:") and val == " ".join(orig.lower().split()):
+                val = orig      # E36: the value the verified run used - its spelling ("Student"), not the goal's
+            elif kind.startswith("secret:") and len(set(spelt)) > 1:
+                return None     # E36: passwords are case-sensitive; "Bob ... bob" does not fit one slot typed twice
+            elif spelt:
+                val = spelt[0]
         out = out.replace("{" + str(n) + "}", val)
     return out
 
@@ -350,12 +406,6 @@ def _merge_decision(a: dict, b: dict) -> dict:
     if (a.get("role"), a.get("label"), a.get("nth")) == (b.get("role"), b.get("label"), b.get("nth")):
         return _merge_counts(a, b)
     return a if a.get("last", 0) >= b.get("last", 0) else b      # another element won since: the newer one
-
-
-def _leaker(secrets):
-    """A test 'does this value contain one of the secrets' (any spelling of it, case-insensitive)."""
-    forms = {f for s in secrets if s for f in _forms(s)}
-    return lambda obj: bool(forms) and any(f in json.dumps(obj, ensure_ascii=False).lower() for f in forms)
 
 
 class _Lock:
@@ -585,8 +635,14 @@ class SiteMemory:
             return None
         return d
 
-    def learn_decision(self, url: str, command: str, role: str, label: str, nth: int, ok: bool) -> None:
+    def note_typed(self, command: str, label: str = "") -> None:
+        """One action of the run, whatever its outcome: a value typed into a password-like element is a secret of
+        this process from now on (E36). For callers that learn no decision from a failed run - a `do` expansion is
+        stored in skills before the run ends, so its password must be known to the scrub anyway."""
         self._secrets |= _command_secrets(command, label)
+
+    def learn_decision(self, url: str, command: str, role: str, label: str, nth: int, ok: bool) -> None:
+        self.note_typed(command, label)
         key = self._dkey(url, command)
         d = self.decisions.get(key)
         if d is None or (d["role"], d["label"], d["nth"]) != (role, label, nth):
@@ -631,6 +687,7 @@ class SiteMemory:
     def _scrub(self) -> None:
         """E36: secrets typed during this process never reach the file - not in a page label (an input can show
         its value as its label), a decision, a skill (skills have no slots), or a program."""
+        self._secrets |= self._skill_secrets()
         leaks = _leaker(self._secrets)
         kept = []
         for item in self.programs:
@@ -647,11 +704,24 @@ class SiteMemory:
         self.programs[:] = kept
         for p in self.pages.values():
             p["labels"] = {lab: n for lab, n in p.get("labels", {}).items() if not leaks(lab)}
-            p["example"] = _mask(p.get("example", ""), self._secrets)
+            p["example"] = _mask(_mask_url(p.get("example", "")), self._secrets)     # also files from before E36
         for k in [k for k, d in self.decisions.items() if leaks(k) or leaks(d)]:
             del self.decisions[k]
         for k in [k for k, body in self.skills.items() if leaks(k) or leaks(body) or secret_values(body)]:
             del self.skills[k]
+
+    def _skill_secrets(self) -> set[str]:
+        """Values a skill types into a field it names differently from the password-like element ("second box" for
+        "Password second box"): a field whose words all belong to a password-like label seen on this site. E36: a
+        `do` expansion is stored before the run ends, and a failed run learns no decision that would show it."""
+        labels = [words(lab) for p in self.pages.values() for lab in p.get("labels", {}) if is_secret_field(lab)]
+        out = set()
+        for body in self.skills.values() if labels else ():
+            for v, field in TYPED.findall(body):
+                fw = words(_unq(field))
+                if v and fw and any(fw <= lw for lw in labels):
+                    out.add(_unq(v))
+        return out
 
     def _cap(self) -> None:
         if len(self.programs) > MAX_PROGRAMS:               # keep the trusted, verified and recent ones
@@ -702,16 +772,18 @@ class SiteMemory:
             self._secrets |= _command_secrets(ex.get("command", ""), els[t][1] if 0 <= t < len(els) else "")
             for h in ex.get("history", []):
                 head, _, tail = h.partition(" -> ")
-                if SECRET.search(head) and tail.startswith("TYPE: ") and tail[6:].strip():
+                if is_secret_field(head) and tail.startswith("TYPE: ") and tail[6:].strip():
                     self._secrets.add(tail[6:].strip())
         self.folder.mkdir(parents=True, exist_ok=True)
         with open(self.folder / "_training.jsonl", "a", encoding="utf-8") as f:
             for ex in examples:
                 ex = dict(ex, host=self.host, goal=goal, time=time.time())
-                if ex.get("target", -1) >= 0 and SECRET.search(ex["elements"][ex["target"]][1] or ""):
+                if "url" in ex:                                # E36: the address too (?token=..., #access_token=...)
+                    ex["url"] = _mask_url(ex["url"])
+                if ex.get("target", -1) >= 0 and is_secret_field(ex["elements"][ex["target"]][1]):
                     ex["command"] = re.sub(r"^(type\s+).*?(\s+into\s+)", r"\1***\2", ex["command"], flags=re.I)
                 # history lines "[input] Password -> TYPE: hunter2" carry typed values too
-                ex["history"] = [re.sub(r"(-> TYPE: ).*", r"\1***", h) if SECRET.search(h.split(" -> ")[0]) else h
+                ex["history"] = [re.sub(r"(-> TYPE: ).*", r"\1***", h) if is_secret_field(h.split(" -> ")[0]) else h
                                  for h in ex.get("history", [])]
                 f.write(json.dumps(_scrub(ex, self._secrets), ensure_ascii=False) + "\n")
 

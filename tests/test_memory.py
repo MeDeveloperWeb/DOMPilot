@@ -307,3 +307,127 @@ def test_two_processes_saving_at_once_lose_nothing(tmp_path):
     data = json.loads(_disk(tmp_path))
     assert len(data["programs"]) == 30
     assert not list(tmp_path.glob("*.tmp")) and not list(tmp_path.glob("*.lock"))
+
+
+# ----------------------------------------------------------------------------- E36: review fixes
+
+# practice task 6 (quotes.toscrape, checkpoints/run4/compare_modes_e34_exact_memory.json): user name = password
+TASK6_GOAL = "log in with username admin and password admin, then open the page for the tag love"
+TASK6 = 'type "admin" into "Username"\ntype "admin" into "password"\nclick "Login" near "password"\nopen "love"\n' \
+        'done "Opened the page for the tag love"'
+
+
+def test_a_secret_that_appears_twice_in_the_goal_is_one_slot_with_no_literal_left(tmp_path):
+    m = mem.SiteMemory("quotes.toscrape.com", folder=tmp_path)
+    m.learn_program(TASK6_GOAL, TASK6, ok=True, verified=True)
+    m.save()
+    assert "admin" not in _disk(tmp_path, "quotes.toscrape.com").lower()
+    m2 = mem.SiteMemory("quotes.toscrape.com", folder=tmp_path)
+    prog, item = m2.recall(TASK6_GOAL)                                       # the exact repeat: 0 planner calls
+    assert prog == TASK6 and item["program"] == "" and "admin" not in item["goal_re"]
+    assert m2.recall(TASK6_GOAL.replace("admin", "bob"))[0] == TASK6.replace('"admin"', '"bob"')
+    # the program types one value twice: two different values (or two spellings - passwords are
+    # case-sensitive) do not fit it
+    assert m2.recall("log in with username bob and password s3cret, then open the page for the tag love") is None
+    assert m2.recall("log in with username Bob and password bob, then open the page for the tag love") is None
+
+
+def test_a_repeated_secret_back_reference_is_not_counted_as_fixed_text():
+    goal_re, prog_t, kinds = mem.make_template("log in as admin with password admin",
+                                               'type "admin" into "Username"\ntype "admin" into "Password"')
+    assert "(?P=s0)" in goal_re and kinds[0].startswith("secret:")
+    assert mem._fixed_words(goal_re, len(kinds)) == mem._fixed_words(goal_re.replace("(?P=s0)", ""), len(kinds))
+
+
+def test_a_slot_uses_the_first_whole_word_copy_of_its_value():
+    # "lamp" inside "lamps" comes first; the whole word later in the goal is still a slot
+    goal_re, prog_t, kinds = mem.make_template("compare lamps and buy the lamp now", 'click "Buy" near "lamp"')
+    assert kinds == ["text:lamp"] and prog_t == 'click "Buy" near "{0}"'
+
+
+def test_a_password_typed_in_a_failed_run_never_reaches_a_skill(tmp_path):
+    # plan_lang stores a `do` expansion before the run ends; a failed run calls no learn_decision, so the
+    # element label ("Password second box") was never seen by the memory - the page map has it
+    m = mem.SiteMemory("shop.test", folder=tmp_path)
+    m.observe_page("http://shop.test/login", ["Username", "Password second box", "Log in"])
+    m.skills["shop.test|log in"] = 'type "u1" into "Username"\ntype "hunter2" into "second box"'
+    m.learn_program("log in", 'do "log in"', ok=False)
+    m.save()
+    assert "hunter2" not in _disk(tmp_path) and m.skills == {}
+
+
+def test_note_typed_records_a_secret_whatever_the_outcome(tmp_path):
+    m = mem.SiteMemory("shop.test", folder=tmp_path)
+    m.skills["shop.test|log in"] = 'type "hunter2" into "box 2"'
+    m.note_typed('type "hunter2" into "box 2"', "Password")                 # the element typed into
+    m.note_typed('type "Asha" into "Name"', "Name")                         # not a secret: nothing changes
+    m.save()
+    assert "hunter2" not in _disk(tmp_path) and m.skills == {} and m._secrets == {"hunter2"}
+
+
+def test_a_short_numeric_secret_does_not_delete_unrelated_memory(tmp_path, monkeypatch):
+    m = mem.SiteMemory("shop.test", folder=tmp_path)
+    url = "http://shop.test/shop.html"
+    m.learn_decision(url, "click Item 508", "button", "Item 508", 0, ok=True)
+    m.decisions["/shop.html|click|item 508"]["last"] = 1795810737.674276    # the timestamp contains "427"
+    m.learn_decision(url, "click Details", "button", "Details", 0, ok=True)
+    m.learn_decision("http://shop.test/pay", "type 427 into CVV", "input", "CVV", 0, ok=True)
+    m.learn_decision("http://shop.test/login", "type label into Password", "input", "Password", 0, ok=True)
+    m.save()
+    m2 = mem.SiteMemory("shop.test", folder=tmp_path)
+    assert m2.decision(url, "click Item 508") is not None and m2.decision(url, "click Details") is not None
+    # ... and a program is not refused because its own timestamp holds the secret
+    monkeypatch.setattr(mem.time, "time", lambda: 1795810737.674276)
+    m2.learn_program("pay the bill with cvv 427", 'type "427" into "CVV"\nclick "Pay"', ok=True, verified=True)
+    assert len(m2.programs) == 1 and m2.recall("pay the bill with cvv 427")[0] == 'type "427" into "CVV"\nclick "Pay"'
+
+
+def test_an_exact_repeat_of_a_template_only_item_keeps_the_verified_spelling(tmp_path):
+    m = mem.SiteMemory("joinly.test", folder=tmp_path)
+    goal = "create an account for Asha, password pw12345, persona student, plan free"
+    prog = 'type "Asha" into "Name"\ntype "pw12345" into "Password"\nclick "Student"\nclick "Free"\nclick "Sign up"'
+    m.learn_program(goal, prog, ok=True, verified=True)
+    assert m.programs[0]["program"] == ""                                    # template-only (a password)
+    assert m.recall(goal)[0] == prog
+    assert m.recall(goal.replace("Asha", "asha"))[0] == prog                 # same goal, other casing
+    assert m.recall(goal.replace("pw12345", "Zz9"))[0] == prog.replace("pw12345", "Zz9")   # the secret: as given
+
+
+def test_normal_fields_are_not_password_like_and_real_secret_fields_are():
+    for field in ("Token name", "Passenger name", "Passport number", "Card title", "Card holder", "Coupon code",
+                  "Filter cards", "Email"):
+        assert not mem.is_secret_field(field), field
+    for field in ("Password", "Confirm new password", "Passcode", "PIN", "CVV", "CVC", "Security code",
+                  "Verification code", "6-digit code", "One-time code", "OTP", "Card number", "API key",
+                  "Access token", "Token", "Client secret", "new_password", "access_token", "apiKey"):
+        assert mem.is_secret_field(field), field
+
+
+def test_bench_api_token_name_is_normal_learning(tmp_path):
+    # bench settings-api-token: "ci-bot" typed into "Token name" is a name, not a password
+    m = mem.SiteMemory("localhost:8000", folder=tmp_path)
+    url = "http://localhost:8000/settings/tokens"
+    goal = "create an API token named ci-bot with read only access that expires in 90 days"
+    prog = 'click "Create token"\ntype "ci-bot" into "Token name"\nselect "Read only" from "Access"\n' \
+           'select "90 days" from "Expires"\nclick "Create"'
+    m.learn_program(goal, prog, ok=True, verified=True)
+    m.learn_decision(url, "type ci-bot into Token name", "input", "Token name", 0, ok=True)
+    m.observe_page(url, ["Token name", "ci-bot", "Revoke ci-bot"])
+    m.save()
+    prog2, item = mem.SiteMemory("localhost:8000", folder=tmp_path).recall(goal)
+    assert prog2 == prog and item["goal"] == goal and item["program"] == prog
+    assert '"ci-bot"' in m.site_map() and '"Revoke ci-bot"' in m.site_map()
+
+
+def test_password_like_url_parameters_are_masked_in_fragments_and_training_rows(tmp_path):
+    assert mem._mask_url("http://x.test/cb#access_token=AAA111&state=ok") == \
+        "http://x.test/cb#access_token=***&state=ok"
+    assert mem._mask_url("http://x.test/a?q=red%20lamp&page=2") == "http://x.test/a?q=red%20lamp&page=2"
+    m = mem.SiteMemory("shop.test", folder=tmp_path)
+    m.observe_page("http://shop.test/cb#access_token=AAA111", ["Done"])
+    m.save()
+    assert "AAA111" not in _disk(tmp_path)
+    ex = {"url": "http://shop.test/login?token=BBB222", "command": "click Done", "op": "CLICK",
+          "elements": [["button", "Done"]], "target": 0, "history": []}
+    m.log_training("finish", [ex])
+    assert "BBB222" not in (tmp_path / "_training.jsonl").read_text(encoding="utf-8")
