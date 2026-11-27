@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -184,6 +184,11 @@ def _parse_block(rows, i, indent):
     return out, i
 
 
+def q(s: str) -> str:
+    """A plan-language string literal."""
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def to_text(stmts: list[Stmt], mark: Stmt | None = None, indent: int = 0) -> str:
     """Program text again. With `mark`, every line gets a 3-character gutter and the marked
     statement an arrow (that is how the LLM sees where a patch is needed)."""
@@ -254,8 +259,14 @@ def page_text(env, elements, limit: int = 200) -> str:
 
 class Interpreter:
     def __init__(self, rt, env, planner, goal: str, max_actions: int = 30, max_llm: int = 12,
-                 allow_irreversible: bool = False, say=print, skills: dict | None = None):
+                 allow_irreversible: bool = False, say=print, skills: dict | None = None, memory=None):
         self.rt, self.env, self.planner, self.goal = rt, env, planner, goal
+        # memory.SiteMemory (RESEARCH E33): this site's programs, page map, decisions and skills
+        self.memory = memory
+        if memory is not None:
+            skills = memory.skills
+        # only a skills dict this run loaded itself is written back (tests pass {} - that used to wipe the file)
+        self._own_skills = skills is None
         self.max_actions, self.max_llm = max_actions, max_llm
         self.allow_irreversible = allow_irreversible
         self.say = say
@@ -265,8 +276,12 @@ class Interpreter:
         self.calls_since_action = 0
         self.log: list[str] = []
         self.program: list[Stmt] = []
+        self.replaced: dict[int, tuple] = {}           # id(stmt) -> (stmt, the lines that ran instead)
+        self.acted: list[tuple] = []                   # (url, command, role, label, nth, how) of each action
+        self._pages_seen: set[str] = set()
         self.stats = {"actions": 0, "fast": 0, "slow": 0, "llm_calls": 0, "llm_s": 0.0,
-                      "dompilot_ms": 0, "patches": 0, "reports": 0, "expansions": 0, "skill_hits": 0}
+                      "dompilot_ms": 0, "patches": 0, "reports": 0, "expansions": 0, "skill_hits": 0,
+                      "memory_hits": 0}
 
     # --- LLM ---------------------------------------------------------------------------
     def _llm(self, kind: str, **kw) -> list[Stmt]:
@@ -303,7 +318,9 @@ class Interpreter:
         try:
             if program_text is None:
                 els = self.env.observe()
-                self.program = self._llm("write", page=page_text(self.env, els))
+                known = self.memory.context(self.goal) if self.memory is not None else ""
+                extra = {"known": known} if known else {}
+                self.program = self._llm("write", page=page_text(self.env, els), **extra)
             else:
                 self.program = parse(program_text)
             self.say("program:\n" + to_text(self.program))
@@ -316,9 +333,39 @@ class Interpreter:
         except Stop as s:
             status, message = "stopped", str(s)
         self.stats["seconds"] = round(time.perf_counter() - t_start, 1)
-        save_skills(self.skills)
+        if self._own_skills:
+            save_skills(self.skills)
         return {"status": status, "message": message, "stats": self.stats, "log": self.log,
-                "url": self.env.url}
+                "url": self.env.url, "program": self.effective_program()}
+
+    # --- what actually ran, for the site memory --------------------------------------------
+    def _effective(self, stmts: list[Stmt], depth: int = 0) -> list[Stmt]:
+        out = []
+        for st in stmts:
+            rep = self.replaced.get(id(st))
+            if rep is not None and rep[0] is st and depth < 20:
+                out += self._effective(rep[1], depth + 1)   # a patch / report reply / pick that ran instead
+            elif st.body or st.orelse:
+                out.append(replace(st, body=self._effective(st.body, depth),
+                                   orelse=self._effective(st.orelse, depth)))
+            else:
+                out.append(st)
+        return out
+
+    def effective_program(self) -> str:
+        """The program with every patch, report reply and pick applied: what to replay next time."""
+        return to_text(self._effective(self.program))
+
+    def learn(self, ok: bool, recalled: dict | None = None) -> None:
+        """After the run: ok = verified (or done when nothing can verify). Stores the effective program and,
+        from verified runs, the decisions; a failed run counts against the memory decisions it used."""
+        if self.memory is None:
+            return
+        self.memory.learn_program(self.goal, self.effective_program(), ok, recalled)
+        for url, command, role, label, nth, how in self.acted:
+            if ok or how == "memory":
+                self.memory.learn_decision(url, command, role, label, nth, ok)
+        self.memory.save()
 
     # --- statements ----------------------------------------------------------------------
     def _block(self, stmts: list[Stmt]) -> None:
@@ -330,6 +377,7 @@ class Interpreter:
             except StepFailed as e:
                 extra = self._patch(stmts, i, str(e))
             if extra:                                     # report/patch lines run next
+                self.replaced[id(st)] = (st, extra)       # (keeps st alive: ids are never reused)
                 self._block(extra)
             i += 1
 
@@ -398,6 +446,9 @@ class Interpreter:
         els = self.env.observe()
         if not els:
             raise StepFailed("no interactive elements on the page")
+        if self.memory is not None and self.env.url not in self._pages_seen:
+            self._pages_seen.add(self.env.url)
+            self.memory.observe_page(self.env.url, [e.label for e in els[:80]])
         if getattr(self.rt, "laya", None) is not None:   # Laya also reads the address, title and page text
             self.rt.page_url, self.rt.page_title = self.env.url, getattr(self.env, "title", "")
             self.rt.page_text = self.env.text() if hasattr(self.env, "text") else ""
@@ -406,6 +457,12 @@ class Interpreter:
         return r, els
 
     def _act(self, command: str, op: str, value: str, press_enter=False, want_role=None):
+        el = self._remembered(command, want_role)
+        if el is not None:                                # a decision verified on this site before: no model
+            self._do_action(el, op, value, press_enter, command, how="memory")
+            self.stats["fast"] += 1
+            self.stats["memory_hits"] += 1
+            return
         r, els = self._decide(command)
         el = r["element"]
         if r["status"] != "act":
@@ -414,6 +471,16 @@ class Interpreter:
             raise StepFailed(f'DOMPilot picked a {el.role} "{el.label}", but this needs a {want_role}')
         self._do_action(el, op, value, press_enter, command, how=f"DOMPilot {r['confidence']:.2f}")
         self.stats["fast"] += 1
+
+    def _remembered(self, command: str, want_role=None):
+        if self.memory is None:
+            return None
+        d = self.memory.decision(self.env.url, command)
+        if d is None:
+            return None
+        same = [e for e in self.env.observe() if e.role == d["role"] and e.label == d["label"]]
+        el = same[d["nth"]] if d["nth"] < len(same) else None
+        return None if el is None or (want_role and el.role != want_role) else el
 
     def _next(self, st: Stmt):
         verb = "click" if st.kind == "click_next" else "open"
@@ -562,6 +629,25 @@ class Interpreter:
             value, enter = ctx.args[0], ctx.kind == "search"
         self._do_action(el, op, value, enter, st.args[1], how="LLM picked")
         self.stats["slow"] += 1
+        # next time this is a plain line (element numbers change from page to page, labels do not)
+        if op == "CLICK":
+            dups = [e for e in els if e.role == el.role and e.label.lower() == el.label.lower()]
+            anchor = ""
+            if len(dups) > 1:
+                for e in els:
+                    if e.index == el.index:
+                        break
+                    if e.label.lower() != el.label.lower() and e.label.strip():
+                        anchor = e.label
+            line = f"click {q(el.label)} near {q(anchor)}" if anchor else f"click {q(el.label)}"
+        elif op == "TYPE":
+            line = f"search {q(value)}" if enter else f"type {q(value)} into {q(el.label)}"
+        else:
+            line = f"select {q(value)} from {q(el.label)}"
+        try:
+            self.replaced[id(st)] = (st, parse(line))
+        except PlanError:
+            pass
 
     def _do_action(self, el, op, value, press_enter, command, how):
         if self.stats["actions"] >= self.max_actions:
@@ -583,6 +669,9 @@ class Interpreter:
                            "something with it - put one-time steps before the loop")
             self.committed.add(key)
         result = {"element": el, "op": op, "value": value, "command": command}
+        url = self.env.url
+        same = [e for e in self.env.observe() if e.role == el.role and e.label == el.label]
+        nth = next((n for n, e in enumerate(same) if e.index == el.index), 0)
         try:
             self.env.act(result, press_enter)
         except Stop:                                      # the user pressed Stop
@@ -591,6 +680,7 @@ class Interpreter:
             raise StepFailed(f"the browser could not do it: {type(e).__name__}")
         self.stats["actions"] += 1
         self.calls_since_action = 0
+        self.acted.append((url, command, el.role, el.label, nth, "memory" if how == "memory" else "model"))
         what = f'{op} {el.role} "{el.label[:50]}"' + (f" = {value}" if op != "CLICK" else "")
         self.log.append(f"{command} -> {what} ({how})")
         self.say(f"  {what}   [{how}]")

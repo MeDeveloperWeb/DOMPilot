@@ -84,8 +84,12 @@ class ClaudePlanner:
     def _done(log) -> str:
         return "\n".join(f"- {x}" for x in log[-15:]) or "nothing yet"
 
-    def write(self, goal, log, page, error=""):
-        return self._ask(f"Goal: {goal}\n\n{page}\n\nWrite the program for this goal."
+    def write(self, goal, log, page, error="", known=""):
+        # known = memory.SiteMemory.context(): pages of this site seen before and programs that worked here
+        # (RESEARCH E33) - names the planner can trust instead of guessing
+        mem = (f"\n\nWhat DOMPilot already learned on this site (exact element labels; adapt a program that "
+               f"worked for a similar goal):\n{known}") if known else ""
+        return self._ask(f"Goal: {goal}\n\n{page}{mem}\n\nWrite the program for this goal."
                          + (f"\n\nNote: {error}" if error else ""))
 
     def report(self, goal, log, message, program, page, error=""):
@@ -222,9 +226,11 @@ class PlaywrightEnv:
 
 def run_task(url, goal, show=False, program=None, allow_irreversible=False, max_actions=30, max_llm=12,
              model="haiku", rt=None, verify=None, screenshot=None, say=print, on_page=None, near=True,
-             next_result=True, if_text=False, planner=None, tracer=None):
+             next_result=True, if_text=False, planner=None, tracer=None, memory=True):
     """planner: replaces the Claude planner (mcp_server: none when the caller writes the program);
-    tracer: records every page read and action (mcp_server.RunTrace)."""
+    tracer: records every page read and action (mcp_server.RunTrace);
+    memory: learn on this site and reuse what was learned (memory.SiteMemory, RESEARCH E33)."""
+    from memory import SiteMemory, norm_goal
     from playwright.sync_api import sync_playwright
 
     rt = rt or Runtime(DEFAULT_CKPT)
@@ -237,8 +243,16 @@ def run_task(url, goal, show=False, program=None, allow_irreversible=False, max_
         page.goto(normalize_url(url), wait_until="domcontentloaded", timeout=30000)
         page.wait_for_timeout(1000)
         planner = planner or ClaudePlanner(model, near, next_result, if_text)
+        site = SiteMemory(page.url) if memory else None
+        recalled = None
+        if site is not None and program is None:
+            hit = site.recall(goal)
+            if hit is not None:
+                program, recalled = hit
+                how = "same goal" if recalled["goal_norm"] == norm_goal(goal) else "template of: " + recalled["goal"]
+                say(f"  [memory] replaying a program learned on {site.host} ({how})")
         it = Interpreter(rt, PlaywrightEnv(page, rt, tracer), planner, goal, max_actions=max_actions,
-                         max_llm=max_llm, allow_irreversible=allow_irreversible, say=say)
+                         max_llm=max_llm, allow_irreversible=allow_irreversible, say=say, memory=site)
         result = it.run(program)
         result["verified"] = None
         if verify is not None:
@@ -246,6 +260,12 @@ def run_task(url, goal, show=False, program=None, allow_irreversible=False, max_
                 result["verified"] = bool(verify(page))
             except Exception:
                 result["verified"] = False
+        if site is not None:
+            # learn only from a run that did the task: verified when a check exists, else "done"
+            ok = (result["verified"] and result["status"] in ("done", "finished")) if verify is not None \
+                else result["status"] == "done"
+            it.learn(bool(ok), recalled)
+            result["memory"] = {"recalled": recalled["goal"] if recalled else None, **site.stats()}
         if screenshot:
             page.screenshot(path=screenshot)
         browser.close()

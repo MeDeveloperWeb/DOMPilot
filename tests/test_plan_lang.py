@@ -443,3 +443,49 @@ def test_create_buttons_only_once_per_run_even_on_different_pages():
     res = make(env).run('click "New playlist"\nclick "next"\nclick "New playlist"\ndone "x"')
     assert res["status"] == "stopped" and "already created" in res["message"]
     assert [a[1] for a in env.actions] == ["New playlist", "next"]
+
+
+# ----------------------------------------------------------------------------- site memory (E33)
+
+def test_effective_program_has_the_patch_and_pick_becomes_a_plain_line(tmp_path):
+    import memory as mem
+    env = FakeEnv(SHOP, "list")
+    planner = FakePlanner(patch=['pick 3 "the second Add to cart"'])
+    m = mem.SiteMemory("shop.test", folder=tmp_path)
+    it = pl.Interpreter(FakeRT(), env, planner, "add the bike light to the cart", say=lambda *_: None, memory=m)
+    res = it.run('click "Basket thing"\ndone "added"')
+    assert res["status"] == "done" and env.actions == [("CLICK", "Add to cart", "", False)]
+    assert res["program"] == 'click "Add to cart" near "Bike Light"\ndone "added"'
+    it.learn(ok=True)
+    assert m.recall("add the bike light to the cart")[0] == res["program"]
+
+
+def test_recalled_program_runs_without_the_planner_and_decisions_skip_the_model(tmp_path):
+    import memory as mem
+    m = mem.SiteMemory("shop.test", folder=tmp_path)
+    env = FakeEnv(SHOP, "shop")
+    it = pl.Interpreter(FakeRT(), env, FakePlanner(write=['type "u" into "Username"\nclick "Login"\ndone "in"']),
+                        "log in as u", say=lambda *_: None, memory=m)
+    it.run()
+    it.learn(ok=True)
+    prog, item = m.recall("log in as u")
+
+    class CountingRT(FakeRT):
+        calls = 0
+
+        def decide(self, page, command, elements):
+            CountingRT.calls += 1
+            return super().decide(page, command, elements)
+
+    env2 = FakeEnv(SHOP, "shop")
+    it2 = pl.Interpreter(CountingRT(), env2, FakePlanner(), "log in as u", say=lambda *_: None, memory=m)
+    res = it2.run(prog)
+    assert res["status"] == "done" and res["stats"]["llm_calls"] == 0
+    assert res["stats"]["memory_hits"] == 2 and CountingRT.calls == 0      # both lines from verified decisions
+    assert env2.actions == [("TYPE", "Username", "u", False), ("CLICK", "Login", "", False)]
+
+
+def test_a_run_with_its_own_skills_dict_does_not_touch_the_skills_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(pl, "SKILLS_FILE", tmp_path / "skills.json")
+    make(FakeEnv(SHOP, "shop")).run('done "x"')                              # make() passes skills={}
+    assert not (tmp_path / "skills.json").exists()

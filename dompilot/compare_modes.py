@@ -16,6 +16,7 @@ Results: checkpoints/run4/compare_modes.json
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -90,6 +91,9 @@ def run_one(mode, url, goal, check, rt, max_actions):
 
 
 def main() -> None:
+    # regression runs must not learn from each other: a fresh site memory per invocation (RESEARCH E33)
+    import tempfile
+    os.environ.setdefault("DOMPILOT_MEMORY_DIR", tempfile.mkdtemp(prefix="dompilot_mem_"))
     ap = argparse.ArgumentParser()
     ap.add_argument("--modes", nargs="+", default=["step", "plan", "llm"])
     ap.add_argument("--tasks", nargs="+", type=int, default=list(range(1, len(TASKS) + 1)))

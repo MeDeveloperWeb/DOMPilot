@@ -173,14 +173,22 @@ class PlanSession:
         self.id = uuid.uuid4().hex
         self.env = ExtensionEnv(page)
         self.logbuf: list[str] = []
+        # site memory (RESEARCH E33): replay a program learned on this site, learn from this run
+        from memory import SiteMemory
+        self.memory = SiteMemory(page.get("url", "") or "unknown")
+        hit = self.memory.recall(goal)
+        self.program, self.recalled = (hit if hit else (None, None))
+        if hit:
+            self.logbuf.append(f"[memory] replaying a program learned on {self.memory.host}")
         self.interp = Interpreter(RT, self.env, ClaudePlanner(PLANNER_MODEL), goal,
-                                  allow_irreversible=allow_irreversible, say=self.logbuf.append)
+                                  allow_irreversible=allow_irreversible, say=self.logbuf.append, memory=self.memory)
         RT.history = []
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self) -> None:
         try:
-            r = self.interp.run()
+            r = self.interp.run(self.program)
+            self.interp.learn(r["status"] == "done", self.recalled)    # the extension cannot verify: done
             self.env.to_ext.put({"status": r["status"], "note": r["message"], "stats": r["stats"]})   # done/ask/stopped
         except PlanStop:
             self.env.to_ext.put({"status": "stopped", "note": "stopped by you"})
