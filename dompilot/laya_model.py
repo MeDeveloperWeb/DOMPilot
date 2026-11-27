@@ -84,6 +84,10 @@ def action_space(actions):
             element["operations"].append(operation)
         target = index
         if kind == "select":
+            # the element may already exist from a click action on the same node (train_laya adds the gold
+            # SELECT to a clicked <select>): give it its option list then - the Kaggle run died on this KeyError
+            element.setdefault("options", [])
+            element.setdefault("value", action.get("current_value", ""))
             target = f"{index}:{len(element['options']) + 1}"
             element["options"].append({"index": target, "label": action["label"], "value": action["value"]})
         group[target] = action

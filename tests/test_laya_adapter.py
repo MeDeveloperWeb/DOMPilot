@@ -58,3 +58,14 @@ def test_history():
     h = history_of(["[link]  Travel -> CLICK", "[textbox]  Search -> TYPE: goa"])
     assert h[0] == {"action": "[link] Travel", "kind": "click", "text": None, "page_changed": True}
     assert h[1]["kind"] == "fill" and h[1]["text"] == "goa" and h[1]["page_changed"] is False
+
+
+def test_select_added_to_an_element_that_already_has_a_click():
+    # Kaggle fine-tune crash (KeyError 'options'): train_laya inserts the gold SELECT next to a click on the
+    # same node; the element was created by the click without an option list
+    from laya_model import action_space
+    acts = [{"kind": "click", "node": 0, "id": "click:0", "label": "Country", "role": "combobox"},
+            {"kind": "select", "node": 0, "id": "select:0", "label": "Country → Country", "role": "combobox",
+             "value": "Country", "current_value": ""}]
+    elements, targets, _ = action_space(acts)
+    assert elements[0]["options"][0]["label"] == "Country → Country" and "SELECT" in targets
