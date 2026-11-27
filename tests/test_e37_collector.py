@@ -83,7 +83,7 @@ def test_shadow_dom_elements_are_read_and_usable(page):
     ROOT = Path(__file__).resolve().parent.parent
     act = re.search(r"function actInPage\(.*?\n}\n", (ROOT / "extension" / "panel.js").read_text(encoding="utf-8"), re.S).group(0)
     if True:
-        pg = page.context.new_page()                 # the module's browser (one sync Playwright per thread)
+        pg = page.context.browser.new_page()         # the module browser (one sync Playwright per thread)
         pg.set_content(SHADOW)
         els = extract(pg)
         name, new = by_label(els, "Token name"), by_label(els, "New token")
