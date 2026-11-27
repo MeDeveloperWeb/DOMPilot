@@ -680,6 +680,17 @@ class Interpreter:
         self._do_action(el, op, value, press_enter, command, how=f"DOMPilot {r['confidence']:.2f}")
         self.stats["fast"] += 1
 
+    def _fresh_errors(self) -> list[str]:
+        """Error-like sentences on the page now that were not there before the last action."""
+        if self._text_before is None or not hasattr(self.env, "text"):
+            return []
+        try:
+            now = " ".join(self.env.text().split())
+        except Exception:
+            return []
+        rx = r"[^.!?\n]{0,80}" + ERRORISH.pattern + r"[^.!?\n]{0,80}"
+        return [h for h in (m.group(0).strip() for m in re.finditer(rx, now, re.I)) if h not in self._text_before][:3]
+
     def _fresh_error_check(self) -> None:
         """E37 (bench F8): the program says done, but the last action made the page show an error ("You must accept
         the Terms of Service to continue") - the planner sees it first (once per message, so it cannot loop)."""
@@ -1069,6 +1080,11 @@ class Interpreter:
         self.stats["patches"] += 1
         self.say(f"  ! {st.src}: {error}")
         els = self.env.observe()
+        # E37 (bench signup-recovery): a step failed because the action before it was refused by the page (a form
+        # error) - the planner must see that message, which may be past the page-text excerpt it is shown
+        news = self._fresh_errors()
+        if news and "the page shows" not in error and "the page says" not in error:
+            error = f"{error}. After the last action the page shows: " + " | ".join(f'"{h[:120]}"' for h in news)
         lines = self._llm("patch", program=to_text(self.program, mark=st), failing=st.src, error=error,
                           page=page_text(self.env, els))
         for s in walk(lines):

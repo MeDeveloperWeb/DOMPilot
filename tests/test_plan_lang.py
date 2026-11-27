@@ -635,3 +635,11 @@ def test_with_a_dialog_open_its_fields_come_first():
     env = ActEnv({"users": els}, "users", dialog={"Full name", "Send invite"})
     res = make(env).run('type "Neha Bansal" into "Name"\ndone "x"')
     assert env.actions == [("TYPE", "Full name", "Neha Bansal", False)] and res["status"] == "done"
+
+
+def test_a_patch_is_told_about_a_fresh_form_error():
+    env = ActEnv({"profile": [("input", "Full name", ""), ("button", "Continue", "")]}, "profile")
+    env.text = lambda: "Profile  This field is required: country" if env.actions else "Profile"
+    planner = FakePlanner(patch=['done "gave up"', 'done "gave up"'])
+    make(env, planner).run('click "Continue"\nclick "Pro plan"\ndone "x"')
+    assert "This field is required" in planner.calls[0][1]["error"]
