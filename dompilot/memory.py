@@ -247,6 +247,13 @@ def _slot_values(program: str, g: str) -> list[str]:
             ws = re.findall(r"[a-z0-9]+", v.lower())
             if len(v) < 2 or not ws or all(w in UI_WORDS for w in ws):
                 continue
+            nums = re.findall(r"\d+", v)
+            if nums and len(v.split()) > 1 and \
+                    all(re.search(r"(?<![a-z0-9])" + n + r"(?![a-z0-9])", g) for n in nums):
+                # E38 (bench ak-open-episode): in "Episode 5" only the number varies - slotting the whole value left
+                # "open {0} {1}" (too little fixed text, no template); now "open {0} episode {1}"
+                vals.update(nums)
+                continue
             if re.search(r"(?<![a-z0-9])" + re.escape(v.lower()) + r"(?![a-z0-9])", g):
                 vals.add(v)
     return sorted(vals, key=len, reverse=True)                        # longest first: "Red Lamp" before "Lamp"

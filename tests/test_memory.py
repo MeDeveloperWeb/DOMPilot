@@ -459,3 +459,11 @@ def test_a_different_verb_never_reuses(tmp_path):
     assert m.recall("remove the Red Lamp from the cart") is None
     assert m.recall("go to Home & Kitchen") is None
     assert m.recall("add the red lamp and the blue mug to the cart") is None        # a list is not one value
+
+
+def test_a_number_inside_a_value_is_the_slot(tmp_path):
+    # E38 (bench ak-open-episode): "Episode 5" - only the episode number varies
+    m = _learned(tmp_path, "open solo leveling episode 5",
+                 'search "Solo Leveling"\nopen "Solo Leveling"\nopen "Episode 5"')
+    prog, _ = m.recall("open death note episode 12")
+    assert prog == 'search "death note"\nopen "death note"\nopen "Episode 12"'

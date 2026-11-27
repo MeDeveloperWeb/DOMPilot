@@ -99,3 +99,22 @@ Each: where it showed up (bench run / task / phase), the mechanism, the fix, sta
 - **Seen:** e37_local `admin-invite-user`: `select "Marketing" from "Team"` (a div dropdown) -> Laya picked the native
   select "Role" -> field check refused -> 4 patches, stuck.
 - **Fix:** when the decided element is not the field (field check) the custom-dropdown path runs too.
+
+## Public suite (e38_public) - first results
+- Memory works on real YouTube (logged out): warm `yt-open-first-video` 0 calls; its variants (new queries) replay the
+  learned template with 0 calls; `yt-shorts-next` warm/variant 0 calls; `yt-filter-upload-date` warm 0 calls.
+
+## F11 — a label that is both a site-nav link and a page tab ("Shorts" on a YouTube channel)
+- **Seen:** e38_public `yt-channel-tab` cold: `click "Shorts"` -> the left sidebar's "Shorts" link (global Shorts feed)
+  instead of the channel's Shorts tab; roles differ (link vs tab) so the duplicate guard does not see two copies.
+- **Fix idea:** treat same-label elements of different roles as copies too when one is in navigation (path contains
+  nav/aside/sidebar/guide) - prefer the one in the main content, or ask; planner hint: `click "Shorts" near "<channel name>"`.
+- **Status:** queued.
+
+## F12 — popups that are not `role=dialog` (YouTube's search filters)
+- **Seen:** e38_public `yt-filter-upload-date` variant: "Playlist" filter option vs a "Playlist" result link; YouTube's
+  filter popup (tp-yt-paper-dialog) has no role=dialog / aria-modal, so dialog-first (F9) did not apply.
+- **Fix idea:** dialog detection also for custom elements named *dialog* (tp-yt-paper-dialog, ytd-*-dialog-renderer)
+  and visible fixed-position overlays above the page.
+- **Status:** queued. (Also `yt-open-first-video` variant: the first result was a Short (/shorts/), the check wants
+  /watch - arguably a correct answer; not a DOMPilot defect.)
