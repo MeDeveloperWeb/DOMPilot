@@ -72,6 +72,8 @@ Splits: **val** = 123 of our train tasks held out by hash (same websites as trai
 | H27 | laya-browser (as downloaded): (a) better on goals; (b) not better on step commands; (c) ≥ 3× slower | **(b) ✓ worse: 0.635 vs 0.765 element, p = 0.0015 (115 steps, partial) · (c) ✓ 7.5× · (a) not run yet** → adopted anyway (Prakash's call) | E26, E27 |
 | — | Plan language with Laya (after 2 Laya-specific fixes) | **16/16 verified, 1.6 calls/task, 21 s/task** (MiniLM E24: 16/16, 1.38, ~16 s) | E28 |
 | H28 | Fine-tuned on our data, Laya is not significantly worse than v1 on step commands | pending (Kaggle) | — |
+| H33/H37/H40 | Site memory + fixes: repeats need ~0 planner calls, success up | **Supported (localhost, E40 vs baseline): verified 91 -> 124/140 (p = 1e-7), calls 2.41 -> 1.51 (p = 2e-6); repeats 2.10 -> 0.14 calls, 14.7 -> 4.8 s** | E33, E37, E40 |
+| H38-public | Public sites: warm <= 0.5 calls where cold succeeded | **Supported (0.43); cold 28/45 (target 30) on pre-E39 code** | E38 |
 | H32 | Through the MCP, tests get the right verdict (pass = expect_text) and the first reply arrives in time | **Supported: 5/5 verdicts; first reply after 81 s load** (3 DOMPilot bugs found + fixed on the way) | E32 |
 | H31 | Reading frames + waking video players solves "set Thai captions" with ≤ 2 LLM calls; 16 tasks unchanged | **Partly: 10/11 verified (was impossible); extension median 1 call, Playwright harness median 3** · 16 tasks 15/16 (miss = YouTube variance: same with wake off, A/B 3/4 vs 3/4) | E31 |
 | H12 | On real planner commands: (a) DOMPilot follows the planner ≥ 80%; (b) ≥ 10-point drop vs synthetic; (c) shortlist keeps ≥ 90% | **(a) 0.908 ✓ (b) ✓ but the drop is the planner's path choice, not DOMPilot (c) 0.983 ✓** | E12 |
@@ -567,6 +569,8 @@ Hypotheses for run 5 (E18):
 ### E40 — Re-run after the E39 fixes (hypothesis before measuring)
 - **Merged:** E39 fix groups G1 (interpreter, 14 findings + re-review fixes), G2 (memory, 8), G3 (collector, 8 + a `modal` flag): 402 tests.
 - **H40 (localhost, same 35 tasks, paired with e37_local):** verified not lower than E37 (108/140) and LLM calls/run lower (the false error checks are gone); no new false "done".
+- **Result (`e40_local`, 140 runs):** cold **31/35** verified, 2.20 calls/run; warm **30/35**, 0.71 (**29/35 runs with 0 calls**); variants **63/70**, 1.56. Where cold and warm both verified (29 tasks): **2.10 -> 0.14 calls, 14.7 -> 4.8 s**. Paired vs the baseline e33_local_v2: verified **91 -> 124** (McNemar exact p = 1.0e-7), LLM calls/run **2.41 -> 1.51** (sign test p = 2.0e-6), median 16.5 -> 10.1 s. Paired vs E37: verified 108 -> 124 (p = 0.0025), calls 1.88 -> 1.51 (p = 0.011).
+- **Conclusion:** H40 supported. H38 (localhost): success targets met (cold 31 >= 30, warm 30 >= 30, variants 63 >= 60); call targets missed on average (cold 2.20 > 1.8, variants 1.56 > 0.8; warm 0.71 > 0.3 overall but 0.14 where cold had succeeded) - paraphrased variants still cost a planner call more often than fuzzy recall covers, and failed cold runs leave nothing to replay. Remaining failures (10 tasks with >= 1 failed run) include F14 (coupon retry re-arm, queued) and the shop-checkout template split (fixed in E42).
 
 ### E41 — Root causes of the 24 failing public tasks (analysis, 2026-11-28)
 - **Method:** 3 read-only agents, each with one headless browser on the live sites, read every failed run's log + the task check/reference (`research_notes/autopilot/public_failure_analysis.json`, 36 entries).
