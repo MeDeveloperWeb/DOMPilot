@@ -22,11 +22,13 @@ the page's end state.
 
 | Suite | Before (baseline) | After | Paired test |
 |---|---|---|---|
-| Localhost, 140 runs | 91 verified, 2.41 calls/run | **124 verified, 1.51 calls/run** (E40) | McNemar p = 1e-7; sign test p = 2e-6 |
+| Localhost, 140 runs | 91 verified, 2.41 calls/run | **128 verified, 1.53 calls/run** (E46, final) | McNemar p = 3e-9; sign test p = 9e-6 |
 | Public, 180 runs | 112 verified, 2.26 calls/run | **148 verified, 1.61 calls/run** (E44) | McNemar p = 2e-7; sign test p = 2e-4 |
 | Public cold (first visit) | 28/45 | **38/45** | p = 0.006 |
 
-E46 (final localhost run on the final code): _see RESEARCH.md E46_.
+Final localhost run (E46, all fixes): **128/140 verified, 1.53 calls/run**; repeats where cold had worked: **0.10 calls, 5.3 s** (cold 2.10 calls, 17.6 s). vs baseline: verified p = 3e-9, calls p = 9e-6. The 16 original practice tasks: 16/16.
+
+Final public run (E48): _see RESEARCH.md E48_.
 
 ## How it was built (the "company")
 
