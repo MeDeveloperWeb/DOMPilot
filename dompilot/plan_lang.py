@@ -37,7 +37,7 @@ RESULT_MIN_ITEMS = 3       # `open next result`: a result list has >= 3 links to
 RESULT_MIN_WORDS = 2.0     # ... whose labels average >= 2 words (titles, not menus) - RESEARCH E21. E41
                            # (ws-static-pagination): 3.0 refused webscraper.io's product grid ("HP 350 G1": 2.67),
                            # leaving the footer's social links; menus / categories average 1.3-1.5 words
-SETTLE_RETRY_S = 2.0       # E41: an unsure click this soon after an action on the same page ...
+SETTLE_RETRY_S = 5.0       # E41: an unsure click this soon after an action on the same page ...
 SETTLE_RETRY_MS = 1000     # ... waits this long once and decides again (the page was still changing)
 CHECKABLE = {"checkbox", "radio"}                       # roles `check` / `uncheck` act on (and any element with a state)
 FORM_ROLES = {"checkbox", "radio", "input", "select"}   # E41: an `open` line never targets these (wood-saw)
@@ -1911,10 +1911,17 @@ class Interpreter:
                            self._press_refused(spot, before, url) if spot is not None else (False, {}, {}))
         doubt = None
         if isinstance(outcome, dict) and outcome.get("unsure"):
-            # re-review of E45: the env says the action may not have done its job (a pop-under took the click and
-            # the page changed anyway) - the planner sees it before `done`
-            doubt = (self.stats["actions"], str(outcome["unsure"]))
-            self._press_doubts.append(doubt)
+            # re-review of E45: the env says a pop-under took the click and the page changed anyway. E48 (e46 public,
+            # animekai): the change is the click working - every click there opens a pop-under, and sending each
+            # correct `done` back to the planner cost a call per run. Kept as a doubt (the planner looks before
+            # `done`) only where a missed or doubled press matters - adding, buying, submitting, creating; a toggle
+            # like "Dub" or a link to an episode is only logged
+            if (COMMIT.search(el.label) or RISKY.search(el.label) or CREATE.search(el.label)
+                    or re.search(r"\b(add|cart|buy|pay)\b", el.label, re.I)):
+                doubt = (self.stats["actions"], str(outcome["unsure"]))
+                self._press_doubts.append(doubt)
+            else:
+                self.say(f"  [note] {outcome['unsure']}")
         self.stats["actions"] += 1
         if op == "CLICK" and STEPPER.search(el.label):
             self._stepped[here] = self.stats["actions"]   # (E45 re-review: "Increase quantity" before a retry)

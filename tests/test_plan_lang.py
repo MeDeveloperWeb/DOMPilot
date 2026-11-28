@@ -701,3 +701,9 @@ def test_a_labelled_select_is_not_named_by_its_placeholder_option():
     years = [str(y) for y in range(1900, 2031)]
     assert pl.field_fits("Year", "1900 1901 1902 1903 1904 1905 1906 1907 1908 1909 1910 1911 1912 1913 1914 1915",
                          "SELECT", "2025", years)                                   # the E41 case still fits
+
+
+def test_settle_retry_window_covers_slow_pages():
+    # E48 (e46 public, YouTube): the next decision came > 2 s after the Settings click on a heavy page, so the
+    # wait-and-retry never ran and every menu item cost a planner call
+    assert pl.SETTLE_RETRY_S >= 5.0
