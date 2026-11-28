@@ -51,6 +51,12 @@ ERRORISH = re.compile(r"\b(invalid|error|expired|incorrect|failed|failure|not va
 # ("Thanks for registering! You must verify your email")
 REJECTED = re.compile(r"\b(invalid|error|expired|incorrect|failed|failure|not valid|minimum|required|wrong|denied|"
                       r"unable|cannot|can't|already (registered|exists|taken)|try again)\b", re.I)
+# E45 (integration finding 8): what a press added to the page says it WORKED - "Booking confirmed! A photo ID is required
+# at check-in" is a booking made, not a refusal (a "not successful" / "could not be placed" only keeps the guard: safe)
+SUCCESS = re.compile(r"\b(confirmed|thank you|thanks|success|successful|successfully|placed)\b", re.I)
+# E45 (integration finding 5): the browser's reasons (runtime.ActionFailed) for a click it never made - the element was
+# hidden, disabled, moving, gone or covered. Any other error may come after the click happened: still a press.
+NOT_PRESSED = {"NotVisible", "NotEnabled", "NotStable", "NotAttached", "Covered"}
 SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
 ERROR_WINDOW = 80          # characters of a long sentence kept on each side of its error word
 
@@ -516,8 +522,28 @@ def _checked(e) -> bool | None:
     return True if "checked" in states else (False if "unchecked" in states else None)
 
 
+MIXED = "mixed"
+
+
+def _tick(e) -> bool | str | None:
+    """_checked, and MIXED for a tri-state box (E45, integration finding 11: a "Select all" with some rows ticked -
+    native indeterminate, aria-checked=mixed): a known state that is neither checked nor unchecked."""
+    states = {x.strip() for x in (getattr(e, "state", "") or "").split(",")}
+    return MIXED if MIXED in states else _checked(e)
+
+
+def _tick_name(t) -> str:
+    return {True: "checked", False: "unchecked", MIXED: "mixed (partly ticked)"}.get(t, "in an unknown state")
+
+
 def _checkable(e) -> bool:
-    return e.role in CHECKABLE or _checked(e) is not None    # (a toggle button: aria-pressed)
+    return e.role in CHECKABLE or _tick(e) is not None       # (a toggle button: aria-pressed)
+
+
+def _not_pressed(e: Exception) -> bool:
+    """The browser says the click never happened (runtime.ActionFailed reasons, by name: plan_lang stays a light
+    import without the runtime)."""
+    return any(c.__name__ in NOT_PRESSED for c in type(e).__mro__)
 
 
 def _whole(a: str, b: str) -> bool:
@@ -567,7 +593,7 @@ class Interpreter:
         self._guess_warned: set[tuple] = set()         # (check statement, error sentence) already shown
         self._dialog_warned: set[tuple] = set()        # (check statement, dialog elements) already shown
         self._inputs: dict[str, dict] = {}             # page -> {field: value} this run put in (E39: re-arm submit)
-        self._press_text: dict[tuple, str | None] = {}  # committed spot -> page text before its last press (E42)
+        self._rejected: dict[tuple, bool] = {}          # committed spot -> its last press was refused (E42, E45)
         self._pressed: dict[tuple, tuple] = {}         # committed (page, label) -> (dialog opening or None, the
                                                        # page's inputs) at that press
         self._openings: dict[str, tuple] = {}          # page -> its dialog's last opening (_dialog_opening)
@@ -1026,8 +1052,12 @@ class Interpreter:
             self.stats["memory_hits"] += 1
 
     def _toggle_to(self, el, want: bool, command: str, how: str) -> None:
-        """Click a checkable element only if its state is not `want` yet, and check the state after the click."""
-        now = _checked(el)
+        """Click a checkable element only if its state is not `want` yet, and check the state after the click.
+        E45 (integration findings 11, 12): a tri-state box (MIXED: "Select all" with some rows ticked) is a known state
+        too - a click turns it to one side (Chrome: checked), so `uncheck "Select all"` ticked every row and said done;
+        the state is read back and, from mixed, the box is clicked once more when the click went the other way. A click
+        that took the browser to another page where the box is not (a link inside the box's label) fails the line."""
+        now = _tick(el)
         state = "checked" if want else "unchecked"
         if now is want:
             self.log.append(f"{command} -> already {state}")
@@ -1039,13 +1069,32 @@ class Interpreter:
                              "option of its group")
         same = [e.index for e in self.env.observe() if e.role == el.role and e.label == el.label]
         nth = same.index(el.index) if el.index in same else 0
+        page = _page_of(self.env.url)
         self._do_action(el, "CLICK", "", False, command, how=how, check_line=True)
         if now is None:
             return                                        # no state known before: nothing to compare with
-        same = [e for e in self.env.observe() if e.role == el.role and e.label == el.label]
-        after = _checked(same[nth]) if nth < len(same) else None
+        after, again = self._tick_after(el, nth, page, state)
+        if after is not want and now == MIXED and after in (True, False) and again is not None:
+            # (a tri-state box: mixed -> checked on the first click, the second one unticks it; a Gmail-style box
+            # clears the rows first, then the second click ticks them all)
+            self.say(f'  {el.role} "{el.label[:50]}" went from mixed to {_tick_name(after)}: clicking it once more')
+            self._do_action(again, "CLICK", "", False, command, how=how, check_line=True)
+            after, _ = self._tick_after(el, nth, page, state)
         if after is not None and after is not want:
-            raise StepFailed(f'clicked {el.role} "{el.label[:50]}", but it is still {"unchecked" if want else "checked"}')
+            raise StepFailed(f'clicked {el.role} "{el.label[:50]}", but it is {"still " if after == now else ""}'
+                             f"{_tick_name(after)}, not {state}")
+
+    def _tick_after(self, el, nth: int, page: str, state: str):
+        """(the state of the clicked box read again, that box) after a click; (None, None) when it cannot be read - it
+        left this page (same page: it may have closed with its menu, as before). StepFailed when the click took the
+        browser to another page where that box is not: the box was not ticked there (E45, finding 12)."""
+        same = [e for e in self.env.observe() if e.role == el.role and e.label == el.label]
+        if nth < len(same):
+            return _tick(same[nth]), same[nth]
+        if _page_of(self.env.url) != page:
+            raise StepFailed(f'clicking {el.role} "{el.label[:50]}" opened another page ({self.env.url[:80]}) instead '
+                             f"of making it {state} - a link inside its label, maybe; go back if the form is still needed")
+        return None, None
 
     def _new_errors(self, same_page: bool = False, limit: int = 10) -> list[str]:
         """Error-like sentences on the page now that were not on it before the last action (E37). A sentence is old
@@ -1271,6 +1320,11 @@ class Interpreter:
         if d is None:
             return None
         same = [e for e in self.env.observe() if e.role == d["role"] and e.label == d["label"]]
+        if len(same) > 1 and not (all(e.href for e in same) and len({e.href for e in same}) == 1):
+            # E45 (integration finding 10): identical copies (rows of "Select row" boxes) - which one a line means is
+            # not in its words, and the nth of an earlier run is that run's row: never from memory (the runtime
+            # defers on such copies too, E30; a `near` line says which). Copies that go to one place are one choice.
+            return None
         el = same[d["nth"]] if d["nth"] < len(same) else None
         return None if el is None or (want_role and el.role != want_role) else el
 
@@ -1401,7 +1455,8 @@ class Interpreter:
 
     def _near(self, st: Stmt):
         """click "<what>" near "<anchor>": for identical elements (6 x "Add to cart"), take the
-        copy closest to the anchor in page order (product title, table row label, ...).
+        copy that belongs with the anchor (product title, table row label, ...) - _copy_of (E45: the page's rows /
+        cards and the list's structure decide; page order only for a click neither can place).
         DOMPilot must be sure what <what> is (top match + its exact duplicates) and must find
         the anchor; the choice between the copies is then plain page structure, no guessing.
         check / uncheck "<what>" near "<anchor>" (E41 re-review): the same choice among the page's checkable
@@ -1434,14 +1489,14 @@ class Interpreter:
             els, group, conf, problem = read()            # the copies showed only on hover: read again
         if problem:
             raise StepFailed(problem)
-        el, how, score = self._near_copy(anchor, els, group, conf)
+        el, how, score = self._near_copy(anchor, els, group, conf, boxes)
         if el is None and hover and self._reveal(what, near=anchor):
             # the copy shown is another card's (a hover left by an earlier step) and the anchor is not shown: hover the
             # anchor's card, read again
             els, group, conf, problem = read()
             if problem:
                 raise StepFailed(problem)
-            el, how, score = self._near_copy(anchor, els, group, conf)
+            el, how, score = self._near_copy(anchor, els, group, conf, boxes)
         if el is None:
             raise StepFailed(f'cannot find "{anchor}" on the page (score {score:.1f})')
         command = f"{verb} {what} near {anchor}"
@@ -1454,8 +1509,9 @@ class Interpreter:
             self._do_action(el, "CLICK", "", False, command, how=how)
         self.stats["fast"] += 1
 
-    def _near_copy(self, anchor: str, els, group, conf: float):
-        """(the copy of `group` next to the anchor or None, how it was chosen, the anchor's score)."""
+    def _near_copy(self, anchor: str, els, group, conf: float, boxes: bool = False):
+        """(the copy of `group` next to the anchor or None, how it was chosen, the anchor's score). boxes: a check /
+        uncheck line - StepFailed when the page cannot say which of the two copies around the anchor is its own."""
         ra, _ = self._decide(f"click {anchor}")
         a, score = ra["ranking"][0][0], ra.get("top_logit", 0.0)
         if ra.get("top_logit", 99.0) < getattr(self.rt, "found_logit", -99.0) or ra.get("mismatch"):
@@ -1463,11 +1519,83 @@ class Interpreter:
             # not an element - the browser side finds that text and the copy in the same card / row
             el = self.env.nearest(anchor, group) if hasattr(self.env, "nearest") else None
             return el, f'DOMPilot near text "{anchor[:30]}" {conf:.2f}', score
+        el, why = self._copy_of(a, els, group, (a.label, anchor), boxes)
+        if el is None:
+            raise StepFailed(f'{len(group)} elements are named "{group[0].label[:50]}" and the page does not say which '
+                             f'of the two next to "{a.label[:50]}" is in its row (one is before it, one after it); pick '
+                             "the one you mean")
+        return el, f'DOMPilot near "{a.label[:30]}" ({why}) {conf:.2f}', score
+
+    def _copy_of(self, a, els, group, texts=(), boxes: bool = False):
+        """(the copy of `group` that belongs with anchor ELEMENT `a` - its card / row - or None, how it was chosen).
+        E45 (integration finding 2): page order alone took the copy AFTER the anchor on a tie - right for cards (title,
+        then its button), wrong for a table whose checkbox column comes first (`check "Select row" near "Bob"` ticked
+        Carol's box). The anchor's own copy is one of the two copies around it in page order (nothing of another row
+        lies between them); which one is told by
+          1. the DOM: env.nearest() - the one sharing the deepest ancestor with the anchor's text (same row / card),
+          2. the list's structure: anchors like `a` (same role and place) and the copies alternate one to one - the
+             k-th anchor goes with the k-th copy, before or after it as the whole list has it.
+        Both decide and differ (nearest() finds the anchor's text as a substring - "iPhone 15" is also in the next
+        card's "iPhone 15 Pro"): a click takes the list's pairing, a check line is unsure. Neither decides: a click keeps
+        the old page-order rule (closest; a tie -> after the anchor), a check / uncheck line (boxes) gets None - the
+        planner picks, no row is ticked on a guess."""
         order = {e.index: i for i, e in enumerate(els)}
         ai = order.get(a.index, 0)
+        own = next((e for e in group if e.index == a.index), None)
+        if own is not None:
+            return own, "the anchor itself"
+        copies = sorted(group, key=lambda e: order.get(e.index, 0))
+        before = [e for e in copies if order.get(e.index, 0) < ai]
+        after = [e for e in copies if order.get(e.index, 0) > ai]
+        b, f = (before[-1] if before else None), (after[0] if after else None)
+        if b is None or f is None:
+            return (b or f), "the only copy on its side"
+        dom = self._dom_copy(texts, b, f)
+        st = self._paired_copy(a, els, copies, order)
+        st = st if st is b or st is f else None
+        if dom is not None and st is not None and dom is not st:
+            return (None, "unsure") if boxes else (st, "list pairing")
+        if dom is not None or st is not None:
+            return (dom, "same row/card") if dom is not None else (st, "list pairing")
+        if boxes:
+            return None, "unsure"
         # closest in page order; on a tie prefer the one AFTER the anchor (title, then its button)
-        el = min(group, key=lambda e: (abs(order.get(e.index, 0) - ai), order.get(e.index, 0) < ai))
-        return el, f'DOMPilot near "{a.label[:30]}" {conf:.2f}', score
+        return (b if ai - order.get(b.index, 0) < order.get(f.index, 0) - ai else f), "page order"
+
+    def _dom_copy(self, texts, b, f):
+        """The one of copies b / f the browser puts with the anchor's text (env.nearest), else None. Asked in both
+        orders: nearest() keeps the first of equally close candidates, so a tie (the text in both cards) is no answer."""
+        if not hasattr(self.env, "nearest"):
+            return None
+
+        def ask(t, cands):
+            try:
+                hit = self.env.nearest(t, cands)
+            except Exception:
+                return None
+            return next((c for c in cands if hit is not None and (hit is c or getattr(hit, "index", None) == c.index)),
+                        None)
+        for t in dict.fromkeys(" ".join(str(x).split()) for x in texts if x and str(x).strip()):
+            one = ask(t, [b, f])
+            if one is not None:
+                return one if ask(t, [f, b]) is one else None
+        return None
+
+    @staticmethod
+    def _paired_copy(a, els, copies, order):
+        """The copy paired with anchor `a` when the anchors like it (same role, place in the page and frame) and the
+        copies alternate one to one through the whole list - name, box, name, box or box, name, box, name - else None."""
+        ids = {e.index for e in copies}
+        like = [order[e.index] for e in els if e.index not in ids and e.role == a.role
+                and (e.path or "") == (a.path or "") and getattr(e, "frame", "") == getattr(a, "frame", "")]
+        cs = [order.get(e.index, 0) for e in copies]
+        n = len(cs)
+        if n < 2 or len(like) != n or order.get(a.index) not in like:
+            return None
+        k = like.index(order[a.index])
+        trailing = all(like[i] < cs[i] for i in range(n)) and all(cs[i] < like[i + 1] for i in range(n - 1))
+        leading = all(cs[i] < like[i] for i in range(n)) and all(like[i] < cs[i + 1] for i in range(n - 1))
+        return copies[k] if trailing or leading else None
 
     def _found(self, what: str, needs_element: bool = False) -> bool:
         """An element matching `what`, or (E37, bench F3) the page's visible text showing it: product names are
@@ -1524,21 +1652,28 @@ class Interpreter:
             # E41: a picked checkbox is still ticked only if it is not ticked yet; stored as a check line (re-review:
             # with its anchor among identical boxes; a picked element that is no checkbox is stored as a click below -
             # a stored check line on it failed on every replay)
+            # E45 (integration finding 10): the action is recorded under the line stored for it. As "check Select row"
+            # one of identical boxes became a memory decision (label + nth), and a later plain `check "Select row"`
+            # ticked that row with no model call; a box with copies and no anchor is recorded under the pick's
+            # description, which no line looks up (as for a click)
             verb = ctx.kind.split("_")[0]
-            self._toggle_to(el, verb == "check", f"{verb} {el.label}", how="LLM picked")
+            anchor = self._copy_anchor(el, els, boxes=True)
+            copies = sum(e.role == el.role and e.label.lower() == el.label.lower() for e in els)
+            command = (f"{verb} {el.label} near {anchor}" if anchor
+                       else f"{verb} {el.label}" if copies < 2 else f"{verb} {st.args[1]}")
+            self._toggle_to(el, verb == "check", command, how="LLM picked")
             self.stats["slow"] += 1
-            anchor = self._copy_anchor(el, els)
             try:
                 self.replaced[id(st)] = (st, parse(f"{verb} {q(el.label)} near {q(anchor)}" if anchor
                                                    else f"{verb} {q(el.label)}"))
             except PlanError:
                 pass
             return
+        anchor = self._copy_anchor(el, els) if op == "CLICK" else ""     # (read on the page the pick was made on)
         self._do_action(el, op, value, enter, st.args[1], how="LLM picked")
         self.stats["slow"] += 1
         # next time this is a plain line (element numbers change from page to page, labels do not)
         if op == "CLICK":
-            anchor = self._copy_anchor(el, els)
             line = f"click {q(el.label)} near {q(anchor)}" if anchor else f"click {q(el.label)}"
         elif op == "TYPE":
             line = f"search {q(value)}" if enter else f"type {q(value)} into {q(el.label)}"
@@ -1549,18 +1684,25 @@ class Interpreter:
         except PlanError:
             pass
 
-    @staticmethod
-    def _copy_anchor(el, els) -> str:
-        """For one of several identical elements: the label just before it in page order (its card / row), else ""."""
-        if sum(e.role == el.role and e.label.lower() == el.label.lower() for e in els) < 2:
+    def _copy_anchor(self, el, els, boxes: bool = False) -> str:
+        """For one of several identical elements: a label next to it (its card / row) that a `near` line maps back to
+        this very copy, else "". E45 (integration finding 2): the label just before it was the PREVIOUS row's name in a
+        table whose checkbox column comes first - the stored `check "Select row" near "Alice"` ticked Alice's box on
+        every replay. Candidates: the closest label before and after it that no other element has; the one that
+        `near` (_copy_of) maps to this copy by the page or the list's structure first, then by page order."""
+        group = [e for e in els if e.role == el.role and e.label.lower() == el.label.lower()]
+        i = next((n for n, e in enumerate(els) if e.index == el.index), None)
+        if len(group) < 2 or i is None:
             return ""
-        anchor = ""
-        for e in els:
-            if e.index == el.index:
-                break
-            if e.label.lower() != el.label.lower() and e.label.strip():
-                anchor = e.label
-        return anchor
+        names = Counter(_norm(e.label) for e in els)
+        fit = lambda e: bool(e.label.strip()) and names[_norm(e.label)] == 1      # noqa: E731
+        cands = [next((e for e in reversed(els[:i]) if fit(e)), None), next((e for e in els[i + 1:] if fit(e)), None)]
+        maps = [(a, self._copy_of(a, els, group, (a.label,), boxes)) for a in cands if a is not None]
+        for sure in (True, False):
+            for a, (c, why) in maps:
+                if c is not None and c.index == el.index and sure == (why in ("same row/card", "list pairing")):
+                    return a.label
+        return ""
 
     def _do_action(self, el, op, value, press_enter, command, how, field_key: str = "", check_line: bool = False):
         if self.stats["actions"] >= self.max_actions:
@@ -1573,6 +1715,7 @@ class Interpreter:
         here = self.env.url.split("#")[0].split("?")[0]
         page_els = self.env.observe()
         opened = self._dialog_opening(here, page_els)
+        spot = pressed = None
         if op == "CLICK" and COMMIT.search(el.label):
             spot = (here, el.label.strip().lower())
             inputs = self._inputs.get(here, {})
@@ -1584,23 +1727,18 @@ class Interpreter:
             # dialog opened by that person's Edit, is another form (a bulk edit), not a re-submit; the same
             # opener again, or a page button, keeps the rule
             state = (opened if getattr(el, "dialog", False) else None, inputs)
-            if spot in self.committed and self._pressed.get(spot) == state and not self._press_rejected(spot):
+            if spot in self.committed and self._pressed.get(spot) == state and not self._rejected.get(spot):
                 raise Stop(f'stopped before pressing "{el.label}" a second time on this page '
                            "(it may submit again); check the page and decide")
-            self.committed.add(spot)
-            self._pressed[spot] = (state[0], dict(inputs))
-            try:                                          # E42: the page before this press (rejected-press rule)
-                self._press_text[spot] = self.env.text() if hasattr(self.env, "text") else None
-            except Exception:
-                self._press_text[spot] = None
+            pressed = (state[0], dict(inputs))
+        create = None
         if op == "CLICK" and CREATE.search(el.label):
             # creating things (a playlist, an item) happens once per run: a `do` replayed inside a
             # loop must not create one per round (RESEARCH E25: 7 playlists named alike)
-            key = ("create", el.label.strip().lower())
-            if key in self.committed:
+            create = ("create", el.label.strip().lower())
+            if create in self.committed:
                 raise Stop(f'stopped before pressing "{el.label}" again: this run already created '
                            "something with it - put one-time steps before the loop")
-            self.committed.add(key)
         result = {"element": el, "op": op, "value": value, "command": command}
         if hasattr(self.env, "text"):
             try:
@@ -1612,12 +1750,19 @@ class Interpreter:
         self._dialog_before = {(e.role, e.label) for e in page_els if getattr(e, "dialog", False)}
         same = [e for e in page_els if e.role == el.role and e.label == el.label]
         nth = next((n for n, e in enumerate(same) if e.index == el.index), 0)
+        before = self._text_before if hasattr(self.env, "text") else None
         try:
             self.env.act(result, press_enter)
         except Stop:                                      # the user pressed Stop
             raise
         except Exception as e:                            # element gone, page changed, ...
+            # E45 (integration finding 5): a press is recorded only once it happened - a Confirm that stayed disabled
+            # (NotEnabled) and was enabled by the planner's patch is pressed for the first time, not "a second time".
+            # An error that does not say the click never happened still counts as a press (it may have submitted).
+            if not _not_pressed(e):
+                self._record_press(spot, pressed, create, refused=False)
             raise StepFailed(f"the browser could not do it: {type(e).__name__}")
+        self._record_press(spot, pressed, create, refused=spot is not None and self._press_refused(before, url))
         self.stats["actions"] += 1
         self.calls_since_action = 0
         self._put.append((op, _norm(value) if op != "CLICK" else _norm(el.label)))
@@ -1649,20 +1794,37 @@ class Interpreter:
         self._dialog_last = (here, now)
         return self._openings.get(here)
 
-    def _press_rejected(self, spot) -> bool:
-        """E42 (bench F14): the last press of this button was REJECTED - an error-like sentence is on the page now
-        that was not there before that press ("Add items worth Rs 601 more to use FLAT200"). Pressing it again,
-        after fixing the cause (a higher quantity), is a retry, not the E23 re-submit; a press that worked shows no
-        new error, so the guard stays."""
-        before = self._press_text.get(spot)
-        if before is None or not hasattr(self.env, "text"):
+    def _record_press(self, spot, pressed, create, refused: bool) -> None:
+        """A commit / create button WAS pressed: from now on the same press again is stopped (E23, E25), unless this
+        one was refused (E42)."""
+        if spot is not None:
+            self.committed.add(spot)
+            self._pressed[spot] = pressed
+            self._rejected[spot] = refused
+        if create is not None:
+            self.committed.add(create)
+
+    def _press_refused(self, before: str | None, url: str) -> bool:
+        """E42 (bench F14): the press just made was REJECTED - the page shows an error sentence it did not show before
+        the press ("Add items worth Rs 601 more to use FLAT200"). Pressing it again, after fixing the cause (a higher
+        quantity), is a retry, not the E23 re-submit; a press that worked shows no new error, so the guard stays.
+        E45 (integration findings 4, 8): decided once, right after the press (the shop's message is gone after the
+        stepper re-renders the cart; a clock read at the next press made a "new" sentence) - on the same page only,
+        sentences compared as _new_errors does (numbers aside, against the whole text before: a ticking
+        "Flash sale ends in 00:04:59 | ... minimum order Rs 499" is the same sentence a second later), and not when
+        what the press added also says it worked ("Booking confirmed! A photo ID is required at check-in")."""
+        if before is None or not hasattr(self.env, "text") or _page_of(self.env.url) != _page_of(url):
             return False
         try:
             now = self.env.text()
         except Exception:
             return False
-        old = set(error_sentences(before))
-        return any(e not in old and REJECTED.search(e) for e in error_sentences(now))
+        old = _ekey(before)
+        known = {_ekey(s) for s in error_sentences(before)}
+        if not any(REJECTED.search(s) and _ekey(s) not in known and _ekey(s) not in old for s in error_sentences(now)):
+            return False
+        added = [p for p in re.split(r"\n|(?<=[.!?])\s+", now) if p.strip() and _ekey(p) not in old]
+        return not any(SUCCESS.search(p) for p in added)
 
     def _note_input(self, here: str, el, op: str, value: str, how: str, field_key: str = "") -> None:
         """What this run has put into the fields of page `here` (E39): a submit button pressed again re-arms only if
