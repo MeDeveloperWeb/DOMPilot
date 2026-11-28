@@ -7,6 +7,9 @@ the real collector, PlaywrightEnv (observe, nearest) and Runtime.act clicks; a w
   with every row selected; `check` on a Gmail-style header (a click on mixed clears the rows) left nothing selected
 - finding 12: a hidden checkbox whose label is mostly a link: the click at the label's centre opened the link and the
   line passed ("done", the box never ticked)
+- re-review (test_rr*): the text search found "iPhone 15" inside "iPhone 15 Pro" and "Sam" inside "Samantha" (as an
+  element anchor and as page text) - the wrong card / row was taken as "same row/card"; a card whose image link and
+  title link share the name was stored as a plain `click "Add to cart"` that asked the planner on every replay
     .venv\Scripts\python -m pytest tests\test_e45_checks_chromium.py -q
 """
 
@@ -75,7 +78,46 @@ CARDS = ("<html><head><title>Phones</title></head><body><div class='grid'>"
                    (("15pro", "iPhone 15 Pro", "1,29,900"), ("15", "iPhone 15", "79,900"), ("14", "iPhone 14", "69,900")))
          + "</div></body></html>")
 
-PAGES = {"/users": ROW_FIRST, "/users-email": WITH_EMAIL, "/inbox": SELECT_ALL, "/signup": TERMS, "/phones": CARDS}
+# E45 re-review 1 (a): card 1's short description puts its button closer to "iPhone 15 Pro" than card 2's button is to
+# "iPhone 15"; card 3 is out of stock (no copy), so the list pairing cannot decide either
+DESC_CARD = ('<div class="card" style="width:260px;margin:12px;display:inline-block;vertical-align:top">'
+             '<h3><a href="/p/{slug}">{name}</a></h3><p>{desc}</p>{button}</div>')
+ADD = '<button type="button" onclick="document.title = \'added {slug}\'">Add to cart</button>'
+PHONES_DESC = ("<html><head><title>Phones</title></head><body><div class='grid'>" + "".join(
+    DESC_CARD.format(slug=s, name=n, desc=d, button=b.format(slug=s)) for s, n, d, b in (
+        ("15pro", "iPhone 15 Pro", "Titanium.", ADD),
+        ("15", "iPhone 15", "A16 Bionic chip, 48 MP main camera, USB-C, Dynamic Island, all-day battery life, "
+                            "five colours, aluminium design, 6.1-inch Super Retina XDR display. " * 3, ADD),
+        ("14", "iPhone 14", "Out of stock.", '<button type="button" disabled>Notify me</button>')))
+    + "</div></body></html>")
+
+# E45 re-review 1 (b): "Sam" is inside "Samantha" and her e-mail; the e-mail links share the name links' path
+SAM_ROWS = ("<html><head><title>Users</title></head><body><table><tbody>" + "".join(
+    f'<tr><td><a href="/u/{u}">{n}</a></td><td><a href="mailto:{u}@x.test">{u}@x.test</a></td>'
+    f'<td><input type="checkbox" aria-label="Select row" data-user="{u}"></td></tr>'
+    for u, n in (("samantha", "Samantha"), ("sam", "Sam"), ("tom", "Tom")))
+    + '</tbody></table><button type="button">Delete selected</button></body></html>')
+
+# the same table with plain-text names and e-mails (no links: the anchor is page text, the E32 path)
+SAM_TEXT = ("<html><head><title>Users</title></head><body><table><tbody>" + "".join(
+    f'<tr><td>{n}</td><td>{u}@x.test</td><td><input type="checkbox" aria-label="Select row" data-user="{u}"></td></tr>'
+    for u, n in (("samantha", "Samantha"), ("sam", "Sam"), ("tom", "Tom")))
+    + '</tbody></table><button type="button">Delete selected</button></body></html>')
+# two rows show the same text "Sam J." - the page cannot say which one
+SAM_TWICE = SAM_TEXT.replace("<td>Samantha</td>", "<td>Sam J.</td>").replace("<td>Sam</td>", "<td>Sam J.</td>")
+
+# E45 re-review 5: each card's image link and title link share the name and the href
+GIF = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+IMG_CARDS = ("<html><head><title>Shop</title></head><body><div class='grid'>" + "".join(
+    f'<div class="card" style="width:220px;margin:12px;display:inline-block;vertical-align:top">'
+    f'<a href="/p/{s}"><img alt="{n}" src="{GIF}" width="200" height="120"></a><h3><a href="/p/{s}">{n}</a></h3>'
+    f'<p>Rs {p}</p><button type="button" onclick="document.title = \'added {s}\'">Add to cart</button></div>'
+    for s, n, p in (("a", "Backpack", "1,999"), ("b", "Bike Light", "499"), ("c", "Jacket", "2,499")))
+    + "</div></body></html>")
+
+PAGES = {"/users": ROW_FIRST, "/users-email": WITH_EMAIL, "/inbox": SELECT_ALL, "/signup": TERMS, "/phones": CARDS,
+         "/phones-desc": PHONES_DESC, "/sams": SAM_ROWS, "/shop": IMG_CARDS, "/sams-text": SAM_TEXT,
+         "/sams-twice": SAM_TWICE}
 
 
 def serve(route):
@@ -182,3 +224,49 @@ def test_a_check_whose_click_opened_the_labels_link_is_not_done(page):
     res, planner = run(page, "/signup", 'check "I agree to the Terms of Service"\ndone "terms accepted"', planner)
     assert page.url.endswith("/terms")                            # (the runtime's click: the label's centre)
     assert res["message"] == "gave up" and "opened another page" in planner.calls[0][1]["error"]
+
+
+# ----------------------------------------------------------------------------- E45 re-review
+
+def test_rr1_click_near_a_title_inside_another_cards_title_takes_its_own_card(page):
+    # the text search found "iPhone 15" in card 1 too and its button was closer: 15 Pro was added, "same row/card"
+    for name, slug in (("iPhone 15", "15"), ("iPhone 15 Pro", "15pro")):
+        res, _ = run(page, "/phones-desc", f'click "Add to cart" near "{name}"\ndone "added"')
+        assert res["status"] == "done" and page.title() == f"added {slug}", name
+
+
+def test_rr1_check_near_a_name_inside_another_rows_name_ticks_its_own_row(page):
+    # "Sam" in "Samantha" (and in her e-mail): Samantha's box was ticked, "same row/card"
+    for name in ("Sam", "Samantha", "Tom"):
+        res, _ = run(page, "/sams", f'check "Select row" near "{name}"\ndone "selected"')
+        assert res["status"] == "done" and ticked(page) == [name.lower()], name
+
+
+def test_rr1_check_near_a_plain_text_name_inside_another_rows_name_ticks_its_own_row(page):
+    # the names are page text, not elements (the E32 text search): "Sam" was found in Samantha's row too
+    for name in ("Sam", "Samantha", "Tom"):
+        res, _ = run(page, "/sams-text", f'check "Select row" near "{name}"\ndone "selected"')
+        assert res["status"] == "done" and ticked(page) == [name.lower()], name
+
+
+def test_rr1_check_near_a_text_two_rows_show_goes_to_the_planner(page):
+    res, planner = run(page, "/sams-twice", 'check "Select row" near "Sam J."\ndone "selected"',
+                       FakePlanner(patch=['done "gave up"']))
+    assert res["message"] == "gave up" and ticked(page) == []
+    assert "pick the one you mean" in planner.calls[0][1]["error"]
+
+
+def test_rr5_a_picked_card_button_is_stored_near_its_name_and_replays_without_the_planner(page):
+    page.goto("http://e45.test/shop")
+    env = PlaywrightEnv(page, ActRT())
+    adds = [e.index for e in env.observe() if e.label == "Add to cart"]
+    assert len(adds) == 3
+    rt = ActRT()
+    it = pl.Interpreter(rt, PlaywrightEnv(page, rt), FakePlanner(patch=[f'pick {adds[1]} "Bike Light\'s button"']),
+                        "test goal", say=lambda *_: None, skills={})
+    res = it.run('click "Add to cart"\ndone "added"')
+    assert res["status"] == "done" and page.title() == "added b"
+    prog = it.effective_program()
+    assert prog.splitlines()[0] == 'click "Add to cart" near "Bike Light"'
+    res2, planner = run(page, "/shop", prog)
+    assert res2["status"] == "done" and page.title() == "added b" and res2["stats"]["llm_calls"] == 0
