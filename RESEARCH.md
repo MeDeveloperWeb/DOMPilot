@@ -577,6 +577,12 @@ Hypotheses for run 5 (E18):
 - **By layer:** page reading 16 (rich-text editors shown as buttons; calendar day cells `role=gridcell` with roving tabindex; fields named by aria-labelledby / a broken `label for` / a fieldset legend; the value attribute used as a name; JS-click spans with only `cursor:pointer` - animekai's Sub/Dub switch; sortable table headers; tree toggles; no checked/selected state; `<select>` options; nav chrome), interpreter 8 (patches never see earlier failed attempts; a setup-only patch ends without typing the value -> false done; `open next result` twice without going back; nested `do` patches; hover reveal missing for `near`/`next`; no `check`/`uncheck`; `open` ticking a filter checkbox), executor/action 6 (typing not verified - an overlay cleared the field -> false done; "Episode 250" clicked "Episode 130" - numbers must match; click timeouts without a reason; pop-under ads swallowing the first click), checks too strict 3 (YouTube's Shorts shelf counts as "a video" for a person).
 - **Action:** E41 fix workflow (3 groups in own clones, re-reviewed): collector (P1), interpreter + planner (P2), runtime + actions (P3).
 
+
+### E43 — Speed switches through the accuracy gates (2026-11-28)
+- **Question:** do package D's int8 encoder and short request format keep Laya's accuracy on the live suites (dev 25 + fresh 21; gate = at least 24/25 and 20/21, the E28/E29 level)?
+- **Result (`dompilot/laya_gates.py`, same pages, one arm at a time, `checkpoints/laya-browser/gates/`):** default **24/25 + 20/21**, median 1,204 ms/decision (was ~1.6 s in E29: the E36 loader, logit cache and no-overlap skip); **int8 25/25 + 20/21, 1,032 ms (1.17x)**; short format 24/25 + **19/21**, **398 ms (3.0x)**.
+- **Decision (pending the paired Mind2Web check):** int8 passes the live gates; adopt it as the default only if E26's paired step test (McNemar vs default, same steps) is not significantly worse. The short format fails the fresh gate by one case: stays off for laya-browser; the fine-tune (H28) trains on the short format, so it may recover the accuracy at 3x speed.
+
 ---
 
 ## 6. Threats to validity (things that could make our numbers wrong)
