@@ -68,7 +68,8 @@ PAGES = {
     # a React-like re-render replaces the covered button while Playwright retries its click
     "/rerender": """<div id="w"><button>Buy</button></div>
 <div style="position:fixed;inset:0;z-index:9;background:transparent"></div>
-<script>setTimeout(() => { w.innerHTML = '<button>Buy</button>'; }, 1000);</script>""",
+<script>setTimeout(() => { w.innerHTML = '<button onclick="document.body.dataset.bought = 1">Buy</button>'; }, 1000);
+</script>""",
     # like YouTube (E21): the address changes first, the results render a while later
     "/search": """<form id="f"><input id="q" name="q" placeholder="Search"></form><div id="res"></div>
 <script>f.onsubmit = (e) => { e.preventDefault();
@@ -236,9 +237,11 @@ def test_an_aria_hidden_spinner_on_screen_still_holds_the_wait(page, site):
     assert "Step 2 ready" in page.inner_text("body")
 
 
-def test_a_re_rendered_covered_element_fails_fast_with_the_click_error(page, site):
+def test_a_re_rendered_covered_element_is_found_again_and_clicked_fast(page, site):
+    # E36: failed fast with the click's own error (was 35 s). E41 (yt-subtitles-language): the page is read again and
+    # the same copy clicked - still covered after Playwright's 5 s, so with the script click at once
     page.goto(site + "/rerender")
     t0 = time.perf_counter()
-    with pytest.raises(Exception, match="Locator.click"):  # the planner gets the click's own reason
-        act(page, "Buy")
-    assert time.perf_counter() - t0 < 8.5                  # click 5 s + fallback <= 2 s: was 35 s (30 s default)
+    act(page, "Buy")
+    assert page.evaluate("document.body.dataset.bought") == "1"
+    assert time.perf_counter() - t0 < 8.5                  # click 5 s + a fresh read + the script click
