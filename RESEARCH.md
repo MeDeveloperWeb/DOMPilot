@@ -598,6 +598,11 @@ Hypotheses for run 5 (E18):
 - **Lesson:** parallel groups need an integration review after merging, not only per-group reviews - 13 defects existed only in the combination.
 - **Action:** two fix groups (interpreter; collector + actions + memory), re-reviewed; E44's public run in progress measures the code before these fixes.
 
+
+### E46 — Final runs on the final code (hypothesis written before measuring, 2026-11-28)
+- **Code:** everything through E45 (integration fixes: DOM-proximity copy choice for `near`, decided-once rejected-press rule with success words and number-insensitive sentences, presses recorded only after the browser acted, no memory decisions among identical copies, tri-state checkboxes, check-through-label safety, collector-named hover copies, in-content `<nav>` is not chrome, a pop-under re-click only when the first click changed nothing, card/ATM PINs stay secret). 746 tests.
+- **H46:** (a) the 16 practice tasks stay 16/16; (b) localhost not worse than E40 (124/140 verified, 1.51 calls/run); (c) public not worse than E44 (148/180, 1.61 calls/run). The E45 fixes are safety fixes, so no gain is expected - the point is that they cost nothing.
+
 ---
 
 ## 6. Threats to validity (things that could make our numbers wrong)
