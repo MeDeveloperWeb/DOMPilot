@@ -191,6 +191,109 @@ _JS_NEAREST = r"""([anchor, ids]) => {
 }"""
 
 
+# E45 re-review (integration finding 2): `near` an anchor that IS an element - measured from that element (its
+# data-dompilot stamp), not from a search for its text ("iPhone 15" is also inside card 1's "iPhone 15 Pro", "Sam" inside
+# "Samantha"). The candidate sharing the deepest ancestor with the anchor element (its card / row), across open shadow
+# roots and slots; two candidates equally deep (a flat list, a tie) -> null: the page does not say.
+_JS_NEAREST_ELEMENT = r"""([aid, ids]) => {
+  const nodes = [], done = new Set(), stack = document.body ? [document.body] : [];
+  const push = (kids) => { for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]); };
+  while (stack.length) {
+    const n = stack.pop();
+    if (done.has(n)) continue;
+    done.add(n);
+    nodes.push(n);
+    push(n.children);
+    if (n.shadowRoot) push(n.shadowRoot.children);
+    else if (n.tagName === 'SLOT' && n.assignedElements) push(n.assignedElements());
+  }
+  const host = (n) => n.parentNode && n.parentNode.host;
+  const up = (n) => n.assignedSlot || n.parentElement || host(n) || null;
+  const byId = new Map();
+  for (const n of nodes)
+    if (n.hasAttribute('data-dompilot') && !byId.has(n.getAttribute('data-dompilot')))
+      byId.set(n.getAttribute('data-dompilot'), n);
+  const a = byId.get(String(aid));
+  if (!a) return null;
+  const chain = new Set();
+  for (let n = a; n; n = up(n)) chain.add(n);
+  const depth = (el) => { let d = 0; for (let n = el; n; n = up(n)) d++; return d; };
+  let best = null, tie = false;
+  for (const id of ids) {
+    const c = byId.get(String(id));
+    if (!c) return null;                                   // a candidate is gone: no answer
+    let lca = c; while (lca && !chain.has(lca)) lca = up(lca);
+    const d = lca ? depth(lca) : 0;
+    if (!best || d > best.d) { best = { id, d }; tie = false; }
+    else if (d === best.d) tie = true;
+  }
+  return best && !tie ? best.id : null;
+}"""
+
+
+# E45 re-review: `check X near "<text>"` when the text is not an element - which box is in that text's row must be
+# certain (a wrong box before "Delete selected" deletes another user). The places showing the text EXACTLY ("Sam", not
+# "Samantha" or "sam@x.test"), else every place containing it; each place's candidate is the one sharing its deepest
+# ancestor (a tie -> no answer), and all places must agree. Otherwise null: the planner picks.
+_JS_NEAREST_SURE = r"""([anchor, ids]) => {
+  const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const want = norm(anchor);
+  if (!want) return null;
+  const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
+                          return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const nodes = [], done = new Set(), stack = document.body ? [document.body] : [];
+  const push = (kids) => { for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]); };
+  while (stack.length) {
+    const n = stack.pop();
+    if (done.has(n)) continue;
+    done.add(n);
+    nodes.push(n);
+    if (n.nodeType !== 1) continue;
+    push(n.childNodes);
+    if (n.shadowRoot) push(n.shadowRoot.childNodes);
+    else if (n.tagName === 'SLOT' && n.assignedNodes) push(n.assignedNodes());
+  }
+  const host = (n) => n.parentNode && n.parentNode.host;
+  const up = (n) => n.assignedSlot || n.parentElement || host(n) || null;
+  const byId = new Map();
+  for (const n of nodes)
+    if (n.nodeType === 1 && n.hasAttribute('data-dompilot') && !byId.has(n.getAttribute('data-dompilot')))
+      byId.set(n.getAttribute('data-dompilot'), n);
+  const places = (same) => {
+    const out = [];
+    for (const n of nodes) {
+      const p = n.nodeType === 3 && (n.parentElement || host(n));
+      if (p && same(norm(n.textContent)) && shown(p)) out.push(p);
+    }
+    if (out.length) return out;
+    const els = nodes.filter((e) => e.nodeType === 1 && e !== document.body && !['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(e.tagName)
+      && shown(e) && same(norm(e.innerText ?? e.textContent)));
+    return els.filter((e) => !els.some((o) => o !== e && e.contains(o)));     // the smallest: "<b>Red</b> Lamp"
+  };
+  let anchors = places((t) => t === want);
+  if (!anchors.length) anchors = places((t) => t.includes(want));
+  if (!anchors.length || anchors.length > 50) return null;
+  const depth = (el) => { let d = 0; for (let n = el; n; n = up(n)) d++; return d; };
+  let pick = null;
+  for (const a of anchors) {
+    const chain = new Set();
+    for (let n = a; n; n = up(n)) chain.add(n);
+    let best = null, tie = false;
+    for (const id of ids) {
+      const c = byId.get(String(id));
+      if (!c) continue;
+      let lca = c; while (lca && !chain.has(lca)) lca = up(lca);
+      const d = lca ? depth(lca) : 0;
+      if (!best || d > best.d) { best = { id, d }; tie = false; }
+      else if (d === best.d) tie = true;
+    }
+    if (!best || tie || (pick !== null && pick !== best.id)) return null;
+    pick = best.id;
+  }
+  return pick;
+}"""
+
+
 # E41 (ti-hovers): the hover boxes of hidden copies of one label. Stamps each box data-dompilot-hc=k and its hidden copy
 # data-dompilot-hh=k; texts[k] = the box's text without the copy's own (captions hidden until hover count: "name: user2");
 # pick = with an anchor text: the box holding it as words (the smallest), else the box closest on screen to it. With an
@@ -466,6 +569,38 @@ class PlaywrightEnv:
                for m in [re.search(r'"(\d+)"', e.selector)] if m]
         try:
             hit = frame.evaluate(_JS_NEAREST, [anchor, ids])
+        except Exception:
+            return None
+        return next((e for e in candidates if hit is not None and e.selector == f'[data-dompilot="{hit}"]'), None)
+
+    def nearest_element(self, anchor, candidates):
+        """`near` an anchor that is an element (E45 re-review): the candidate in the anchor element's own card / row -
+        the deepest DOM ancestor shared with that element - or None when the page does not say (a tie, another frame,
+        an element gone)."""
+        frame_url = getattr(anchor, "frame", "")
+        if not candidates or any(getattr(e, "frame", "") != frame_url for e in candidates):
+            return None
+        stamp = lambda e: (re.search(r'"(\d+)"', e.selector or "") or [None, None])[1]   # noqa: E731
+        aid, ids = stamp(anchor), [stamp(e) for e in candidates]
+        if aid is None or None in ids:
+            return None
+        frame = next((f for f in self.page.frames if frame_url and f.url == frame_url), self.page.main_frame)
+        try:
+            hit = frame.evaluate(_JS_NEAREST_ELEMENT, [aid, ids])
+        except Exception:
+            return None
+        return next((e for e, i in zip(candidates, ids) if hit is not None and i == str(hit)), None)
+
+    def nearest_sure(self, anchor: str, candidates):
+        """`check X near "<text>"` (E45 re-review): the candidate in the row of that text only when the page is certain
+        - the text exactly where it is shown exactly (not "Sam" inside "Samantha"), every place agreeing, no tie -
+        else None."""
+        frame_url = candidates[0].frame if candidates else ""
+        frame = next((f for f in self.page.frames if frame_url and f.url == frame_url), self.page.main_frame)
+        ids = [m.group(1) for e in candidates if e.frame == frame_url
+               for m in [re.search(r'"(\d+)"', e.selector)] if m]
+        try:
+            hit = frame.evaluate(_JS_NEAREST_SURE, [anchor, ids])
         except Exception:
             return None
         return next((e for e in candidates if hit is not None and e.selector == f'[data-dompilot="{hit}"]'), None)
