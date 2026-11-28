@@ -46,6 +46,9 @@ Rules:
   in"). A step that must happen - the button in a confirm dialog, Next / Continue, Save - is a plain line: a
   wrong guess there is fixed for you, but inside `if found` a wrong guess is silently skipped.
 - For ANY dropdown (also ones that are not real <select> menus) write select "<option>" from "<dropdown label>".
+- For checkboxes, radio buttons and switches write check "<label>" / uncheck "<label>", never click: they act only
+  when the control is not in that state yet, so the program works whatever the page starts with.
+- open is for links and buttons that go somewhere (a product, a page); a filter checkbox is check "<label>".
 - Use loops instead of repeating lines. Use open next / click next to go through results.
 - One-time steps (create a playlist or list, log in, open a menu once) go BEFORE the loop. A do inside
   a loop must be the same small step every round (e.g. do "save this video to playlist X"), because
@@ -105,11 +108,15 @@ class ClaudePlanner:
                          "Write the next lines; they run right after the report. End with done \"...\" "
                          "when the goal will be complete." + (f"\n\nNote: {error}" if error else ""))
 
-    def patch(self, goal, log, program, failing, error, page):
+    def patch(self, goal, log, program, failing, error, page, tried=""):
         # E36 (audit x8): this used to say "You may also use report or done" - patches then answered with
         # report to see a page they already had (one more call each). done stays.
+        # E41 (cross/patch-history): tried = the lines already written for this step that failed, with their errors;
+        # without them the planner wrote the same failed lines again until the run was "stuck"
+        tried = (f"\n\nAlready tried for this step (all failed) - do not write these again:\n{tried}"
+                 if tried else "")
         return self._ask(f"Goal: {goal}\n\nThe program (-> marks the line that failed):\n{program}\n\n"
-                         f"Failed line: {failing}\nWhy: {error}\n\nWhat happened so far:\n{self._done(log)}\n\n"
+                         f"Failed line: {failing}\nWhy: {error}{tried}\n\nWhat happened so far:\n{self._done(log)}\n\n"
                          f"Current {page}\n\nWrite ONLY the replacement for the failed line (usually 1 line). "
                          "Lines before it already ran - do NOT repeat them; lines after it will still run. "
                          "Usually: a clearer description with the exact label from the list, "
@@ -119,7 +126,7 @@ class ClaudePlanner:
 
     def expand(self, goal, log, subgoal, page, error=""):
         return self._ask(f"Overall goal: {goal}\n\nSub-goal to expand: {subgoal}\n\nCurrent {page}\n\n"
-                         "Write plain lines (search/click/open/type/select/go back, loops allowed; no do, "
+                         "Write plain lines (search/click/open/type/select/check/uncheck/go back, loops allowed; no do, "
                          "report or pick) that achieve this sub-goal on this site. They will be reused on "
                          "similar pages, so describe elements by their visible labels, not by specific item names."
                          + (f"\n\nNote: {error}" if error else ""))
