@@ -1,0 +1,357 @@
+{
+  "summary": "Fix the 13 confirmed integration findings (2 groups in own clones), re-review, refix",
+  "agentCount": 6,
+  "logs": [
+    "Resume: 4 of the journal's 4 saved results served from cache. Call 5 and every call after it run fresh, not from cache: it has no saved result (it or a call before it changed through a script edit, a reorder or different args, an earlier resume re-ran it without finishing, or the earlier run never started it)."
+  ],
+  "result": [
+    {
+      "group": "I1",
+      "impl": {
+        "clone": "D:\\re-light\\mp-int-I1",
+        "branch": "int-I1",
+        "commit": "5b5d6d6",
+        "per_finding": [
+          {
+            "n": 2,
+            "status": "fixed",
+            "note": "_near_copy now calls a new _copy_of. It takes the two copies around the anchor element and decides between them with (1) DOM proximity via env.nearest(text, [b, f]), asked in both orders so a tie counts as no answer, and (2) list pairing: same-role, same-path anchors and copies alternate one to one, leading or trailing. If the two disagree, a click follows the pairing and a check line is unsure. If neither decides, a click keeps the old page-order rule and a check/uncheck line raises StepFailed so the planner picks. _copy_anchor (picks) now stores a unique neighbouring label that maps back to the picked copy, not just the label before it, so a pick in a leading checkbox column is stored as near \"Bob\", not near \"Alice\". Tests in real Chromium: leading box column for all 3 rows; a name/e-mail/box table where page order would pick Alice's box; product cards \"iPhone 15 Pro\" / \"iPhone 15\" / \"iPhone 14\". Fake tests: no-DOM fallback goes to the planner, tie detection, pick storage and replay."
+          },
+          {
+            "n": 4,
+            "status": "fixed",
+            "note": "_press_rejected (lazy, compared raw sentences) is replaced by _press_refused, decided once right after the press. It counts only on the same page, compares sentences with _ekey (numbers aside) against the whole text before the press, and returns False when the text the press added has a success word. A ticking \"Flash sale ends in 00:04:59 | ... minimum order Rs 499\" no longer re-arms Submit review (tested: stopped, 1 press). The E42 coupon test still passes, and a new test covers the real shop shape (message gone after the stepper re-renders the cart, still retried)."
+          },
+          {
+            "n": 5,
+            "status": "fixed",
+            "note": "_do_action records committed/_pressed/_rejected and the create key only after env.act returns. It also records them when the error is NOT one of runtime's never-clicked reasons (NotVisible, NotEnabled, NotStable, NotAttached, Covered; checked by class name so plan_lang stays a light import), so an unknown error after a possible click still blocks a second press. Tests: NotEnabled on Confirm booking, then patch click 14 and Confirm booking ends done with one press; a RuntimeError still stops the second press; a NotVisible create button can be pressed by the patch."
+          },
+          {
+            "n": 8,
+            "status": "fixed",
+            "note": "Same rewrite as finding 4. Scenarios: (a) 'Deal ends in 00:NN - minimum stay 2 nights' gives 1 Book now press; (b) 'Booking confirmed! A photo ID is required at check-in.' gives 1 Confirm booking press (SUCCESS words: confirmed, thank you, thanks, success, successful(ly), placed); (b2) the done check sends the planner back and its patch press is still stopped. Not implemented: the reviewer's extra rule 'no re-arm when the error was already shown to the planner', because it would block F14's planner-driven coupon retry. (b2) is covered by the success-word rule instead."
+          },
+          {
+            "n": 10,
+            "status": "fixed",
+            "note": "(a) A picked check line acts under the stored line's command: 'check X near <anchor>', plain 'check X' for a unique box, or the pick's description when copies exist and no anchor maps back. So no generic 'check Select row' decision is learned. (b) _remembered returns None when the page has several copies of the remembered label, unless all copies share one href. Tests with a real SiteMemory in tmp: run 1 pick stores nothing under 'check Select row'; run 2's plain check makes 0 memory hits and goes to the planner (Delete selected never pressed); an older stored nth decision is ignored among copies; a unique 'Remember me' still replays from memory."
+          },
+          {
+            "n": 11,
+            "status": "fixed",
+            "note": "New _tick() returns True/False/'mixed'. _checkable counts mixed. _toggle_to reads the state back after the click whenever it was known before, mixed included. From mixed, if the click went the wrong way it clicks once more on the freshly read element, then verifies; still wrong (e.g. stays mixed) raises StepFailed. Real Chromium: uncheck \"Select all\" on an indeterminate header ends unchecked with 0 rows; check on a Gmail-style header (a click on mixed clears the rows) ends with all 3 rows ticked; a native mixed box needs 1 click. Fakes: a box that stays mixed goes to the planner; a mixed toggle button is checkable."
+          },
+          {
+            "n": 12,
+            "status": "partly",
+            "note": "plan_lang side fixed: new _tick_after raises StepFailed ('opened another page ... instead of making it checked') when the state was known, the box cannot be found again, and the page changed. Same-page disappearance (a menu that closed) still passes as before. A navigation where the box is found again (a filter that reloads with ?brand=) is still verified and done. Real Chromium (Bootstrap-like inline-block label, link at its centre): no false done, the planner is asked. NOT fixed: the runtime still clicks the label's centre, so the link opens and the form is left. Ticking the input itself (set_checked / a point outside the link) is in runtime.py or collect.js, outside group I1's file list."
+          }
+        ],
+        "tests": "New: tests/test_plan_lang_e45.py (28 fake-based tests) and tests/test_e45_checks_chromium.py (7 tests in real headless Chromium with offline routed pages, the real collector, PlaywrightEnv, real Runtime.act and a word-overlap/exact-label fake decider; no Laya). TDD check: with the original plan_lang.py, 25 of the 32 tests that existed at that point failed. The 7 that passed are guard rails (product-card near, unique memory decision, filter reload, menu-closed box, unknown error still counts, two one-click mixed cases). Full suite run from the clone root with D:\\re-light\\minor-project\\.venv\\Scripts\\python.exe -m pytest tests -q -p no:cacheprovider: \"637 passed, 3 warnings in 215.20s (0:03:35)\" (baseline before the changes was 602 passed). One earlier full run had 1 failure: tests/test_act.py::test_a_ticking_clock_does_not_hold_the_wait took 1.03 s against a 1.0 s limit. That is a runtime settle-timing test that never imports plan_lang; it also failed twice on the original code at that moment (machine load) and passed in the final run. RESEARCH.md, PROGRESS.md and HANDOFF.md were not edited (outside the group's file list, and parallel groups would conflict), so the E45 notebook entry is left for the merge step."
+      },
+      "rv": {
+        "verdict": "fix-needed",
+        "findings": [
+          {
+            "severity": "major",
+            "issue": "Finding 2 (and the click path it touches): _copy_of now trusts _dom_copy, but env.nearest finds the anchor by searching for its TEXT as a substring, not by the anchor element. The both-orders tie check only helps when the two distances are exactly equal. If the neighbouring card or row's text contains the anchor (\"iPhone 15\" inside \"iPhone 15 Pro\", \"Sam\" inside \"Samantha\"), the closer pair on screen wins in both orders, and the result is labelled \"same row/card\". Pairing catches this only when it can decide, and it cannot when a card has no copy (out of stock) or a row has another link with the same path (an e-mail column). For clicks this is a regression: the old page-order rule was right. For check lines, finding 2's wrong-row case is still there.",
+            "scenario": "Real Chromium, real collector, PlaywrightEnv, Runtime.act, word/exact fake RT. (a) Cards: iPhone 15 Pro (short description, Add to cart), iPhone 15 (long description, Add to cart), iPhone 14 (out of stock, disabled 'Notify me'). `click \"Add to cart\" near \"iPhone 15\"` gave status done and added the 15 Pro, log 'DOMPilot near \"iPhone 15\" (same row/card)'. HEAD~1 added the iPhone 15. (b) Table rows name link / mailto link / trailing 'Select row' box for Samantha, Sam, Tom. `check \"Select row\" near \"Sam\"` gave status done and ticked Samantha's box via 'same row/card', so a following 'Delete selected' removes Samantha. HEAD~1 was also wrong (page order). The same table without the e-mail column goes to the planner correctly.",
+            "fix": "In _dom_copy, measure DOM proximity from the anchor ELEMENT (a.index / its data-dompilot stamp): the deepest shared ancestor of the anchor element and each copy, not a text search. Or, staying inside plan_lang only: ignore the DOM answer when any other element or visible text on the page contains the anchor label as a substring. Then a click falls back to page order and a check line goes to the planner. Add both shapes as tests."
+          },
+          {
+            "severity": "major",
+            "issue": "Finding 8 (b2) is only fixed for success messages that contain one of the 8 SUCCESS words. The reviewer's second rule (no re-arm when the error sentence was already shown to the planner as the press's result) was dropped. Common success wordings with 'required' or 'cannot' (complete, submitted, booked, received, saved) still count as a refusal, so the planner sent back by the done check can press the commit button a second time.",
+            "scenario": "Fakes (ActEnv with text()). Page 'Hotel' with button 'Book now'; after the press the text is 'Your booking is complete. A photo ID is required at check-in.' Program `click \"Book now\"` then `done \"booked\"`. The done check shows the planner 'A photo ID is required at check-in.', the patch `click \"Book now\"` / `done` runs, and the result is status done with Book now pressed 2 times (a double booking; Book is COMMIT, not RISKY, so no permission is asked). Likewise 'Review submitted. Reviews cannot be edited after posting.' lets 'Submit review' be pressed twice. HEAD~1 behaves the same, so the claimed fix does not cover this.",
+            "fix": "Keep the refused flag, but also clear it (do not re-arm) once _fresh_error_check / the done check has shown that sentence to the planner as the result of this press. F14 is not blocked, because its retry follows a change made through another control (quantity). Or require that the error sentence be anchored near the pressed control or form rather than anywhere in the added text. At minimum, widen SUCCESS (complete(d), submitted, received, booked, saved, done, all set) and add the b2 test with a non-'confirmed' wording."
+          },
+          {
+            "severity": "minor",
+            "issue": "F14 regression: _press_refused requires _page_of(url) to be unchanged, and _page_of keeps the query string. The guard's spot is keyed on the query-stripped path (here), so a refused press that redirects to the same page with a query (cart.php?error=min, /login?error=1) is recorded as not refused, and the retry after fixing the cause is stopped as a 'second press'.",
+            "scenario": "Fakes. On page 'cart', Apply goes to 'cart?error=min' showing 'Add items worth Rs 601 more to use FLAT200 (minimum order Rs 1,500)'. Increase quantity stays on that URL (message kept), then Apply goes to 'cart?ok=1'. Program: type FLAT200, Apply, Increase quantity, type FLAT200, Apply, done. New code: status stopped 'stopped before pressing \"Apply\" a second time', 1 press. HEAD~1: done, 2 presses.",
+            "fix": "Compare pages the way the spot does: here = url.split('#')[0].split('?')[0] (or _page_of with the query removed), so only a real navigation to another path counts as 'not the same page'."
+          },
+          {
+            "severity": "minor",
+            "issue": "F14 regression: a second refusal is missed when the same message is still on the page and only its number changes. _press_refused drops any error sentence whose _ekey (numbers aside) is already in the text before the press, so 'Add items worth Rs 101 more...' after 'Rs 601 more...' is not a new refusal, and the next retry is stopped.",
+            "scenario": "Fakes. The coupon message stays on the page across the quantity stepper. Apply gives 'Rs 601 more ... (minimum order Rs 1,500)', Increase, Apply gives 'Rs 101 more ...', Increase, Apply gives success. New code: stopped at the 3rd Apply (2 presses). HEAD~1: done, 3 presses.",
+            "fix": "When an error sentence matches an old one by _ekey but its raw text changed at this press, while it did not change between two reads before the press (it is not a ticker), count it as a fresh refusal. Or read the text twice after the press and treat a sentence that changed at the press and then stayed put as new."
+          },
+          {
+            "severity": "minor",
+            "issue": "_copy_anchor now accepts only labels that no other element has. In very common product grids the image link and the title link share the product name and the href, so no anchor qualifies and a pick is stored as a plain `click \"Add to cart\"`. That line defers to the planner on every replay. HEAD~1 stored `near \"Bike Light\"`, which the new code still replays correctly with 0 LLM calls.",
+            "scenario": "Real Chromium. Three cards, each <a><img alt=NAME></a><h3><a>NAME</a></h3><p>price</p><button>Add to cart</button>. The planner picks card 2's button. New effective_program: `click \"Add to cart\"`, and its replay ends 'DOMPilot is unsure (confidence 0.33)' with 1 planner call. HEAD~1 stored `click \"Add to cart\" near \"Bike Light\"`, and that line replays on the new code as done, added b, 0 LLM calls.",
+            "fix": "In fit(), treat a label whose copies all share one href as unique (the rule exact_match and _remembered already use), or count names only among elements with different hrefs."
+          },
+          {
+            "severity": "minor",
+            "issue": "Finding 10 fallback: a picked box with copies and no anchor is now acted under f\"{verb} {st.args[1]}\". With check_line=True, `said` becomes the planner's free-text description, so a RISKY word in it stops a plain checkbox tick with a misleading message.",
+            "scenario": "Fakes. Rows of name link, e-mail link and 'Select row' box. Patch `pick 5 \"Bob's row, the user to delete\"` for `check \"Bob\"`. New code: status stopped, 'needs permission: \"Select row\" looks irreversible', no click. HEAD~1: done, box ticked.",
+            "fix": "Keep the description as the command for logging and learning, but run the RISKY check on the element label only for this path. For example, pass check_line text separately, or call _toggle_to with a command whose words are 'check <label>' and record the acted entry under the description."
+          }
+        ]
+      },
+      "refix": {
+        "clone": "D:\\re-light\\mp-int-I1",
+        "branch": "int-I1",
+        "commit": "55e830f fix(plan_lang): integration findings 2, 4, 8, 10 (E45) (on top of 5b5d6d6; not pushed). The interrupted attempt had left a complete, correct uncommitted fix. I checked it against the re-review and kept all of it, with no further code changes. The new tests are real: run against HEAD's code (HEAD exported to a scratch folder with the new tests copied in), 18 of the 21 re-review tests fail; the 3 that pass are the controls (ticking clock, no placement, text only in its own row). Leftovers in the clone, untracked and not staged: .rr_head/ (that HEAD export), .rr_partial.patch (a backup of the partial diff) and .rr_suite.log. The sandbox refused rm -rf, so please delete them by hand. D:\\re-light\\minor-project was not touched, and the docs (RESEARCH/PROGRESS/HANDOFF) were not updated in this step.",
+        "per_finding": [
+          {
+            "n": 1,
+            "status": "fixed",
+            "note": "Re-review 1 (finding 2, near anchor found as a substring). An element anchor is now placed from the anchor ELEMENT, not by a text search. The new PlaywrightEnv.nearest_element (plan_run.py) takes the candidate sharing the deepest DOM ancestor with the anchor's data-dompilot stamp; a tie, a missing stamp or another frame gives no answer. _dom_copy uses it first. An env with only the text search asks it only when no other element and no other place on the page contains the anchor text (_text_elsewhere); otherwise it falls to list pairing, then page order for a click, or the planner for a check line. A check/uncheck line near plain TEXT uses the new nearest_sure (exact text first, every place must agree, no tie); if the text is shown but unplaced, StepFailed asks the planner to pick. The extension env (server.py, text() only) falls back to pairing, then page order or the planner, which is safe. Tests: Chromium test_rr1_click_near_a_title_inside_another_cards_title_takes_its_own_card, test_rr1_check_near_a_name_inside_another_rows_name_ticks_its_own_row, ..._plain_text_name_..., test_rr1_check_near_a_text_two_rows_show_goes_to_the_planner; fakes test_rr1_* (6). Two older E45 tests were updated to match the new rule. Residual, not changed: a click near plain-text titles (the E32 _JS_NEAREST path, no anchor element) still matches the text as a substring. That predates E45 and is not what the re-review flagged."
+          },
+          {
+            "n": 2,
+            "status": "fixed",
+            "note": "Re-review 2 (finding 8 b2). Both of the reviewer's rules are in. (1) SUCCESS also covers complete/completed/submitted/received/booked/saved/done/all set. (2) _refusal_shown: once the done check, the guessed-error check or a patch shows the refusing sentence to the planner, the press no longer counts as refused. It re-arms only after new input (E39) or a stepper click on that page after the sentence was shown, so the F14 retry after raising the quantity still works. Tests: test_rr2_a_booking_complete_message_with_required_does_not_rearm_book_now, test_rr2_a_review_submitted_message_with_cannot_does_not_rearm_submit, test_rr2_a_refusal_shown_by_the_done_check_does_not_rearm_the_same_press ('Reservation made ... required', no success word: stopped, 1 press), test_rr2_a_refusal_shown_by_the_done_check_is_retried_after_the_quantity_changes (stepper then retry: done, 2 presses; no change: stopped)."
+          },
+          {
+            "n": 3,
+            "status": "fixed",
+            "note": "Re-review 3 (F14, query redirect). _press_refused compares pages with the new _path_of (_page_of without the query; a hash route is still its own page), so cart -> cart?error=min counts as the same page, matching how the guard's spot is keyed. Test: test_rr3_a_refusal_that_redirects_to_the_same_page_with_a_query_rearms_apply (done, 2 presses)."
+          },
+          {
+            "n": 4,
+            "status": "fixed",
+            "note": "Re-review 4 (F14, renumbered refusal). A sentence that matches this button's last refusal by _ekey counts as a fresh refusal when three things hold: its raw text changed at this press, it stood still from the last press to this one (so it is not a clock), and a second read after the press shows the same text. Tests: test_rr4_a_second_refusal_that_only_changes_its_number_rearms_apply (done, 3 presses), test_rr4_a_ticking_number_in_the_refusal_is_no_second_refusal (stopped, 2 presses)."
+          },
+          {
+            "n": 5,
+            "status": "fixed",
+            "note": "Re-review 5 (stored anchor among same-href names). In _copy_anchor, fit() treats a name whose elements all share one href (image link plus title link) as one name, and every twin must map back to the picked copy. _copy_of measures page order from the first and last twin, so an image link before the title no longer takes the previous card's button. Tests: Chromium test_rr5_a_picked_card_button_is_stored_near_its_name_and_replays_without_the_planner (stored `click \"Add to cart\" near \"Bike Light\"`, replay done with 0 LLM calls); fakes test_rr5_a_pick_among_cards_..., test_rr5_near_an_image_link_takes_its_own_cards_copy_in_page_order."
+          },
+          {
+            "n": 6,
+            "status": "fixed",
+            "note": "Re-review 6 (finding 10 fallback). A picked box with copies and no anchor is still recorded under the planner's description, but _toggle_to/_do_action get words=el.label, so the irreversible-action (RISKY) check reads the box's label ('Select row'), not 'the user to delete'. Test: test_rr6_a_picked_box_described_with_a_risky_word_is_still_ticked (done, box ticked, acted entry under the description)."
+          }
+        ],
+        "tests": "New/updated: tests/test_plan_lang_e45.py (44 passed) and tests/test_e45_checks_chromium.py (12 passed, real headless Chromium, offline fixtures, one browser). 18 of the 21 test_rr* tests fail on HEAD's code; the other 3 are controls and pass on both. Full suite from the clone root (\".venv\\Scripts\\python.exe -m pytest tests -q -p no:cacheprovider\"): \"658 passed, 3 warnings in 178.20s (0:02:58)\", exit 0."
+      }
+    },
+    {
+      "group": "I2",
+      "impl": {
+        "clone": "D:\\re-light\\mp-int-I2",
+        "branch": "int-I2",
+        "commit": "b463a21c9402273afa38dad2c79af6087833a9b6",
+        "per_finding": [
+          {
+            "n": 1,
+            "status": "fixed",
+            "note": "collect.js has a new hover mode, __dompilotCollect(0, {copies: label}), which stamps every hidden copy using the collector's own SELECTOR and label(). Icon-only <a data-testid=edit-user> is now found as 'edit user', and role=switch/checkbox/radio copies are included. plan_run._JS_HIDDEN_MARK runs it, and _JS_HOVER_COPIES reads those stamps instead of its own name()/SEL. reveal(near) no longer falls back to the label-only _JS_HOVER: a single copy is hovered only when its box holds the anchor as words. Otherwise it returns False and _near raises StepFailed to the planner. Tests: the finding's 3-row fixture now ends at /users/2/edit with 0 planner calls (before: /users/1/edit). Also covered: reveal near user3, a lone copy in another row is not clicked (planner patch instead), a lone copy in the anchor's row is revealed, and role=switch copies with no tabindex."
+          },
+          {
+            "n": 3,
+            "status": "fixed",
+            "note": "In chromeOf, a nav or [role=navigation] counts as chrome only when it is not inside main/article/section/dialog/[role=main|article|region|dialog|alertdialog]. It also stops being chrome when it names itself a pager, breadcrumb, tabs, table of contents or stepper (aria-label, aria-labelledby, id or class), or holds a .pagination/.pager/.breadcrumb list. aside is deliberately left out, because site sidebars sit in one. banner, contentinfo, a top-level header/footer and a top-level site nav stay chrome. Tests: on a Bootstrap-like page with a carousel and a pager inside main, exact_match('click \"Next\"' / 'click Next' / 'open \"Next\"' / 'click \"Previous\"' / 'click \"2\"') is now None, and page_copy(pager link) is None. All 7 of these fail on the old collector. The F11 behaviour (a header nav 'Women' vs a page button 'Women' picks the page copy) is still tested and passes."
+          },
+          {
+            "n": 6,
+            "status": "fixed",
+            "note": "In memory.is_secret_field, a name containing 'PIN code' or 'pincode' is postal only when no strong word appears (card, ATM, debit, credit, transaction, UPI, SIM, bank, account, wallet, security, secret, mpin, login, app, phone, locker ...). It must also contain a postal word (delivery, shipping, postal, area, zip, address, city, state ...) or only filler ('Enter your PIN code', 'PIN code *'). Any other word, such as '4-digit' or 'to confirm', keeps it secret. Tests: 17 secret names, including every label in the finding, and 13 postal names (the E42 'PIN code' / 'Enter delivery PIN code' still pass). SiteMemory learn_program + learn_decision + save with 'Card PIN code' no longer writes '4321' to disk."
+          },
+          {
+            "n": 7,
+            "status": "partly",
+            "note": "This is the same root cause as finding 3, fixed in collect.js the same way, and covers the pagination 'Next', '2' and 'Previous' cases including the size chip '2'. Not done: the finding's other suggestion, to stop runtime.page_copy and exact_match applying the chrome rule across roles (link vs button/checkbox). That code is in runtime.py, which is outside group I2's files. The finding's 'Women' sub-case (header nav vs aside filter) is F11 working as designed, as the verdict says, so it is left as is."
+          },
+          {
+            "n": 9,
+            "status": "fixed",
+            "note": "_watch_click now installs _JS_WATCH_PRESS on the element. A MutationObserver watches the document and the element's shadow roots, ignoring data-dompilot* stamps and arming at the first pointerdown/mousedown so that hover changes don't count. It also snapshots video/audio paused state, and act() records the page's main-frame fetch/XHR/EventSource/navigation requests. _pop_under returns 'eaten' only when no click event arrived, nothing changed and no request started. Otherwise it returns 'changed' (pop-unders closed, no second press) or None. When the press was eaten and the label matches RISKY/COMMIT/CREATE (same words _do_action guards), the press is not repeated: the pop-unders are closed and ClickTakenByPopUnder is raised, which the interpreter turns into StepFailed for the planner. Tests: handlers on pointerup, mousedown, pointerdown or mouseup count 1 (before: 2). A Play toggle on pointerdown stays Pause. A pointerup fetch is sent once. Save, Create playlist and Place order are pressed 0 times and raise. The interpreter shows the planner the ClickTakenByPopUnder error. The E41 recovery still re-clicks when nothing changed. Trade-off: on busy pages (clocks, rotating ads) the recovery now usually doesn't fire, which is the conservative choice."
+          },
+          {
+            "n": 13,
+            "status": "fixed",
+            "note": "Same fix as finding 6. 'ATM PIN code', 'Card PIN code', 'Enter your 4-digit PIN code', 'SIM PIN code', 'ATM pincode' and 'card_pin_code' are secret again, so they are masked in programs, templates, decisions, skills and the training log, which all go through is_secret_field. 'Enter PIN code' and 'PIN-code'/'Pincode' with no other words stay postal: that is the E42 bench case, and the finding's own fix limits the secret set to ATM/card/SIM/N-digit. Not done: the extra 'pass input type=password to the scrub' layer. It needs extractor.py (Element) and plan_lang.py (learn/note_typed), both outside this group's files."
+          }
+        ],
+        "tests": "New file: tests/test_e45_integration_i2.py, 55 tests, real headless Chromium with offline fixtures plus WordRT/FakePlanner fakes and a bare Runtime. Before the fix, 33 of them failed, each reproducing its finding; after the fix all 55 pass. Full suite (\"D:\\re-light\\minor-project\\.venv\\Scripts\\python.exe -m pytest tests -q -p no:cacheprovider\" from the clone root): \"657 passed, 3 warnings in 220.90s (0:03:40)\". The baseline was 602 passed. One earlier full run had 1 failure, tests/test_act.py::test_a_ticking_clock_does_not_hold_the_wait (about 1.02 s against a < 1.0 s bound). It uses Runtime.act directly, which I didn't change, and it failed the same way (1.026 s, 1.030 s) with my changes stashed. It was CPU load from the benchmark and other runs, not a regression, and it passed in the final run. extension/collect.js is byte-identical to dompilot/collect.js. RESEARCH.md, PROGRESS.md and bench/findings.md were not updated, to avoid merge conflicts with other groups; the E45 entry still needs to be written."
+      },
+      "rv": {
+        "verdict": "fix-needed",
+        "findings": [
+          {
+            "severity": "major",
+            "issue": "Finding 1 is only partly fixed. The fix covers reveal(near) only. In _near, if a single copy is already shown, it goes straight to _near_copy, then env.nearest, then _JS_NEAREST, and with one candidate _JS_NEAREST returns that candidate whatever the anchor. After a click, the mouse stays where it clicked, so the row under it keeps its hover-only copy shown, and the next `click X near Y` on the same page clicks that row's copy without ever calling reveal. Same root cause as finding 1 ('_near sees one copy and nearest() returns it'), and the same code (plan_run.py PlaywrightEnv.nearest / _JS_NEAREST). Behaviour is identical on b463a21 and HEAD~1.",
+            "scenario": "Offline Chromium, ClickRT word-overlap fake, allow_irreversible=True. Fixture: 4 <li class=row> rows (item1..item4), each with <button aria-label=Delete onclick=\"this.closest('li').remove()\"> hidden by display:none until .row:hover. Program: click \"Delete\" near \"item1\" / click \"Delete\" near \"item3\" / done. Line 1 removes row 1 and row 2 slides under the parked mouse, so its Delete shows. Line 2 deletes item2, not item3. Rows left: [item3, item4]. Status done 'deleted item1 and item3', 0 planner calls. Log: 'click Delete near item3 -> CLICK button \"Delete\" (DOMPilot near text \"item3\" 0.95)'. Without navigation it also happens with role=switch rows: click \"Notify\" near \"user1\" then near \"user2\" toggles row 1 twice and leaves all switches false.",
+            "fix": "In _near / PlaywrightEnv.nearest, accept a lone shown copy only when its row or box holds the anchor (the same `holding` test reveal uses). Otherwise move the mouse away (page.mouse.move(0,0)) and go through reveal(near). Or have _JS_NEAREST reject a single candidate when the label still has other hidden copies (stamped by _JS_HIDDEN_MARK) that sit closer to the anchor. Add a test: two `near` lines on the same page with hover-only copies, and a delete that shifts rows under the mouse."
+          },
+          {
+            "severity": "major",
+            "issue": "The new pop-under 'changed' test counts things that are not the control acting. When the click was eaten, the E41 retry is skipped and env.act returns normally, so the interpreter reports success and the run ends in a false done (the ak-episode-range failure E41 fixed). Three triggers on quiet pages: (a) a class added on focus (Angular Material FocusMonitor's cdk-focused / cdk-mouse-focused; focus happens at mousedown, after arm); (b) a ripple span added on mousedown (MUI TouchRipple style); (c) a request started by hovering (prefetch on mouseenter). For (c), on_request in act() records every main-frame fetch/XHR from before rt.act, without waiting for the arm. That contradicts _JS_WATCH_PRESS's own rule that changes from hovering before the first pointerdown do not count.",
+            "scenario": "Offline Chromium, the test's POP ad script (a document capture listener eats the first click and opens a window). Button 'range next' with a click handler that sets #r from '1-100' to '101-200', plus focus -> classList.add('cdk-focused','cdk-mouse-focused'). Interpreter with real Runtime.act: click \"range next\" / done \"showing 101-200\". Result on b463a21: #r = '1-100', status done 'showing 101-200', 0 planner calls, log '[recover] pop-under ... the press may have acted (the page changed), not clicked again'. HEAD~1 re-clicks and shows 101-200. The same env.act counter fixture with a ripple span on mousedown, or with fetch('/api/prefetch') on mouseenter, gives count 0 on b463a21 and 1 on HEAD~1.",
+            "fix": "Only record requests after the press is armed: keep an armed flag or timestamp in __dompilotPress and drop earlier requests, or start on_request from the first pointerdown. Do not count focus-driven class changes, or no-text child insertions inside the pressed element (ripples), as the control acting. When the outcome is 'changed' but no click event arrived, tell the interpreter (for example a flag the step's check or the planner sees) instead of returning plain success."
+          },
+          {
+            "severity": "minor",
+            "issue": "Regression in reveal(near) for a single copy. The new rule hovers a lone copy only when its box holds the anchor text. The box is the copy's first shown ancestor. A copy hidden with opacity:0 or visibility:hidden keeps its layout, so its tight wrapper (the .actions div, the <td>) already counts as shown and becomes the box, and that box's text never holds the anchor. reveal returns False and _near raises StepFailed with a misleading message, where HEAD~1 clicked the right copy. With more than one copy, the closest-box rule still works (a 3-row table goes to /users/2/edit). Only the single-copy case broke.",
+            "scenario": "Offline Chromium, ClickRT. One card: <div class=card><h3>Blue Lamp</h3><p>Rs 499</p><div class=actions><button>Save to wishlist</button></div></div>, with the button at opacity:0 until .card:hover. Program: click \"Save to wishlist\" near \"Blue Lamp\" / done. b463a21: not clicked, planner patch with error 'DOMPilot is unsure which element \"Save to wishlist\" means (confidence 1.00)'. HEAD~1: clicked (title 'saved'), 0 planner calls. The same happens in a table where only row 2 has a visibility:hidden Edit in its own <td> (tr:hover shows it): b463a21 goes to the planner, HEAD~1 reaches /users/2/edit.",
+            "fix": "For a lone copy, run the holding test on the copy's row or card, not only its nearest shown ancestor: the closest tr / li / [role=row] / [role=listitem] / article, or the first ancestor of the box whose text holds the anchor, as long as that ancestor holds no other row of the same list. Also make the StepFailed message say the hidden copy is not next to the anchor."
+          },
+          {
+            "severity": "minor",
+            "issue": "Finding 9 is still open on shadow-DOM pages. _JS_WATCH_PRESS observes only the document and the shadow roots above the pressed element. A control that acts on pointerup by changing a sibling component's shadow root is read as 'nothing changed', so the press is repeated and runs twice, as before the fix.",
+            "scenario": "Offline Chromium, POP ad script. <x-btn> has an open shadow root with <button>Add to cart</button>, whose pointerup handler increments a counter inside the shadow root of a sibling <x-status>. No fetch. env.act on 'Add to cart': counter = 2 and log '[recover] pop-under: 1 new page(s) closed, clicked again', on both b463a21 and HEAD~1.",
+            "fix": "Observe every open shadow root in the composed tree (walk it as _JS_HOVER_COPIES / _JS_NEAREST do and call mo.observe on each), or compare a cheap composed-tree text/attribute snapshot from arm to check before calling the press 'eaten'."
+          }
+        ]
+      },
+      "refix": {
+        "clone": "D:\\re-light\\mp-int-I2",
+        "branch": "int-I2",
+        "commit": "36d4b1f fix(plan_run,plan_lang): integration findings 1, 9 (E45)",
+        "per_finding": [
+          {
+            "n": 1,
+            "status": "fixed",
+            "note": "Re-review item 1 (finding 1, lone shown copy). I kept the interrupted attempt's work after checking it. _JS_NEAREST now reports `closer` when a hidden copy of the label (stamped via _JS_HIDDEN_MARK) shares a deeper ancestor with the anchor than the chosen copy. PlaywrightEnv.nearest() then returns None, and so does the new hidden_copy_closer() for element (link) anchors. _near then hovers the anchor's row through reveal(near). A copy that its hover never shows gets a data-dompilot-hfix stamp so it does not block later (mobile-only twin). New this pass: when hovering the anchor's row still shows nothing, StepFailed says the copy next to the anchor is hidden instead of 'cannot find X' (env.near_note). Tests: the reviewer's delete-shifts-rows case (span and link anchors, rows left [item2, item4], 0 planner calls), the two-switch toggle case, unit checks of nearest(), the hidden-twin and lone-copy keep-working cases, and the hidden-for-good failure message."
+          },
+          {
+            "n": 2,
+            "status": "fixed",
+            "note": "Re-review item 2 (finding 9, false 'changed'). All three triggers are handled. (a) Focus classes: attribute changes while focus moves are ignored, and STATE classes (cdk-focused, Mui-focusVisible ...) are ignored on the element, its ancestors and its descendants. This pass made the class rule anchored, so 'focus-mode' counts as acting. (b) Ripples: only ripple/ink nodes inside the pressed element are ignored. This pass narrowed it, so a 'btn waves-effect' elsewhere or 'MuiSkeleton-wave' rows count as acting. (c) Hover requests: calls that started before the first pointerdown are dropped. This pass wraps fetch/XHR.send from watch start until the press, so a still-running prefetch is known too. The resource-entry fallback is merged with max() per address so a press's call is never discounted, and frame elements are not discounted. A 'changed' press without its click now returns {'unsure': why}. The interpreter shows the planner every such doubt once before `done`. This pass made doubts survive later lines (Add to cart, then View cart, then done). With LLM help off it only logs a note. Tests: focus classes, 4 ripple shapes, icon/spinner/svg and waves-effect toggle guards, hover prefetch done and still running, same-address hover+press guard, focus-mode, ripple-named sibling, skeleton rows, doubt before done, doubt after more lines."
+          },
+          {
+            "n": 3,
+            "status": "fixed",
+            "note": "Re-review item 3 (finding 1 fix, opacity/visibility single copy). For a lone copy, _JS_HOVER_COPIES walks up from its tight shown box to the first element that holds the anchor. 'ok' (hover) when the copy is in no kinned list row there. 'row' when it is. New 'arow' when every place of the anchor there is in a list row without the copy; this check also runs when the box itself holds the anchor. 'absent' when nothing holds it. StepFailed messages now say the hidden copy is 'not next to' the anchor. Tests: the reviewer's opacity card is clicked (title 'saved', 0 planner calls). The visibility:hidden <td> Edit reaches /users/2/edit. Another row's copy, another card, a sidebar 'Recently viewed' anchor, a list's bulk Delete and a table header action all fail to the planner with 'not next to'. The bulk-Delete one was a real bug in the b463a21 holding path."
+          },
+          {
+            "n": 4,
+            "status": "fixed",
+            "note": "Re-review item 4 (finding 9, shadow DOM). _JS_WATCH_PRESS observes the document and every open shadow root in the composed tree (capped at 3000 roots), not only the roots above the pressed element. Test: <x-btn> whose pointerup changes a counter in sibling <x-status>'s shadow root under the POP ad script. Counter stays 1 and there is no 'clicked again'. Limits: closed shadow roots and same-origin iframe documents are still not watched."
+          }
+        ],
+        "tests": "TDD: the 15 re-review tests failed on b463a21 (8 keep-working guards passed). The 8 tests added this pass failed before their fix: 7 against the interrupted partial code, the bulk-Delete one with only its guard reverted. The 9th new test (same-address hover+press) is a guard that passes on both. tests/test_e45_integration_i2_rereview.py: 33 passed (real headless Chromium, offline fixtures, word-overlap fakes). Full suite on the final code (\"D:\\re-light\\minor-project\\.venv\\Scripts\\python.exe -m pytest tests -q -p no:cacheprovider\" from the clone root): \"690 passed, 3 warnings in 205.62s (0:03:25)\". Run one at a time, one Chromium; no bench/run.py, compare_modes, plan_run or Laya. Committed 36d4b1f on int-I2, not pushed. Only dompilot/plan_lang.py, dompilot/plan_run.py and the new test file were changed; D:\\re-light\\minor-project was not touched, and HANDOFF/PROGRESS/RESEARCH were not updated (left to the docs step)."
+      }
+    }
+  ],
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Fix"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 2,
+      "title": "Review"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 3,
+      "title": "Refix"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "fix:I1",
+      "phaseIndex": 1,
+      "phaseTitle": "Fix",
+      "agentId": "a7ae28e716a4564e7",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795859403329,
+      "lastProgressAt": 1795859403329,
+      "cached": true,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-int-I1\",\"branch\":\"int-I1\",\"commit\":\"5b5d6d6\",\"per_finding\":[{\"n\":2,\"status\":\"fixed\",\"note\":\"_near_copy now calls a new _copy_of. It takes the two copies around the anchor element and decides between them with (1) DOM proximity via env.nearest(text, [b, f]), asked in both orders so a tie counts as no answer, and (2) list pairing: same-role, same-path anchors and copies al…",
+      "promptPreview": "You fix confirmed integration findings in DOMPilot (D:\\re-light\\minor-project, git, branch master). The findings, with reproduced scenarios\nand suggested fixes, are in D:\\re-light\\minor-project\\research_notes\\autopilot\\integration_review_e41.json (\"result\" -> \"confirmed\", finding N = N-th entry, 1-based). Read yours in full\n(including verdict.reason). Context: RESEARCH.md E37-E44, bench/findings.m…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "fix:I2",
+      "phaseIndex": 1,
+      "phaseTitle": "Fix",
+      "agentId": "a1e8ea81d071a40fc",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795859403331,
+      "lastProgressAt": 1795859403331,
+      "cached": true,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-int-I2\",\"branch\":\"int-I2\",\"commit\":\"b463a21c9402273afa38dad2c79af6087833a9b6\",\"per_finding\":[{\"n\":1,\"status\":\"fixed\",\"note\":\"collect.js has a new hover mode, __dompilotCollect(0, {copies: label}), which stamps every hidden copy using the collector's own SELECTOR and label(). Icon-only <a data-testid=edit-user> is now found as 'edit user', and role=switch/checkbox/radio c…",
+      "promptPreview": "You fix confirmed integration findings in DOMPilot (D:\\re-light\\minor-project, git, branch master). The findings, with reproduced scenarios\nand suggested fixes, are in D:\\re-light\\minor-project\\research_notes\\autopilot\\integration_review_e41.json (\"result\" -> \"confirmed\", finding N = N-th entry, 1-based). Read yours in full\n(including verdict.reason). Context: RESEARCH.md E37-E44, bench/findings.m…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "review:I1",
+      "phaseIndex": 2,
+      "phaseTitle": "Review",
+      "agentId": "a165e6c83646671a9",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795859403332,
+      "lastProgressAt": 1795859403332,
+      "cached": true,
+      "resultPreview": "{\"verdict\":\"fix-needed\",\"findings\":[{\"severity\":\"major\",\"issue\":\"Finding 2 (and the click path it touches): _copy_of now trusts _dom_copy, but env.nearest finds the anchor by searching for its TEXT as a substring, not by the anchor element. The both-orders tie check only helps when the two distances are exactly equal. If the neighbouring card or row's text contains the anchor (\\\"iPhone 15\\\" inside…",
+      "promptPreview": "Adversarial re-review of DOMPilot branch int-I1 in D:\\re-light\\mp-int-I1 (commit 5b5d6d6), group I1, claiming fixes for integration findings 2, 4, 5, 8, 10, 11, 12 of D:\\re-light\\minor-project\\research_notes\\autopilot\\integration_review_e41.json. Report: [{\"n\":2,\"status\":\"fixed\",\"note\":\"_near_copy now calls a new _copy_of. It takes the two copies around the anchor element and decides between them …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 4,
+      "label": "review:I2",
+      "phaseIndex": 2,
+      "phaseTitle": "Review",
+      "agentId": "a411e72d3a93af2c2",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795859403332,
+      "lastProgressAt": 1795859403332,
+      "cached": true,
+      "resultPreview": "{\"verdict\":\"fix-needed\",\"findings\":[{\"severity\":\"major\",\"issue\":\"Finding 1 is only partly fixed. The fix covers reveal(near) only. In _near, if a single copy is already shown, it goes straight to _near_copy, then env.nearest, then _JS_NEAREST, and with one candidate _JS_NEAREST returns that candidate whatever the anchor. After a click, the mouse stays where it clicked, so the row under it keeps it…",
+      "promptPreview": "Adversarial re-review of DOMPilot branch int-I2 in D:\\re-light\\mp-int-I2 (commit b463a21c9402273afa38dad2c79af6087833a9b6), group I2, claiming fixes for integration findings 1, 3, 6, 7, 9, 13 of D:\\re-light\\minor-project\\research_notes\\autopilot\\integration_review_e41.json. Report: [{\"n\":1,\"status\":\"fixed\",\"note\":\"collect.js has a new hover mode, __dompilotCollect(0, {copies: label}), which stamps…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 5,
+      "label": "refix:I1",
+      "phaseIndex": 3,
+      "phaseTitle": "Refix",
+      "agentId": "a9a98d7065d84bc7f",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795859403372,
+      "queuedAt": 1795859403333,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "D:\\re-light\\mp-int-I1",
+      "promptPreview": "You fix confirmed integration findings in DOMPilot (D:\\re-light\\minor-project, git, branch master). The findings, with reproduced scenarios\nand suggested fixes, are in D:\\re-light\\minor-project\\research_notes\\autopilot\\integration_review_e41.json (\"result\" -> \"confirmed\", finding N = N-th entry, 1-based). Read yours in full\n(including verdict.reason). Context: RESEARCH.md E37-E44, bench/findings.m…",
+      "promptFramed": true,
+      "lastProgressAt": 1795859998076,
+      "tokens": 126602,
+      "toolCalls": 33,
+      "durationMs": 594700,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-int-I1\",\"branch\":\"int-I1\",\"commit\":\"55e830f fix(plan_lang): integration findings 2, 4, 8, 10 (E45) (on top of 5b5d6d6; not pushed). The interrupted attempt had left a complete, correct uncommitted fix. I checked it against the re-review and kept all of it, with no further code changes. The new tests are real: run against HEAD's code (HEAD exported to a scratch folder wit…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 6,
+      "label": "refix:I2",
+      "phaseIndex": 3,
+      "phaseTitle": "Refix",
+      "agentId": "ad425be1599e59741",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795859403373,
+      "queuedAt": 1795859403333,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "D:\\re-light\\mp-int-I2",
+      "promptPreview": "You fix confirmed integration findings in DOMPilot (D:\\re-light\\minor-project, git, branch master). The findings, with reproduced scenarios\nand suggested fixes, are in D:\\re-light\\minor-project\\research_notes\\autopilot\\integration_review_e41.json (\"result\" -> \"confirmed\", finding N = N-th entry, 1-based). Read yours in full\n(including verdict.reason). Context: RESEARCH.md E37-E44, bench/findings.m…",
+      "promptFramed": true,
+      "lastProgressAt": 1795860878978,
+      "tokens": 213166,
+      "toolCalls": 79,
+      "durationMs": 1472713,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-int-I2\",\"branch\":\"int-I2\",\"commit\":\"36d4b1f fix(plan_run,plan_lang): integration findings 1, 9 (E45)\",\"per_finding\":[{\"n\":1,\"status\":\"fixed\",\"note\":\"Re-review item 1 (finding 1, lone shown copy). I kept the interrupted attempt's work after checking it. _JS_NEAREST now reports `closer` when a hidden copy of the label (stamped via _JS_HIDDEN_MARK) shares a deeper ancestor …"
+    }
+  ],
+  "totalTokens": 339768,
+  "totalToolCalls": 112
+}

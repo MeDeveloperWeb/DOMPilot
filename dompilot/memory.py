@@ -58,6 +58,18 @@ SECRET = re.compile(r"pass(?:word|code|phrase)|passwd|\bpass\b|\bpwd\b|\bpin\b(?
                     r"|\botp\b|\b2fa\b|\bmfa\b|(?:security|verification|one ?time|auth\w*|access|sms|login|\d ?digit)"
                     r" code|card (?:number|no\b|#)|\b(?:api|private|access|secret) ?key\b"
                     r"|\btoken\b(?! (?:name|label|title|description|note|scope|type|expir))", re.I)
+# E42 took "PIN code" out of SECRET (the postal code of an Indian address). E45 (integration findings 6, 13): that also
+# un-masked "Card PIN code", "ATM PIN code", "Enter your 4-digit PIN code", "SIM PIN code" - their digits were stored
+# in programs, decisions and training logs. A "PIN code" / "pincode" is postal only when no word says card, bank, SIM
+# or app, and the rest of the name is postal ("delivery", "shipping", "area" ...) or filler ("Enter your PIN code").
+# Any other word ("4-digit", "to confirm", "locker") keeps it secret: when unsure, mask.
+PIN_CODE = re.compile(r"\bpin ?code\b", re.I)
+PIN_STRONG = re.compile(r"\b(?:card|atm|debit|credit|transaction|txn|payment|upi|sim|bank|banking|account|wallet|"
+                        r"security|secure|secret|mpin|tpin|login|unlock|password|app|phone|device|locker)\b", re.I)
+PIN_POSTAL = re.compile(r"\b(?:deliver\w*|postal|post|shipping|ship|area|zip|address|locality|city|district|state|"
+                        r"location|billing|pickup|courier|serviceab\w*|availability)\b", re.I)
+PIN_FILLER = {"pin", "code", "pincode", "enter", "your", "the", "a", "an", "type", "please", "here", "required",
+              "optional", "mandatory", "valid", "of", "for", "in", "number", "no"}
 STOP = {"the", "a", "an", "to", "of", "and", "in", "on", "for", "with", "my", "me", "it", "then", "into", "from", "at"}
 SLOT_EXTRA_WORDS = 2       # E36: a slot may hold the original value's word count + 2 words
 SLOT_JOINS = (" and ", ",", ";")   # ... and none of these unless the original had it (one item, not two)
@@ -139,7 +151,17 @@ def is_secret_field(name: str) -> bool:
     """A password-like field name: a label, a program's field or a URL parameter ("new_password", "apiKey" and
     "access-token" are read as words)."""
     s = re.sub(r"([a-z])([A-Z])", r"\1 \2", name or "")
-    return bool(SECRET.search(" ".join(re.sub(r"[_.-]+", " ", s).split())))
+    s = " ".join(re.sub(r"[_.-]+", " ", s).split())
+    return bool(SECRET.search(s)) or (bool(PIN_CODE.search(s)) and _pin_code_secret(s))
+
+
+def _pin_code_secret(s: str) -> bool:
+    """A field named "... PIN code ..." (E45): a card / ATM / SIM PIN unless the name is postal or only filler."""
+    if PIN_STRONG.search(s):
+        return True
+    if PIN_POSTAL.search(s):
+        return False
+    return bool(set(re.findall(r"[a-z0-9]+", s.lower())) - PIN_FILLER)
 
 
 def secret_values(program: str) -> set[str]:

@@ -11,6 +11,7 @@ so the same code drives Playwright (plan_run.py) and, later, the browser extensi
     env.observe() -> list[Element]   env.url / env.title
                                      (never older than FRESH_S: pages change while the planner thinks)
     env.act(result, press_enter)     env.back()
+                                     (act may return {"unsure": why}: shown to the planner before `done`)
     planner.write / patch / report / expand  -> program text
 
 Safety: LLM output is untrusted text. It is parsed by our grammar below; anything else is
@@ -600,6 +601,11 @@ class Interpreter:
         self._url_before: str | None = None            # ... and its address (E39: a navigation is not a refusal)
         self._dialog_before: set | None = None         # (role, label) of dialog elements before the last action
         self._done_warned: set[str] = set()            # E39: error sentences already shown, once each (_ekey)
+        # re-review of E45: why an action may not have done its job (a pop-under took its click, the page changed
+        # anyway) - (action number, why), every one of the run (a later line does not prove it); shown to the planner
+        # before `done`, once each
+        self._press_doubts: list[tuple] = []
+        self._doubt_warned: set[tuple] = set()
         self._guess_warned: set[tuple] = set()         # (check statement, error sentence) already shown
         self._dialog_warned: set[tuple] = set()        # (check statement, dialog elements) already shown
         self._inputs: dict[str, dict] = {}             # page -> {field: value} this run put in (E39: re-arm submit)
@@ -887,6 +893,7 @@ class Interpreter:
             self.log.append("go back")
             return None
         if k == "done":
+            self._doubt_check()
             self._fresh_error_check()
             raise Done(st.args[0])
         if k == "fail":                                   # a `do` expansion's report under its own check
@@ -1167,6 +1174,21 @@ class Interpreter:
         self._refusal_shown(fresh)
         raise StepFailed(f"about to finish, but after the last action the page shows: {shown} "
                          "(if the task is done anyway, write the done line again)")
+
+    def _doubt_check(self) -> None:
+        """Re-review of E45 (finding 9): the program says done, but the env said an action may not have done its job
+        - a pop-under took its click, and the page changed anyway, so it was not pressed again. Not a plain success,
+        also when more lines ran after it ("Add to cart", then "View cart"): the planner sees each once (it writes
+        done again, or what is missing); with LLM help off the run finishes and the log keeps it."""
+        fresh = [d for d in self._press_doubts if d not in self._doubt_warned]
+        if not fresh:
+            return
+        self._doubt_warned.update(fresh)
+        why = "; ".join(d[1] for d in fresh[:3])
+        if getattr(self.planner, "off", False):
+            self._note(f"finished, but {why}")
+            return
+        raise StepFailed(f"about to finish, but {why} (if the task is done anyway, write the done line again)")
 
     def _guessed_error_check(self, st: Stmt) -> None:
         """E37 (bench F7): `if found "Invalid coupon"` is the planner's GUESS at an error message; when it is "no" but
@@ -1527,7 +1549,10 @@ class Interpreter:
                 raise StepFailed(problem)
             el, how, score = self._near_copy(anchor, els, group, conf, boxes)
         if el is None:
-            raise StepFailed(f'cannot find "{anchor}" on the page (score {score:.1f})')
+            # (E45 re-review: the env turned the shown copy down - the anchor's own row hides one - and hovering that
+            # row did not show it: the anchor is on the page, say what is wrong)
+            why = str(getattr(self.env, "near_note", "") or "")
+            raise StepFailed(why or f'cannot find "{anchor}" on the page (score {score:.1f})')
         command = f"{verb} {what} near {anchor}"
         if boxes:
             if not _checkable(el):
@@ -1568,6 +1593,11 @@ class Interpreter:
                                  "inside other names); pick the one you mean")
             return el, f'DOMPilot near text "{anchor[:30]}" {conf:.2f}', score
         el, why = self._copy_of(a, els, group, (a.label, anchor), boxes)
+        # E45 re-review (I2, R1): a copy shown only because the mouse is still over its row (row 2 slid under it when
+        # row 1 was deleted) is the closest of ONE - but the anchor's own row hides its copy: none here, the caller
+        # hovers the anchor's row (an env without the check keeps the choice)
+        if el is not None and hasattr(self.env, "hidden_copy_closer") and self.env.hidden_copy_closer(a, el):
+            return None, f'DOMPilot near "{a.label[:30]}" ({why}) {conf:.2f}', score
         if el is None:
             raise StepFailed(f'{len(group)} elements are named "{group[0].label[:50]}" and the page does not say which '
                              f'of the two next to "{a.label[:50]}" is in its row (one is before it, one after it); pick '
@@ -1861,7 +1891,7 @@ class Interpreter:
         nth = next((n for n, e in enumerate(same) if e.index == el.index), 0)
         before = self._text_before if hasattr(self.env, "text") else None
         try:
-            self.env.act(result, press_enter)
+            outcome = self.env.act(result, press_enter)
         except Stop:                                      # the user pressed Stop
             raise
         except Exception as e:                            # element gone, page changed, ...
@@ -1873,6 +1903,12 @@ class Interpreter:
             raise StepFailed(f"the browser could not do it: {type(e).__name__}")
         self._record_press(spot, pressed, create,
                            self._press_refused(spot, before, url) if spot is not None else (False, {}, {}))
+        doubt = None
+        if isinstance(outcome, dict) and outcome.get("unsure"):
+            # re-review of E45: the env says the action may not have done its job (a pop-under took the click and
+            # the page changed anyway) - the planner sees it before `done`
+            doubt = (self.stats["actions"], str(outcome["unsure"]))
+            self._press_doubts.append(doubt)
         self.stats["actions"] += 1
         if op == "CLICK" and STEPPER.search(el.label):
             self._stepped[here] = self.stats["actions"]   # (E45 re-review: "Increase quantity" before a retry)
@@ -1890,6 +1926,8 @@ class Interpreter:
         what = f'{op} {el.role} "{el.label[:50]}"' + (f" = {value}" if op != "CLICK" else "")
         self.log.append(f"{command} -> {what} ({how})")
         self.say(f"  {what}   [{how}]")
+        if doubt is not None:
+            self.log.append(f"note: {doubt[1]}")
 
     def _dialog_opening(self, here: str, els) -> tuple | None:
         """Which opening of a dialog page `here` shows now (re-review of E39): a dialog open at this action that the

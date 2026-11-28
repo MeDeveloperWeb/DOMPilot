@@ -33,6 +33,7 @@ globalThis.__dompilotWake = () => {
 
 // hover = a label: instead of reading the page, find that hidden hover-menu item and stamp the container to hover
 // over (plan_run.PlaywrightEnv.reveal; extractor._JS_HOVER). Returns {anchor, label} or null.
+// hover = {copies: label} (E45): stamp every hidden copy of it instead (plan_run._JS_HIDDEN_MARK). Returns {exact, part}.
 globalThis.__dompilotCollect = async (start = 0, hover = null) => {      // async: waits for a woken player
   // a frame too small to see (ads, trackers, hidden iframes) has nothing to click
   if (window !== window.top && (innerWidth < 150 || innerHeight < 100)) return hover === null ? [] : null;
@@ -473,18 +474,37 @@ globalThis.__dompilotCollect = async (start = 0, hover = null) => {      // asyn
   // ancestor gets the stamp. A list made at every read gave all items of one menu the same container (only the
   // last item could be found), filled its 60 places with nav flyouts before the real item, and cost every read time
   // on pages with a hidden portal.
-  function findHidden(text) {
-    const n = (s) => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
-    const t = n(text);
-    for (const e of ORDER) if (e.hasAttribute('data-dompilot-hover')) e.removeAttribute('data-dompilot-hover');
-    if (!t) return null;
+  const lower = (s) => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  // the hidden elements named t: [exact, partial] lists of [element, its label]. By label(): the name a read gives
+  // the element once it shows (an icon-only <a data-testid="edit-user"> is "edit user")
+  function hiddenNamed(t) {
     const exact = [], part = [];
     for (const el of ORDER) {
       if (!el.matches(SELECTOR) || !role(el) || targetOf(el)[1]) continue;
-      const l = n(label(el));
+      const l = lower(label(el));
       if (l === t) exact.push([el, l]);
       else if (t.length > 2 && l.includes(t)) part.push([el, l]);
     }
+    return [exact, part];
+  }
+  // E45 (integration finding 1): ALL hidden copies of a label, for plan_run's _JS_HOVER_COPIES (`click X near Y` on
+  // hover-only copies), stamped data-dompilot-hx = "e" (exact name) / "p" (partial). That script named the copies by
+  // rules of its own (aria-label, then text ...) and missed icon-only and role=switch copies; the label-only hover
+  // then showed the first row's copy, which was clicked as "near" any anchor. Returns how many were stamped.
+  function markHidden(text) {
+    for (const e of ORDER) if (e.hasAttribute('data-dompilot-hx')) e.removeAttribute('data-dompilot-hx');
+    const t = lower(text);
+    if (!t) return { exact: 0, part: 0 };
+    const [exact, part] = hiddenNamed(t);
+    for (const [el] of exact) el.setAttribute('data-dompilot-hx', 'e');
+    for (const [el] of part) el.setAttribute('data-dompilot-hx', 'p');
+    return { exact: exact.length, part: part.length };
+  }
+  function findHidden(text) {
+    const t = lower(text);
+    for (const e of ORDER) if (e.hasAttribute('data-dompilot-hover')) e.removeAttribute('data-dompilot-hover');
+    if (!t) return null;
+    const [exact, part] = hiddenNamed(t);
     for (const [el, l] of [...exact, ...part]) {
       let a = up(el);
       while (a && a !== document.body && !visible(a)) a = up(a);
@@ -495,7 +515,7 @@ globalThis.__dompilotCollect = async (start = 0, hover = null) => {      // asyn
     }
     return null;
   }
-  if (hover !== null) return findHidden(hover);
+  if (hover !== null) return typeof hover === 'object' ? markHidden(hover.copies) : findHidden(hover);
 
   // E37 (bench F6): inside an open dialog. `modal` (E39): one that blocks the page behind it - aria-modal, an
   // alertdialog, a <dialog> opened with showModal(). E39 (review #25, #28): only a dialog really shown counts - not
@@ -509,12 +529,28 @@ globalThis.__dompilotCollect = async (start = 0, hover = null) => {      // asyn
   // "Shorts" (ytd-mini-guide-renderer[role=navigation]) is not the channel's Shorts tab. A <header> / <footer> of an
   // article or section is that part's own, not the page's (HTML-AAM); aside / complementary is not chrome (YouTube's
   // player sits in one). Walks up through shadow roots and slots.
-  const CHROME = 'nav, [role="navigation"], [role="banner"], [role="contentinfo"]';
+  // E45 (integration findings 3, 7): a nav / role=navigation is the SITE's navigation only outside the page's content.
+  // One inside main / article / section / dialog (a pager, breadcrumbs, a tab strip, a table of contents), or one that
+  // names itself a pager or breadcrumb trail (Bootstrap's <nav aria-label="Page navigation"> on a page without
+  // <main>), is part of the content. Every nav was chrome, and the chrome rule (runtime exact_match / page_copy) sent
+  // `click "Next"` to a carousel's "Next" button, the one copy left outside the "chrome", with no model call.
+  // (Not aside: a site's sidebar navigation sits in one.)
+  const CHROME = '[role="banner"], [role="contentinfo"]';
+  const NAV = 'nav, [role="navigation"]';
   const SECTION = 'article, aside, main, section, dialog, [role="main"], [role="article"], [role="region"], [role="dialog"]';
+  const NAV_CONTENT = 'article, main, section, dialog, [role="main"], [role="article"], [role="region"], [role="dialog"], ' +
+    '[role="alertdialog"]';
+  const CONTENT_NAV = /pagina|pager|paging|page navigation|breadcrumb|crumbs|\btabs?\b|tablist|table of contents|\btoc\b|on this page|stepper/i;
   const chromeMemo = new Map();
-  function sectioned(x) {
-    for (let a = up(x); a; a = up(a)) if (a.matches(SECTION)) return true;
+  function sectioned(x, within = SECTION) {
+    for (let a = up(x); a; a = up(a)) if (a.matches(within)) return true;
     return false;
+  }
+  function contentNav(x) {
+    if (sectioned(x, NAV_CONTENT)) return true;
+    const own = [x.getAttribute('aria-label'), refText(x, 'aria-labelledby'), x.id,
+                 typeof x.className === 'string' ? x.className : ''].join(' ').replace(/[-_]+/g, ' ');
+    return CONTENT_NAV.test(own) || !!x.querySelector('[class*="pagination" i], [class*="pager" i], [class*="breadcrumb" i]');
   }
   function chromeOf(n) {
     const path = [];
@@ -522,7 +558,10 @@ globalThis.__dompilotCollect = async (start = 0, hover = null) => {      // asyn
     for (let x = n; x; x = up(x)) {
       if (chromeMemo.has(x)) { v = chromeMemo.get(x); break; }
       path.push(x);
-      if (x.matches(CHROME) || (x.matches('header, footer') && !sectioned(x))) { v = true; break; }
+      if (x.matches(CHROME) || (x.matches('header, footer') && !sectioned(x)) || (x.matches(NAV) && !contentNav(x))) {
+        v = true;
+        break;
+      }
     }
     for (const p of path) chromeMemo.set(p, v);
     return v;

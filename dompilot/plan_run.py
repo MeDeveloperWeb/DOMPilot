@@ -17,11 +17,12 @@ import shutil
 import subprocess
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from extractor import normalize_url, safe_extract                             # noqa: E402
-from plan_lang import FRESH_S, LANGUAGE, Interpreter, StepFailed         # noqa: E402
+from extractor import _JS_COLLECT, normalize_url, safe_extract                # noqa: E402
+from plan_lang import COMMIT, CREATE, FRESH_S, LANGUAGE, RISKY, Interpreter, StepFailed   # noqa: E402
 from runtime import DEFAULT_CKPT, UA, Runtime                            # noqa: E402
 
 # LANGUAGE (the statements the planner may use) lives in plan_lang, next to the parser
@@ -132,9 +133,15 @@ class ClaudePlanner:
                          + (f"\n\nNote: {error}" if error else ""))
 
 
-_JS_NEAREST = r"""([anchor, ids]) => {
+# E45 re-review (R1): -> {id, closer}. anchor = a text, or {id} of the anchor element (`near` an element: page order
+# chose the copy). hidden: the label's hidden copies are stamped (data-dompilot-hx="e", _JS_HIDDEN_MARK) - closer =
+# one of them shares a DEEPER ancestor with the anchor than the copy chosen: the anchor's own row hides a copy, so
+# the shown one is another row's (row 2, slid under the mouse after row 1 was deleted, showed the only "Delete").
+# A copy its hover did not show (data-dompilot-hfix, _hover_box: hidden for good, a mobile-only twin) does not count.
+_JS_NEAREST = r"""([anchor, ids, hidden]) => {
   const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const want = norm(anchor);
+  const anchorId = anchor && typeof anchor === 'object' ? String(anchor.id) : null;
+  const want = anchorId === null ? norm(anchor) : '';
   const shown = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el);
                           return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none'; };
   // E39 (review #7, #23): the page in rendered order with its open shadow roots - a host's shadow tree where the host
@@ -158,15 +165,15 @@ _JS_NEAREST = r"""([anchor, ids]) => {
     if (n.nodeType === 1 && n.hasAttribute('data-dompilot') && !byId.has(n.getAttribute('data-dompilot')))
       byId.set(n.getAttribute('data-dompilot'), n);
   // where the text is: text nodes first (fast); a name split over tags ("<b>Red</b> Lamp") -> smallest element
-  let anchors = [];
-  for (const n of nodes) {
+  let anchors = anchorId === null ? [] : [byId.get(anchorId)].filter(Boolean);
+  for (const n of (anchorId === null ? nodes : [])) {
     if (anchors.length >= 20) break;
     const p = n.nodeType === 3 && (n.parentElement || host(n));
     if (p && norm(n.textContent).includes(want) && shown(p)) anchors.push(p);
   }
   // E41 re-review (ti-hovers): the text must be SHOWN there - textContent also holds hidden text (card 2's caption,
   // display:none until hovered, made card 2 the anchor of card 1's shown copy); innerText leaves it out
-  if (!anchors.length) {
+  if (!anchors.length && anchorId === null) {
     const els = nodes.filter((e) => e.nodeType === 1 && e !== document.body && !['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(e.tagName)
       && norm(e.textContent).includes(want) && shown(e) && norm(e.innerText ?? e.textContent).includes(want));
     els.sort((a, b) => a.textContent.length - b.textContent.length);
@@ -187,7 +194,17 @@ _JS_NEAREST = r"""([anchor, ids]) => {
       if (!best || score[0] > best.score[0] || (score[0] === best.score[0] && score[1] > best.score[1])) best = { id, score };
     }
   }
-  return best ? best.id : null;
+  let closer = false;
+  if (best && hidden)
+    for (const h of nodes) {
+      if (closer) break;
+      if (h.nodeType !== 1 || h.getAttribute('data-dompilot-hx') !== 'e' || h.hasAttribute('data-dompilot-hfix')) continue;
+      for (const chain of chains) {
+        let lca = h; while (lca && !chain.has(lca)) lca = up(lca);
+        if (lca && depth(lca) > best.score[0]) { closer = true; break; }
+      }
+    }
+  return { id: best ? best.id : null, closer };
 }"""
 
 
@@ -294,10 +311,17 @@ _JS_NEAREST_SURE = r"""([anchor, ids]) => {
 }"""
 
 
+# E45 (integration finding 1): stamp the hidden copies of a label (data-dompilot-hx), found and named by the collector
+# itself - its SELECTOR (role=switch / checkbox / radio too) and label() (an icon-only link's code name, "edit user")
+_JS_HIDDEN_MARK = _JS_COLLECT.replace("(start) => {", "(text) => {", 1).replace(
+    "return globalThis.__dompilotCollect(start || 0);", "return globalThis.__dompilotCollect(0, { copies: text });")
+
 # E41 (ti-hovers): the hover boxes of hidden copies of one label. Stamps each box data-dompilot-hc=k and its hidden copy
 # data-dompilot-hh=k; texts[k] = the box's text without the copy's own (captions hidden until hover count: "name: user2");
 # pick = with an anchor text: the box holding it as words (the smallest), else the box closest on screen to it. With an
 # anchor all copies count (up to 500, then capped = true and no closest-box guess); without one the first 20.
+# E45: the copies are the ones _JS_HIDDEN_MARK stamped just before (exact names, else partial ones); holding = the boxes
+# that hold the anchor as words (also with a single box: reveal hovers a lone copy only when its box holds the anchor).
 _JS_HOVER_COPIES = r"""([text, near]) => {
   const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
   const t = norm(text), want = norm(near);
@@ -320,16 +344,10 @@ _JS_HOVER_COPIES = r"""([text, near]) => {
   const shown = (el) => { const s = getComputedStyle(el);
     if (s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') return false;
     const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
-  const SEL = 'a[href], button, input, select, textarea, [role="button"], [role="link"], [role="menuitem"], ' +
-              '[role="option"], [role="tab"], [onclick], [tabindex]';
-  const name = (el) => { const img = el.querySelector('img[alt]');
-    return [el.getAttribute('aria-label'), el.textContent, el.getAttribute('title'), el.getAttribute('value'),
-            img && img.getAttribute('alt')].map(norm).find((c) => c) || ''; };
   const exact = [], part = [];
   for (const el of nodes) {
-    if (!el.matches(SEL) || shown(el)) continue;
-    const l = name(el);
-    if (l === t) exact.push(el); else if (t.length > 2 && l.includes(t)) part.push(el);
+    const k = el.getAttribute('data-dompilot-hx');
+    if (k === 'e') exact.push(el); else if (k === 'p') part.push(el);
   }
   // re-review of E41: with an anchor every copy is a candidate (cut at 20, "Person 23" hovered a box of the first 20)
   const boxes = [], items = [], cap = want ? 500 : 20;
@@ -350,13 +368,45 @@ _JS_HOVER_COPIES = r"""([text, near]) => {
   const texts = boxes.map((b, k) => { const own = textOf(items[k]);
     return flat(own ? boxText[k].replace(own, ' ') : boxText[k]).slice(0, 60); });
   boxes.forEach((b, k) => { b.setAttribute('data-dompilot-hc', String(k)); items[k].setAttribute('data-dompilot-hh', String(k)); });
-  let pick = null;
-  if (want && boxes.length > 1) {
+  let pick = null, holding = [], lone = '';
+  if (want && boxes.length) {
     const esc = want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const rx = new RegExp('(^|[^\\p{L}\\p{N}])' + esc + '($|[^\\p{L}\\p{N}])', 'u');
-    const holding = boxes.map((b, k) => [k, norm(boxText[k])]).filter(([, s]) => rx.test(s));
-    if (holding.length) pick = holding.sort((x, y) => x[1].length - y[1].length)[0][0];
-    else if (!capped) {                                  // (capped: a box left out may be closer - no guess)
+    holding = boxes.map((b, k) => [k, norm(boxText[k])]).filter(([, s]) => rx.test(s));
+    if (boxes.length === 1) {
+      // E45 re-review (R3): one copy. A copy hidden by opacity / visibility keeps its layout, so its tight wrapper is
+      // shown and is the box (.actions div, its own <td>). Up from the box to the first element that holds the anchor
+      // (the box itself when it does): "ok" = the copy is in no other row of a list there (a card's title and its
+      // actions, a <tr>'s cells), "row" = it is (row 1's copy is not near row 2's name), "arow" = every place of the
+      // anchor there is in a list row without the copy ("Recently viewed: Blue Lamp" beside Red Lamp's card, a list's
+      // bulk "Delete" over its rows), "absent" = none holds it
+      const holds = (n) => rx.test(norm(textOf(n)));
+      const rowish = (n) => n.matches('tr, li, article, [role="row"], [role="listitem"], [role="article"]');
+      const cell = (n) => n.matches('td, th, [role="cell"], [role="gridcell"], [role="columnheader"], [role="rowheader"]');
+      const kin = (x, s) => x.tagName === s.tagName && (x.getAttribute('role') || '') === (s.getAttribute('role') || '')
+        && (rowish(x) || (!cell(x) && (x.getAttribute('class') || '') === (s.getAttribute('class') || '')));
+      const kinned = (x) => [...(x.parentNode ? x.parentNode.children : [])].some((s) => s !== x && kin(x, s));
+      const mine = new Set();                            // the copy and the elements it is in
+      for (let x = items[0]; x; x = up(x)) mine.add(x);
+      const path = [];
+      let a = boxes[0];
+      while (a && a !== document.body && !holds(a)) { path.push(a); a = up(a); }
+      // where the anchor text is in that element, each place: inside a row of a list (below it) the copy is not in
+      const inRow = (s) => { for (let x = s; x && x !== a; x = up(x))
+        if (rowish(x) && !mine.has(x) && kinned(x)) return true; return false; };
+      const spots = [];
+      if (a && holds(a)) {
+        const tw = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+        for (let c = tw.nextNode(); c && spots.length < 20; c = tw.nextNode())
+          if (c.parentElement && rx.test(norm(c.textContent))) spots.push(c.parentElement);
+      }
+      if (!a || !holds(a)) lone = 'absent';
+      else if (path.some((x) => rowish(x) && kinned(x)) || (path.length && kinned(path[path.length - 1]))) lone = 'row';
+      else lone = spots.length && spots.every(inRow) ? 'arow' : 'ok';
+    }
+    // (one box: no choice to make here - reveal reads `holding`)
+    if (boxes.length > 1 && holding.length) pick = [...holding].sort((x, y) => x[1].length - y[1].length)[0][0];
+    else if (boxes.length > 1 && !capped) {             // (capped: a box left out may be closer - no guess)
       const rects = [];                                  // where the anchor text is on screen (its own text box)
       for (const n of nodes) {
         if (rects.length >= 20) break;
@@ -377,10 +427,144 @@ _JS_HOVER_COPIES = r"""([text, near]) => {
         } });
     }
   }
-  return { n: boxes.length, texts, pick, capped };
+  return { n: boxes.length, texts, pick, capped, holding: holding.map(([k]) => k), lone };
 }"""
 _JS_SHOWN = """(e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect();
   return s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0' && r.width > 1 && r.height > 1; }"""
+
+# E41: before a click, mark whether the click event reaches the element itself (an ad's capture listener or overlay eats
+# it). E45 (integration finding 9): and watch what the press does besides - a control that acts on pointerdown /
+# mousedown / pointerup has acted although no click arrived (Add to cart counted twice, Play paused again). From the
+# press on (the first pointerdown / mousedown: what hovering changed before it does not count), any DOM change in the
+# element's document and shadow roots, other than DOMPilot's own stamps, or a video / audio that started or stopped,
+# is "changed". window.__dompilotPress.changed() -> true / false, null when the watch ended (20 s) before the check.
+# E45 re-review: what is not the control acting is no change - (R2) attribute changes while focus moves (Angular
+# Material's FocusMonitor adds cdk-focused at mousedown, a field typed into checks itself on blur), focus / hover /
+# ripple STATE classes of the element and its ancestors ("cdk-focused", "Mui-focusVisible"; not "focus-mode"), ripple
+# and ink nodes added INSIDE the element (MUI TouchRipple: text-less, laid over it) and their animation - a ripple-
+# named element elsewhere ("btn waves-effect" enabled, "MuiSkeleton-wave" rows) is the control acting; (R4) the
+# document and EVERY open shadow root are watched (x-btn's pointerup counted in x-status's shadow root). changed()
+# -> {changed, pre}: pre = addresses of this frame's fetch / XHR calls that started BEFORE the first pointerdown (a
+# prefetch on mouseenter): those are no call of the press (plan_run drops them from the calls it saw).
+_JS_WATCH_PRESS = r"""(e) => {
+  e.__dompilotClicked = false;
+  e.addEventListener('click', () => { e.__dompilotClicked = true; }, { once: true, capture: true });
+  const w = window;
+  if (w.__dompilotPress) w.__dompilotPress.stop();
+  const roots = [document], had = new Set(roots);
+  for (let r = e.getRootNode(); r && r !== document && r.host && !had.has(r); r = r.host.getRootNode()) {
+    had.add(r); roots.push(r); }
+  for (let i = 0; i < roots.length && roots.length < 3000; i++)
+    for (const x of roots[i].querySelectorAll('*'))
+      if (x.shadowRoot && !had.has(x.shadowRoot)) { had.add(x.shadowRoot); roots.push(x.shadowRoot); }
+  const media = () => roots.flatMap((r) => [...r.querySelectorAll('video, audio')]).map((m) => m.paused).join();
+  const st = { changes: 0, armed: false, at: 0, t0: performance.now(), focusing: false, media: media(), live: true };
+  const RIPPLE = /ripple|(^|[-_\s])waves?([-_\s]|$)|(^|[-_\s])ink([-_\s]|$)|splash/i;
+  const STATE = /ripple|(^|[-_])waves?([-_]|$)|(^|[-_])(focus|focused|focus-?visible|focus-?within|hover|hovered|hovering)$/i;
+  const deco = new WeakSet();                        // ripple nodes seen: their animation and removal are no action
+  const up = (n) => n.assignedSlot || n.parentElement || (n.parentNode && n.parentNode.host) || null;
+  const within = (n) => { for (let x = n; x; x = up(x)) if (x === e) return true; return false; };
+  const above = new Set();                           // the element's ancestors (focus-within / hover state lands there)
+  for (let x = up(e); x; x = up(x)) above.add(x);
+  const cls = (n) => (n && n.getAttribute && n.getAttribute('class')) || '';
+  // inside the element, below it: a ripple node seen, or in a ripple / ink layer (MuiTouchRipple-root, <md-ripple>)
+  const inRipple = (n) => { for (let x = n; x && x !== e; x = up(x))
+    if (deco.has(x) || RIPPLE.test(cls(x)) || RIPPLE.test(x.tagName || '')) return true; return false; };
+  const MEDIA = 'img, svg, canvas, video, audio, iframe, input, select, textarea, button, a, [role]';
+  const ripple = (n, added) => {                     // a text-less ripple / ink node (or blank text, a comment)
+    if (n.nodeType === 3) return !n.textContent.trim();
+    if (n.nodeType === 8) return true;
+    if (n.nodeType !== 1 || (n.textContent || '').trim()) return false;
+    if (deco.has(n) || RIPPLE.test(cls(n)) || RIPPLE.test(n.tagName)) return true;
+    if (!added || !n.isConnected || !within(n) || n.matches(MEDIA) || n.querySelector(MEDIA)
+        || /spin|load|progress|busy|check|icon/i.test(cls(n))) return false;
+    // laid OVER the element, it or its layer (an icon or a spinner put in its line is the control acting: counts)
+    for (let x = n; x && x !== e; x = up(x)) { const p = getComputedStyle(x).position; if (p === 'absolute' || p === 'fixed') return true; }
+    return false;
+  };
+  const count = (recs) => { for (const m of recs) {
+    const t = m.target;
+    if (m.type === 'attributes') {
+      // (a ripple's own animation inside the element; not the element's: a Materialize button is "waves-effect")
+      if (/^data-dompilot/.test(m.attributeName || '') || st.focusing || (t !== e && within(t) && inRipple(t))) continue;
+      if (m.attributeName === 'class' && (t === e || above.has(t) || within(t))) {
+        const a = new Set((m.oldValue || '').split(/\s+/).filter(Boolean)), b = new Set(cls(t).split(/\s+/).filter(Boolean));
+        const diff = [...a].filter((x) => !b.has(x)).concat([...b].filter((x) => !a.has(x)));
+        if (diff.length && diff.every((x) => STATE.test(x))) continue;
+      }
+    } else if (m.type === 'childList' && within(t)) {
+      const added = [...m.addedNodes], gone = [...m.removedNodes];
+      if (added.length + gone.length && added.every((n) => ripple(n, true)) && gone.every((n) => ripple(n, false))) {
+        for (const n of added) if (n.nodeType === 1) deco.add(n);
+        continue;
+      }
+    }
+    st.changes++;
+  } };
+  const mo = new MutationObserver(count);
+  for (const r of roots)
+    mo.observe(r, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true });
+  const flush = () => count(mo.takeRecords());
+  const fin = (ev) => { flush(); if (ev.target !== w) { st.focusing = true; setTimeout(fout, 0); } };
+  const fout = () => { if (!st.live) return; flush(); st.focusing = false; };
+  const undo = [];                                   // (fetch / XHR as they were: put back at the press, or at stop)
+  const unwrap = () => { while (undo.length) { try { undo.pop()(); } catch (_) {} } };
+  const arm = () => { if (st.armed) return; st.armed = true; st.at = performance.now(); mo.takeRecords(); st.changes = 0;
+    unwrap(); };
+  // the calls of this frame that started after the watch began and before the press (hovering it: a prefetch on
+  // mouseenter). Seen as they START - fetch and XMLHttpRequest.send are wrapped from the watch to the first
+  // pointerdown, so a call still running at the check is known too - and, for one made through a fetch saved before
+  // the watch (no wrapper), by its resource entry once it ends. Per address never more than either way saw: no call
+  // of the press is taken for one.
+  const early = {}, ended = {};
+  const abs = (u) => { if (u === null || u === undefined) return '';
+    try { const x = new URL(String(typeof u === 'object' && 'url' in u ? u.url : u), location.href); x.hash = ''; return x.href; }
+    catch (_) { return ''; } };
+  const started = (u) => { if (!st.live || st.armed) return; const a = abs(u); if (a) early[a] = (early[a] || 0) + 1; };
+  try {
+    const f0 = w.fetch;
+    if (typeof f0 === 'function') {
+      const f1 = function (input) { try { started(input); } catch (_) {} return f0.apply(this, arguments); };
+      w.fetch = f1;
+      undo.push(() => { if (w.fetch === f1) w.fetch = f0; });
+    }
+    const X = w.XMLHttpRequest && w.XMLHttpRequest.prototype;
+    if (X && typeof X.open === 'function' && typeof X.send === 'function') {
+      const o0 = X.open, s0 = X.send;
+      const o1 = function (method, url) { try { this.__dompilotUrl = url; } catch (_) {} return o0.apply(this, arguments); };
+      const s1 = function () { try { started(this.__dompilotUrl); } catch (_) {} return s0.apply(this, arguments); };
+      X.open = o1; X.send = s1;
+      undo.push(() => { if (X.open === o1) X.open = o0; if (X.send === s1) X.send = s0; });
+    }
+  } catch (_) {}
+  const note = (list) => { for (const x of list)
+    if (x.startTime >= st.t0 && (!st.armed || x.startTime < st.at) && /^(fetch|xmlhttprequest|beacon|other)$/.test(x.initiatorType)) {
+      const a = abs(x.name); if (a) ended[a] = (ended[a] || 0) + 1; } };
+  let po = null;
+  try { po = new PerformanceObserver((l) => note(l.getEntries())); po.observe({ type: 'resource' }); } catch (_) { po = null; }
+  const on = [['pointerdown', arm, true], ['mousedown', arm, true], ['focus', fin, true], ['blur', fin, true],
+              ['focusin', fin, true], ['focusout', fin, true], ['focusin', fout, false], ['focusout', fout, false],
+              ['pointerup', fout, true], ['mouseup', fout, true], ['click', fout, true]];
+  for (const [t, f, c] of on) w.addEventListener(t, f, c);
+  let timer = 0;
+  const stop = () => { if (!st.live) return; flush(); clearTimeout(timer);
+    if (po) { try { note(po.takeRecords()); po.disconnect(); } catch (_) {} po = null; }
+    st.live = false; mo.disconnect();
+    unwrap();
+    for (const [t, f, c] of on) w.removeEventListener(t, f, c); };
+  timer = setTimeout(stop, 20000);
+  w.__dompilotPress = { stop, changed: () => { const live = st.live; stop();
+    const pre = [];
+    for (const a of new Set([...Object.keys(early), ...Object.keys(ended)]))
+      for (let i = Math.max(early[a] || 0, ended[a] || 0); i > 0; i--) pre.push(a);
+    return { changed: live ? st.changes > 0 || media() !== st.media : null, pre }; } };
+}"""
+
+
+class ClickTakenByPopUnder(Exception):
+    """E45 (integration finding 9): a pop-under took the click on a control that commits, creates or cannot be undone
+    (Save, Create playlist, Place order): it is not pressed again behind the interpreter's E23 / CREATE guards - the
+    line fails, and the planner (or the E23 guard on a retry) decides."""
 
 
 class PlaywrightEnv:
@@ -391,6 +575,7 @@ class PlaywrightEnv:
         self._cache, self._read_at = None, 0.0
         self.tracer = tracer                                # mcp_server.RunTrace: reads, actions, screenshots
         self.say = say or (lambda *_: None)                 # the run's log lines (E41: "[recover] ...")
+        self.near_note = ""                                 # why the last nearest() / hidden_copy_closer() said no
 
     @property
     def url(self):
@@ -416,74 +601,133 @@ class PlaywrightEnv:
     def act(self, result, press_enter=False):
         # E41: the list the decision was made on goes along, so a re-rendered element is found again as the same copy
         seen, self._cache = self._cache, None
-        opened = []                                         # pages the click opened (E41: pop-unders)
+        opened, calls = [], []                              # pages the click opened (E41: pop-unders), its requests
 
         def on_page(p):                                     # (a def: Playwright stores a mark on its handlers)
             opened.append(p)
-        ctx =self._watch_click(result, on_page) if result.get("op") == "CLICK" else None
-        url = self.page.url
+
+        def on_request(r):                                  # E45: a call or navigation of this page during the click
+            try:
+                if r.frame == self.page.main_frame and (r.is_navigation_request()
+                                                        or r.resource_type in ("fetch", "xhr", "eventsource")):
+                    calls.append((r.url, r.is_navigation_request()))
+            except Exception:                               # (service-worker requests have no frame)
+                pass
+        # (re-review of E45: listening before the watch starts - every call the watch says began before the press
+        # is then one seen here)
+        listen = result.get("op") == "CLICK"
+        if listen:
+            self.page.on("request", on_request)
+        ctx = self._watch_click(result, on_page) if listen else None
+        if listen and ctx is None:
+            try:
+                self.page.remove_listener("request", on_request)
+            except Exception:
+                pass
+        url, outcome = self.page.url, None
         try:
             self.rt.act(self.page, dict(result, press_enter=press_enter, seen=seen))
-            if ctx is not None and opened and self._pop_under(result["element"], url):
-                # E41 (ak-episode-range): ad-heavy sites open a pop-under on the first click of a JS control and the
-                # click never reaches the page ("range next" stayed at 1-100) - close it and click once more
-                for p in list(opened):
-                    try:
-                        p.close()
-                    except Exception:
-                        pass
-                if self.rt.history:
-                    self.rt.history.pop()                   # one action, recorded once
-                self.say(f"  [recover] pop-under: {len(opened)} new page(s) closed, clicked again")
-                self.rt.act(self.page, dict(result, press_enter=press_enter, seen=seen))
+            if ctx is not None and opened:
+                outcome = self._after_pop_under(result, opened, url, calls, press_enter, seen)
         except Exception as e:
             if self.tracer:
                 self.tracer.act(self.page, result, press_enter, error=f"{type(e).__name__}: {e}")
             raise
         finally:
             if ctx is not None:
-                try:
-                    ctx.remove_listener("page", on_page)
-                except Exception:
-                    pass
+                for target, event, fn in ((ctx, "page", on_page), (self.page, "request", on_request)):
+                    try:
+                        target.remove_listener(event, fn)
+                    except Exception:
+                        pass
         if self.tracer:
             self.tracer.act(self.page, result, press_enter)
+        return outcome
+
+    def _after_pop_under(self, result, opened, url, calls, press_enter, seen) -> dict | None:
+        """E41 (ak-episode-range): ad-heavy sites open a pop-under on the first click of a JS control and the click
+        never reaches the page ("range next" stayed at 1-100) - close it and click once more. E45 (integration finding
+        9): once more only when the first press changed nothing; never for a commit / create / irreversible control
+        (ClickTakenByPopUnder: the second press would run past the interpreter's E23 and CREATE guards).
+        Re-review of E45: a press that changed the page although its click never arrived is no plain success -
+        {"unsure": why} goes back to the interpreter (it shows the planner before `done`)."""
+        how = self._pop_under(result["element"], url, calls)
+        if how is None:
+            return None
+        for p in list(opened):
+            try:
+                p.close()
+            except Exception:
+                pass
+        n, label = len(opened), result["element"].label
+        if how == "changed":
+            # the control acted on pointerdown / mousedown / pointerup (or the ad changed the page): pressed once
+            self.say(f"  [recover] pop-under: {n} new page(s) closed; the press may have acted (the page changed), "
+                     "not clicked again")
+            return {"unsure": f'a pop-under took the click on "{label[:50]}": the page changed, so it was not clicked '
+                              "again, but the click itself never reached it - check it did what this step was for"}
+        # (the words _do_action guards: RISKY in the label or the command, COMMIT / CREATE in the label)
+        if RISKY.search(label) or RISKY.search(result.get("command", "")) or COMMIT.search(label) or CREATE.search(label):
+            self.say(f"  [recover] pop-under: {n} new page(s) closed; \"{label[:50]}\" commits or creates, not clicked again")
+            raise ClickTakenByPopUnder(f'a pop-under took the click on "{label[:50]}" and nothing happened; it commits '
+                                       "or creates something, so it is not pressed again by itself")
+        if self.rt.history:
+            self.rt.history.pop()                           # one action, recorded once
+        self.say(f"  [recover] pop-under: {n} new page(s) closed, clicked again")
+        self.rt.act(self.page, dict(result, press_enter=press_enter, seen=seen))
+        return None
 
     def _watch_click(self, result, on_page):
-        """E41: before a click, listen for new pages and mark whether the click event reaches the element itself.
-        The browser context, or None when that cannot be set up (the click then runs as before)."""
+        """E41: before a click, listen for new pages and mark whether the click event reaches the element itself;
+        E45: and watch what the press changes (_JS_WATCH_PRESS). The browser context, or None when that cannot be set
+        up (the click then runs as before, never repeated)."""
         from extractor import locate
         try:
             loc = locate(self.page, result["element"])
             if not loc.count():
                 return None
-            loc.evaluate("e => { e.__dompilotClicked = false; e.addEventListener('click', () => "
-                         "{ e.__dompilotClicked = true; }, { once: true, capture: true }); }", timeout=1000)
+            loc.evaluate(_JS_WATCH_PRESS, timeout=1000)
             ctx = self.page.context
             ctx.on("page", on_page)
             return ctx
         except Exception:
             return None
 
-    def _pop_under(self, el, url) -> bool:
+    def _pop_under(self, el, url, calls=()) -> str | None:
         """New pages opened by a click are a pop-under when the click event never reached the element (an ad's
         overlay or capture listener ate it), this page did not navigate, the element is still there, and it is not a
         link or form meant to open a new tab (target=_blank). A click that reached its element is never repeated
-        (a Play that also opened an ad would pause again)."""
+        (a Play that also opened an ad would pause again). None = no pop-under; "eaten" = nothing happened (the
+        click may be made again); "changed" (E45) = the press changed the page (a DOM change, a video started or
+        stopped, a fetch / XHR / navigation of this page) - or that is not known - so it acted: no second press.
+        calls: (address, is a navigation) of this page's requests during the click; re-review of E45: a fetch / XHR
+        the watch saw START before the first pointerdown (a prefetch on mouseenter) is no call of the press."""
         from extractor import locate
         if self.page.url != url:
-            return False
+            return None
         try:
             loc = locate(self.page, el)
             if not loc.count():
-                return False
-            got, target = loc.evaluate("e => { const a = e.closest('a[href], area[href], form'); "
-                                       "return [e.__dompilotClicked, a ? (a.getAttribute('target') || '') : '']; }",
-                                       timeout=2000)
+                return None
+            got, target, watch = loc.evaluate(
+                "e => { const a = e.closest('a[href], area[href], form'), p = window.__dompilotPress; "
+                "return [e.__dompilotClicked, a ? (a.getAttribute('target') || '') : '', p ? p.changed() : null]; }",
+                timeout=2000)
         except Exception:
-            return False
+            return None
         # (got is None: not the node marked before the click - it was re-rendered: nothing is known, no second click)
-        return got is False and target.lower() in ("", "_self", "_top", "_parent")
+        if got is not False or target.lower() not in ("", "_self", "_top", "_parent"):
+            return None
+        watch = watch if isinstance(watch, dict) else {}
+        # (the watch sees its own frame's calls; `calls` are the page's: for an element in a frame, none is dropped)
+        early = Counter((watch.get("pre") or []) if not getattr(el, "frame", "") else [])
+        late = []
+        for address, navigation in calls:
+            if not navigation and early[address] > 0:
+                early[address] -= 1                         # (one for one: the same call again after it counts)
+                continue
+            late.append(address)
+        return "eaten" if watch.get("changed") is False and not late else "changed"
 
     def text(self) -> str:
         """Visible page text (plan language `if text`)."""
@@ -498,15 +742,41 @@ class PlaywrightEnv:
         shows now. E39 (review #24, #29, #30): the hidden element is looked up now, in the live page, by label.
         E41 (ti-hovers): several hidden copies, each in its own hover box (3 x "View profile", one per user card):
         near = an anchor text -> the copy whose box holds it ("name: user2", hidden captions too), else the box closest
-        on screen to it; no anchor -> StepFailed naming each box whose hover shows a copy, instead of the first."""
+        on screen to it; no anchor -> StepFailed naming each box whose hover shows a copy, instead of the first.
+        E45 (integration finding 1): the copies are the collector's (its selector and label()), and with an anchor
+        there is no hover by label alone - that showed the FIRST copy, clicked then as "near" any anchor. One copy is
+        hovered only when its box holds the anchor; else nothing is revealed (the line fails to the planner).
+        Re-review of E45 (R3): one copy hidden by opacity / visibility has a tight shown box (.actions, its <td>):
+        its card / row holding the anchor is enough, unless the copy is in another row of a list there, or the anchor
+        is (a "Recently viewed" item beside the only card) - StepFailed then says the hidden copy is not next to the
+        anchor (not "unsure which element")."""
         from extractor import _JS_HOVER
         norm = lambda s: " ".join((s or "").lower().split())        # noqa: E731
         try:
+            self.page.evaluate(_JS_HIDDEN_MARK, text)
             copies = self.page.evaluate(_JS_HOVER_COPIES, [text, near])
         except Exception:
             copies = None
         if copies and copies.get("n", 0) > 1:
             return self._reveal_one_of(text, near, copies)
+        if near:
+            if not copies or copies.get("n") != 1:
+                return False
+            # E45 re-review (R3): the lone copy's card / row holds the anchor, not only its tight shown wrapper - and
+            # the anchor there is not only in list rows without the copy
+            lone = copies.get("lone")
+            if lone != "arow" and (0 in (copies.get("holding") or []) or lone == "ok"):
+                return self._hover_box(text, 0)
+            over = ((copies.get("texts") or [""])[0] or "").strip()
+            where = f' over "{over}"' if over else ""
+            if copies.get("lone") == "row":
+                raise StepFailed(f'the only hidden "{text}" shows on hover{where}, in another row of the list - it is '
+                                 f'not next to "{near}"')
+            if copies.get("lone") == "arow":
+                raise StepFailed(f'the only hidden "{text}" shows on hover{where}, and "{near}" is in a list row '
+                                 f'without it - it is not next to "{near}"')
+            raise StepFailed(f'"{near}" is not on the page, and the only hidden "{text}" shows on hover{where} - it is '
+                             f'not next to "{near}"')
         try:
             hit = self.page.evaluate(_JS_HOVER, text)
             if not hit:
@@ -554,6 +824,13 @@ class PlaywrightEnv:
             self.page.wait_for_timeout(250)
             if own:
                 return bool(self.page.locator(f'[data-dompilot-hh="{k}"]').first.evaluate(_JS_SHOWN, timeout=1000))
+            try:
+                # re-review of E45 (R1): a copy its hover does not show is hidden for good (a mobile-only twin next to
+                # the title) - stamped, so nearest() no longer turns the shown copy down for it
+                self.page.locator(f'[data-dompilot-hh="{k}"]').first.evaluate(
+                    f"(e) => {{ if (!({_JS_SHOWN})(e)) e.setAttribute('data-dompilot-hfix', '1'); }}", timeout=1000)
+            except Exception:
+                pass
             return any(norm(text) == norm(e.label) or (len(norm(text)) > 2 and norm(text) in norm(e.label))
                        for e in self.observe())
         except Exception:
@@ -562,16 +839,65 @@ class PlaywrightEnv:
 
     def nearest(self, anchor: str, candidates):
         """`click X near "<text>"` when the text is not an element (E32): the candidate that shares
-        the deepest DOM ancestor with the visible text (same card / row), then the closest on screen."""
+        the deepest DOM ancestor with the visible text (same card / row), then the closest on screen.
+        E45 re-review (R1): None when a hidden copy of the label sits closer to the text (the anchor's own row hides
+        one): the shown copy is another row's - one left under the mouse by the last click - and the caller hovers
+        the anchor's row (reveal near) instead of taking it; near_note then says so, for the line's failure."""
+        self.near_note = ""
+        frame = self._frame_of(candidates[0] if candidates else None)
         frame_url = candidates[0].frame if candidates else ""
-        frame = next((f for f in self.page.frames if frame_url and f.url == frame_url), self.page.main_frame)
         ids = [m.group(1) for e in candidates if e.frame == frame_url
                for m in [re.search(r'"(\d+)"', e.selector)] if m]
+        hidden = bool(candidates) and self._mark_hidden(frame, candidates[0].label)
         try:
-            hit = frame.evaluate(_JS_NEAREST, [anchor, ids])
+            hit = frame.evaluate(_JS_NEAREST, [anchor, ids, hidden])
         except Exception:
             return None
-        return next((e for e in candidates if hit is not None and e.selector == f'[data-dompilot="{hit}"]'), None)
+        if hit and hit.get("closer"):
+            self.near_note = self._hidden_note(candidates[0].label, anchor)
+        if not hit or hit.get("closer") or hit.get("id") is None:
+            return None
+        return next((e for e in candidates if e.selector == f'[data-dompilot="{hit["id"]}"]'), None)
+
+    @staticmethod
+    def _hidden_note(label: str, anchor: str) -> str:
+        return (f'the "{label[:50]}" shown is in another row, and the one next to "{anchor[:50]}" is hidden (hovering '
+                "its row did not show it)")
+
+    def hidden_copy_closer(self, anchor_el, el) -> bool:
+        """E45 re-review (R1), `click X near <an element>` (the names are links): page order chose el; True when a
+        hidden copy of its label shares a deeper ancestor with the anchor element than el does (the anchor's own
+        row hides its copy - el is in another row, shown because the mouse is still there); near_note says so."""
+        self.near_note = ""
+        if getattr(anchor_el, "frame", "") != getattr(el, "frame", ""):
+            return False
+        ids = [m.group(1) for s in (anchor_el.selector, el.selector) for m in [re.search(r'"(\d+)"', s)] if m]
+        if len(ids) != 2:
+            return False
+        frame = self._frame_of(el)
+        if not self._mark_hidden(frame, el.label):
+            return False
+        try:
+            hit = frame.evaluate(_JS_NEAREST, [{"id": ids[0]}, [ids[1]], True])
+        except Exception:
+            return False
+        if hit and hit.get("closer"):
+            self.near_note = self._hidden_note(el.label, getattr(anchor_el, "label", ""))
+            return True
+        return False
+
+    def _frame_of(self, el):
+        frame_url = getattr(el, "frame", "") if el is not None else ""
+        return next((f for f in self.page.frames if frame_url and f.url == frame_url), self.page.main_frame)
+
+    @staticmethod
+    def _mark_hidden(frame, label: str) -> bool:
+        """Stamp the hidden copies of `label` (_JS_HIDDEN_MARK); True when there is one with exactly that name."""
+        try:
+            marked = frame.evaluate(_JS_HIDDEN_MARK, label)
+        except Exception:
+            return False
+        return bool(marked and marked.get("exact"))
 
     def nearest_element(self, anchor, candidates):
         """`near` an anchor that is an element (E45 re-review): the candidate in the anchor element's own card / row -
