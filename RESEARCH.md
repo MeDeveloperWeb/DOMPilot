@@ -615,6 +615,9 @@ Hypotheses for run 5 (E18):
 - **Diagnosis (e46_public logs):** 26 of the extra failures were "no element shares a word" right after a menu click on YouTube's player: the next decision came > 2 s after the click (more work per read since E45: press watch, page text before each press, shadow and pointer passes), so E41's one-time wait-and-retry (window 2 s) never ran; on animekai every click opens a pop-under, and E45's doubt note sent each correct `done` back to the planner.
 - **Changes:** retry window 5 s (failure path only, one 1 s wait); the pop-under doubt kept only for add / buy / commit / create presses, otherwise a log note. 749 tests.
 - **H48 (public suite, paired with e46_public):** LLM calls/run lower than E46 (sign test p < 0.05) with verified not lower; back to E44's level (~1.6 calls/run, ~148/180).
+- **Result (`e48_public`, final code):** cold **39/45** (1.84 calls/run), warm **39/45** (0.69; **32/45 with 0 calls**), variants **75/90** (1.36); **153/180 verified (85%), 1.31 calls/run**. Where cold and warm both verified (38 tasks): **1.71 -> 0.34 calls, 17.9 -> 10.4 s**. By category, cold verified / warm calls: forms **16/18** / 0.78, shopping 12/13 / **0.15**, video 6/7 / 1.29, YouTube 5/7 / 0.86. One page-load timeout (practicesoftwaretesting.com) counted as a failure.
+- **Paired:** vs E46 verified 141 -> 153 (McNemar p = 0.012), calls 1.71 -> 1.31 (sign test p = 0.0018); vs E44 148 -> 153 (p = 0.30), 1.61 -> 1.31 (p = 0.053); **vs the first public run E38: 112 -> 153 verified (p = 1.3e-8), 2.26 -> 1.31 calls/run (p = 2.8e-7)**, cold 28 -> 39 (p = 0.007).
+- **Conclusion:** H48 supported - the E45 safety fixes now cost nothing on public sites; E48 is the best public result (more verified and fewer calls than E44).
 
 ---
 
