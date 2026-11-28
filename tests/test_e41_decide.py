@@ -56,7 +56,10 @@ def rt(monkeypatch):
 
 # ------------------------------------------------------------------------------------------------ number guard
 
-CALENDAR = page(("button", "Previous Month"), ("button", "Next Month"), ("button", "Choose Wednesday, May 28th, 2025"))
+# a month grid shows its days as a series (several Wednesdays, neighbouring days) under a "May 2025" heading
+CALENDAR = page(("button", "Previous Month"), ("button", "May 2025"), ("button", "Next Month"),
+                ("button", "Choose Wednesday, May 21st, 2025"), ("button", "Choose Tuesday, May 27th, 2025"),
+                ("button", "Choose Wednesday, May 28th, 2025"))
 
 
 def test_a_date_whose_day_differs_is_not_clicked(rt):
@@ -65,7 +68,56 @@ def test_a_date_whose_day_differs_is_not_clicked(rt):
     assert rt.calls                                                   # Laya ran (words are shared)
     assert r["status"] == "defer" and r["mismatch"] is True
     assert "number" in r["reason"] and "28th" in r["reason"]
-    assert r["top_logit"] <= -1000                                    # no element has the 20th: not on the page
+    # no element has the 20th - "May 2025" holds only some of its numbers: not on the page, and the reason does not
+    # send the patch to the heading (re-review of E41)
+    assert r["top_logit"] <= -1000 and "May 2025" not in r["reason"]
+
+
+def test_a_missing_day_is_not_found_because_of_the_month_heading(rt):
+    rt.pick = "Choose Wednesday, May 28th, 2025"
+
+    class Env:
+        url, title = "https://dq.test/date-picker", "Date picker"
+
+        def observe(self):
+            return CALENDAR
+
+        def text(self):
+            return "May 2025 Su Mo Tu We Th Fr Sa 21 27 28"
+
+    it = pl.Interpreter(rt, Env(), planner=None, goal="t", say=lambda *_: None, skills={})
+    assert it._found("Choose Tuesday, May 20th, 2025") is False
+
+
+def test_a_series_sibling_with_part_of_the_numbers_still_fits(rt):
+    # "Season 2 Episode 5": the page lists the season's episodes without the season number
+    els = page(("link", "Episode 4", "/e4"), ("link", "Episode 5", "/e5"), ("link", "Episode 6", "/e6"))
+    rt.pick = "Episode 6"
+    r = rt.decide(None, "click Season 2 Episode 5", els)
+    assert r["status"] == "defer" and r["top_logit"] == 5.0 and '"Episode 5"' in r["reason"]
+
+
+# re-review of E41: numbers that are amounts (prices) or counts are no identity. The program was written on the
+# monthly view; the yearly view shows the same plan cards with other prices (e37_local signup-wizard, verified True)
+PLANS = page(("button", "Monthly"), ("button", "Yearly (save 20%)"),
+             ("button", "Free ₹0 / year 1 project · community support"),
+             ("button", "Pro ₹4,790 / year 10 projects · email support · custom domain"),
+             ("button", "Team ₹12,470 / year unlimited projects · priority support · SSO"))
+
+
+@pytest.mark.parametrize("command, pick, rows", [
+    ("click Pro ₹499 / month 10 projects · email support · custom domain",
+     "Pro ₹4,790 / year 10 projects · email support · custom domain", PLANS),
+    ("click Pro $9.99/mo", "Pro $99/yr", page(("button", "Free $0/mo"), ("button", "Pro $99/yr"))),
+    ("click Basic Rs. 199 per month", "Basic Rs. 249 per month", page(("button", "Basic Rs. 249 per month"))),
+    ("click Cart (2)", "Cart (3)", page(("link", "Cart (3)", "/cart"), ("link", "Orders", "/orders"))),
+    ("click Notifications 5", "Notifications 7", page(("button", "Notifications 7"), ("button", "Home"))),
+])
+def test_changing_prices_and_counts_still_act(rt, command, pick, rows):
+    rt.pick = pick
+    r = rt.decide(None, command, rows)
+    assert r["status"] == "act" and not r["mismatch"], r.get("reason")
+    assert r["top_logit"] == 5.0
 
 
 def test_an_episode_whose_number_differs_is_not_clicked_and_not_found(rt):
@@ -115,6 +167,27 @@ def test_numbers_in_a_typed_value_are_not_checked(rt):
     rt.pick = "Episode number"
     r = rt.decide(None, "type 250 into Episode 1 field", els)
     assert not r.get("mismatch")
+
+
+@pytest.mark.parametrize("a, b, series", [
+    ("130 Episode 130", "131 Episode 131", True),
+    ("2", "3", True),                                                 # pagination
+    ("Order #1234", "Order #1235", True),
+    ("Choose Wednesday, May 21st, 2025", "Choose Tuesday, May 27th, 2025", True),   # a weekday apart
+    ("May 2025", "Choose Wednesday, May 28th, 2025", False),          # a heading: fewer numbers
+    ("Cart (3)", "Notifications 5", False),
+    ("Starter 5 users", "Growth 20 users", False),                    # plan names are no date words
+    ("Pro ₹4,790 / year", "Team ₹12,470 / year", False),              # amounts are no numbers of a series
+    ("Episode 5", "Episode 5", False),                                # the same number: a copy, not a series
+])
+def test_numbered_series(a, b, series):
+    assert runtime.numbered_series(a, b) is series
+
+
+def test_amounts_are_not_identifying_numbers():
+    assert runtime.id_numbers("Pro ₹4,790 / year 10 projects") == {10}
+    assert runtime.id_numbers("$9.99/mo, Rs. 199 per month, 12 EUR, 30 / user, 2 seats") == {2}
+    assert runtime.id_numbers("Choose Tuesday, May 20th, 2025") == {20, 2025}
 
 
 def test_ordinal_suffixes_are_words_of_their_number():

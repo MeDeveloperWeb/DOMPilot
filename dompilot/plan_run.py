@@ -184,7 +184,8 @@ _JS_NEAREST = r"""([anchor, ids]) => {
 
 # E41 (ti-hovers): the hover boxes of hidden copies of one label. Stamps each box data-dompilot-hc=k and its hidden copy
 # data-dompilot-hh=k; texts[k] = the box's text without the copy's own (captions hidden until hover count: "name: user2");
-# pick = with an anchor text: the box holding it as words (the smallest), else the box closest on screen to it.
+# pick = with an anchor text: the box holding it as words (the smallest), else the box closest on screen to it. With an
+# anchor all copies count (up to 500, then capped = true and no closest-box guess); without one the first 20.
 _JS_HOVER_COPIES = r"""([text, near]) => {
   const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
   const t = norm(text), want = norm(near);
@@ -218,13 +219,15 @@ _JS_HOVER_COPIES = r"""([text, near]) => {
     const l = name(el);
     if (l === t) exact.push(el); else if (t.length > 2 && l.includes(t)) part.push(el);
   }
-  const boxes = [], items = [];
+  // re-review of E41: with an anchor every copy is a candidate (cut at 20, "Person 23" hovered a box of the first 20)
+  const boxes = [], items = [], cap = want ? 500 : 20;
+  let capped = false;
   for (const el of (exact.length ? exact : part)) {
     let a = up(el);
     while (a && a !== document.body && !shown(a)) a = up(a);
     if (!a || a === document.body || boxes.includes(a)) continue;
+    if (boxes.length >= cap) { capped = true; break; }
     boxes.push(a); items.push(el);
-    if (boxes.length >= 20) break;
   }
   const flat = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const textOf = (el) => {                               // its text nodes apart ("name: user2" + "View profile")
@@ -241,7 +244,7 @@ _JS_HOVER_COPIES = r"""([text, near]) => {
     const rx = new RegExp('(^|[^\\p{L}\\p{N}])' + esc + '($|[^\\p{L}\\p{N}])', 'u');
     const holding = boxes.map((b, k) => [k, norm(boxText[k])]).filter(([, s]) => rx.test(s));
     if (holding.length) pick = holding.sort((x, y) => x[1].length - y[1].length)[0][0];
-    else {
+    else if (!capped) {                                  // (capped: a box left out may be closer - no guess)
       const rects = [];                                  // where the anchor text is on screen (its own text box)
       for (const n of nodes) {
         if (rects.length >= 20) break;
@@ -262,7 +265,7 @@ _JS_HOVER_COPIES = r"""([text, near]) => {
         } });
     }
   }
-  return { n: boxes.length, texts, pick };
+  return { n: boxes.length, texts, pick, capped };
 }"""
 _JS_SHOWN = """(e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect();
   return s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0' && r.width > 1 && r.height > 1; }"""
@@ -411,6 +414,9 @@ class PlaywrightEnv:
         if near:
             if copies.get("pick") is None:
                 boxes = " / ".join(f'"{t}"' for t in texts[:10] if t) or f"{n} boxes"
+                if copies.get("capped"):                    # too many copies to say which box is closest
+                    raise StepFailed(f'more than {n} hidden elements named "{text}" show on hover and none of the first '
+                                     f'{n} boxes holds "{near}"; they are over: {boxes}')
                 raise StepFailed(f'{n} hidden elements named "{text}" show on hover, but "{near}" is not on the page '
                                  f"near any of them; they are over: {boxes}")
             return self._hover_box(text, copies["pick"])

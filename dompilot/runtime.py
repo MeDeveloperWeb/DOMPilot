@@ -101,6 +101,42 @@ def numbers_fit(want: set, got: set) -> bool:
     return not want or not got or want <= got or got <= want
 
 
+# Re-review of E41: amounts are no identity - a price changes with the billing period ("Pro ₹499 / month" is the card
+# "Pro ₹4,790 / year" on the yearly view). A number with a currency sign or code, or with a price unit after it.
+_NUM = r"\d[\d,]*(?:\.\d+)?"
+_SIGN = r"[₹$€£¥₩₽₺₦฿₫₱]"
+_CODE = r"(?:rs|inr|usd|eur|gbp|aud|cad|jpy|cny|npr)"
+AMOUNT = re.compile(rf"(?:{_SIGN}|\b{_CODE}\.?)\s*{_NUM}"                  # ₹499, $9.99, Rs. 199, INR 499
+                    rf"|{_NUM}\s*(?:{_SIGN}|{_CODE}\b)"                     # 499 ₹, 10 EUR
+                    rf"|{_NUM}\s*(?:/|\bper\b|\ba\b)\s*(?:mo|month|yr|year|annum|wk|week|day|hr|hour|night|user|seat"
+                    r"|person)s?\b", re.I)                                  # 499 / month, 9 per user
+# the words a date grid's days differ in besides their numbers ("Choose Wednesday, May 21st" / "Choose Tuesday, May 27th")
+DATE_WORDS = {"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue", "tues", "wed",
+              "thu", "thur", "thurs", "fri", "sat", "sun", "january", "february", "march", "april", "may", "june",
+              "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "jun",
+              "jul", "aug", "sep", "sept", "oct", "nov", "dec"}
+
+
+def id_numbers(text: str) -> set:
+    """The numbers that can name an element (numbers() without amounts: prices, per-month rates)."""
+    return numbers(AMOUNT.sub(" ", text))
+
+
+def _series_shape(text: str):
+    t = AMOUNT.sub(" ", text)
+    return {w for w in words(t) if not w.isdigit()}, len(re.findall(r"\d+(?:[.,]\d+)*", t)), numbers(t)
+
+
+def numbered_series(a: str, b: str) -> bool:
+    """Re-review of E41: two labels of one numbered series - the same words apart from their numbers (or, in a date
+    grid, a weekday / month name), as many numbers, other numbers: "Episode 130" / "Episode 131", "2" / "3", "Order
+    #1234" / "Order #1235", "Choose Wednesday, May 21st, 2025" / "Choose Tuesday, May 27th, 2025". Not series: "May
+    2025" / a day of May (fewer numbers), "Cart (3)" / "Notifications 5", "Starter 5 users" / "Growth 20 users"."""
+    wa, ca, na = _series_shape(a)
+    wb, cb, nb = _series_shape(b)
+    return bool(ca and ca == cb and na != nb and (wa == wb or (wa & wb and (wa ^ wb) <= DATE_WORDS)))
+
+
 def _flat(s: str) -> str:
     return " ".join(s.split()).casefold()
 
@@ -179,6 +215,13 @@ WAIT_REASONS = [
 
 def _timed_out(e: Exception) -> bool:
     return "Timeout" in type(e).__name__
+
+
+def _done_already(e: Exception) -> bool:
+    """Re-review of E41: Playwright clicked and then ran out of time waiting for the navigation the click started
+    (a slow 204 reply, a file download: it never commits). The click happened - it must never be done again."""
+    msg = str(e)
+    return "action done" in msg or "waiting for scheduled navigations" in msg
 
 
 def explain(e: Exception, el) -> Exception:
@@ -490,15 +533,24 @@ class Runtime:
         # "May 20th" clicked "May 28th" at 0.91, "Episode 250" clicked "130 Episode 130" at 0.70. A click's numbers
         # must fit the label's (numbers_fit), else defer. With no element of those numbers on the page the score says
         # "not on the page" (as the no-overlap skip does), so `if found`, `next` and `near` read it as absent.
-        want = numbers(rest) if hint == "CLICK" and not no_word else set()
-        bad_number = bool(want and not numbers_fit(want, numbers(el.label)))
+        # Re-review: only where the number tells copies apart - the label is one of a numbered series on the page
+        # (numbered_series: other days, episodes, pages); amounts never count (id_numbers). A price or a count that
+        # changed ("Pro ₹499 / month" -> "Pro ₹4,790 / year", "Cart (2)" -> "Cart (3)") is still the same element.
+        want = id_numbers(rest) if hint == "CLICK" and not no_word else set()
+        bad_number = bool(want and not numbers_fit(want, id_numbers(el.label))
+                          and any(e is not el and numbered_series(el.label, e.label) for e in elements))
         result["mismatch"] = no_word or bad_number
         if no_word:
             result["status"] = "defer"
             result["reason"] = f'Laya picked "{el.label[:40]}", which shares no word with the command'
         elif bad_number:
             result["status"] = "defer"
-            fit = [e for e in elements if asked & words(e.label) and numbers(e.label) and numbers_fit(want, numbers(e.label))]
+            # the elements that do have the number: all of the command's numbers ("May 2025" holds only some of
+            # "May 20th, 2025" - a heading, not the day), or fewer for a copy of the picked series ("Season 2 Episode
+            # 5" is the season's "Episode 5")
+            fit = [e for e in elements if asked & words(e.label) and id_numbers(e.label)
+                   and (want <= id_numbers(e.label)
+                        or (numbered_series(el.label, e.label) and numbers_fit(want, id_numbers(e.label))))]
             if fit:
                 shown = ", ".join(f'"{e.label[:50]}"' for e in fit[:3])
                 result["reason"] = f'Laya picked "{el.label[:40]}", whose number differs from the command (the page has {shown})'
@@ -575,6 +627,10 @@ class Runtime:
         try:
             loc.click(timeout=timeout)
         except Exception as e:
+            if _done_already(e):
+                # re-review of E41: clicked, only its navigation is still pending (a slow 204 or download reply) -
+                # done; the settle after the action waits for that navigation, a retry would press it twice
+                return
             # E36: an ad overlay or an open dropdown covers the element (demoqa ads, YouTube suggestions)
             # and Playwright will not click through it -> click it once like the extension does (actInPage:
             # the events of a real click at the element's centre), instead of failing into an LLM patch.
@@ -609,8 +665,9 @@ class Runtime:
         return loc if _present(loc) else None
 
     def _click(self, page, el, loc, seen, failed=None) -> None:
-        """E41: a click that times out (or whose element is already gone: `failed`) is tried once more on the same
-        copy read again (3 s); what still fails raises the reason Playwright waited for (explain)."""
+        """E41: a click that times out before Playwright could do it (or whose element is already gone: `failed`) is
+        tried once more on the same copy read again (3 s); what still fails raises the reason Playwright waited for
+        (explain). A click done whose navigation is slow is done (_press: never a second press)."""
         if failed is None:
             try:
                 self._press(loc, 5000)

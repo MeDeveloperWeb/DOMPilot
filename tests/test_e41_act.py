@@ -13,7 +13,9 @@ no model.
     .venv\Scripts\python -m pytest tests\test_e41_act.py -q
 """
 import sys
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -161,6 +163,64 @@ def test_a_disabled_button_says_why_after_one_retry(page):
     assert 7.5 < time.perf_counter() - t0 < 11                     # 5 s, a fresh read, then 3 s
 
 
+class SlowPost(BaseHTTPRequestHandler):
+    """/export?reply=204|file: a form page; its POST answers after 6 s (longer than the click's 5 s) with 204 No
+    Content or a CSV download - a navigation that never commits, so the old page stays."""
+    posts = []
+
+    def do_GET(self):
+        body = (b"<html><body><form method='post' action='/export?reply=" + self.path.split("=")[-1].encode()
+                + b"'><button>Export report</button></form></body></html>")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        self.posts.append(self.path)
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        time.sleep(6)
+        try:
+            if self.path.endswith("204"):
+                self.send_response(204)
+                self.end_headers()
+                return
+            body = b"id,total\n1,499\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv")
+            self.send_header("Content-Disposition", "attachment; filename=report.csv")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            pass
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture(scope="module")
+def slow_site():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), SlowPost)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+
+
+@pytest.mark.parametrize("reply", ["204", "file"])
+def test_a_click_done_whose_navigation_never_commits_is_not_pressed_again(page, slow_site, reply):
+    # re-review of E41: Playwright clicked, then timed out waiting for the navigation it started ("click action
+    # done", "waiting for scheduled navigations to finish"); the old page is still there and a retry pressed
+    # Export a second time. A click Playwright did is done: no retry, recorded once
+    SlowPost.posts.clear()
+    page.goto(f"{slow_site}/form?reply={reply}")
+    rt = act(page, "Export report")
+    time.sleep(0.3)
+    assert SlowPost.posts == [f"/export?reply={reply}"]
+    assert rt.history == ["[button] Export report -> CLICK"]
+
+
 def test_a_button_hidden_since_the_read_says_not_visible(page):
     page.set_content("<html><body><button id='b'>Skip ad</button><button>Other</button></body></html>")
     rt = bare_rt()
@@ -261,6 +321,17 @@ def test_reveal_near_text_outside_the_boxes_takes_the_closest_box(page):
     env = PlaywrightEnv(page, rt=None)
     assert env.reveal("Message", near="Bob") is True
     assert [e.href for e in env.observe() if e.label == "Message"] == ["https://c.test/u/bob"]
+
+
+def test_reveal_near_finds_the_anchor_past_the_first_20_boxes(page):
+    # re-review of E41: the copies were cut at 20 before the anchor was looked for, so "Person 23" hovered the
+    # on-screen closest of the first 20 boxes (Person 20) and the next click would have messaged the wrong person
+    rows = "".join(f'<div class="row"><h4>Person {i}</h4><div class="box"><div class="menu">'
+                   f'<a href="https://c.test/u/{i}">Message</a></div></div></div>' for i in range(1, 26))
+    page.set_content(CARDS.split("<body>")[0] + f"<body>{rows}</body></html>")
+    env = PlaywrightEnv(page, rt=None)
+    assert env.reveal("Message", near="Person 23") is True
+    assert [e.href for e in env.observe() if e.label == "Message"] == ["https://c.test/u/23"]
 
 
 def test_reveal_of_copies_that_never_show_is_no_error(page):
