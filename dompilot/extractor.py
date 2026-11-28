@@ -16,7 +16,7 @@ Usage:
 import argparse
 import json
 import sys
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright, Page
@@ -34,6 +34,11 @@ class Element:
     frame: str = "" # URL of the frame it lives in ("" = the page itself); players are iframes (E31)
     dialog: bool = False  # inside an open dialog / modal (E37: a guessed `if found` must not skip past it)
     modal: bool = False   # inside a MODAL dialog: aria-modal, alertdialog, <dialog> by showModal() (E39: blocks the page)
+    # E41 (public suite) - the shared element contract; code that reads them uses getattr(e, "chrome", False) etc.
+    chrome: bool = False  # inside page chrome: a nav, banner or footer (YouTube's sidebar "Shorts" is not the channel tab)
+    state: str = ""       # comma-separated, read live: "checked" / "unchecked" / "mixed", "selected", "disabled",
+                          # "expanded" / "collapsed" (a ticked box looked like an unticked one)
+    options: list = field(default_factory=list)   # a <select>'s option texts (max 300, each <= 80 chars); [] otherwise
 
 
 # JavaScript that runs INSIDE the page. It walks the DOM, keeps only visible
@@ -66,7 +71,8 @@ def extract(page: Page) -> list[Element]:
             continue
     return [Element(index=i, role=r["role"], label=r["label"], selector=r["selector"], href=r.get("href", ""),
                     path=r.get("path", ""), frame=url, dialog=bool(r.get("dialog", False)),
-                    modal=bool(r.get("modal", False)))
+                    modal=bool(r.get("modal", False)), chrome=bool(r.get("chrome", False)),
+                    state=str(r.get("state") or ""), options=list(r.get("options") or []))
             for i, (r, url) in enumerate(raw)]
 
 
