@@ -40,5 +40,4 @@ Reads every visible frame (video players are often another site's iframe) and wa
 controls hide while playing (script-made mouse moves); clicks send the events of a real click
 (pointer/mouse down-up, then a positioned click). Presses Enter only for the plan language's `search`
 (synthetic key event + form submit);
-elements with no text at all are invisible to it; menus that open only on hover (other than video
-controls) are unreachable; some sites ignore script-made clicks or check `isTrusted`.
+Reads open shadow roots (web components), dialogs (modal flag), element state (checked / selected / expanded) and clickable JS-only elements (cursor:pointer). Menus that open only on CSS hover are reachable from Playwright runs (MCP / plan_run) but not from the extension (a script cannot trigger CSS :hover); some sites ignore script-made clicks or check `isTrusted`.
