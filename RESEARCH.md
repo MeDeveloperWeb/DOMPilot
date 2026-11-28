@@ -74,6 +74,9 @@ Splits: **val** = 123 of our train tasks held out by hash (same websites as trai
 | H28 | Fine-tuned on our data, Laya is not significantly worse than v1 on step commands | pending (Kaggle) | — |
 | H33/H37/H40 | Site memory + fixes: repeats need ~0 planner calls, success up | **Supported (localhost, E40 vs baseline): verified 91 -> 124/140 (p = 1e-7), calls 2.41 -> 1.51 (p = 2e-6); repeats 2.10 -> 0.14 calls, 14.7 -> 4.8 s** | E33, E37, E40 |
 | H38-public | Public sites: warm <= 0.5 calls where cold succeeded | **Supported (0.43); cold 28/45 (target 30) on pre-E39 code** | E38 |
+| H44 | Page-reading fixes (E41/E42): public cold >= 33/45, forms cold >= 10/18, warm <= 0.3 calls | **Mostly supported: cold 38/45, forms 14/18; warm 0.55 ✗** | E44 |
+| H46 | Integration fixes (E45) cost nothing: 16/16, localhost >= E40, public >= E44 | **16/16 ✓, localhost 128/140 ✓; public 141/180 at 1.71 calls ✗ (cost found -> E48)** | E46 |
+| H48 | Settle window + narrower pop-under doubt win the E45 cost back on public sites | **Supported: 153/180 verified (p = 0.012 vs E46), 1.31 calls/run (p = 0.002); localhost 129/140** | E48 |
 | H32 | Through the MCP, tests get the right verdict (pass = expect_text) and the first reply arrives in time | **Supported: 5/5 verdicts; first reply after 81 s load** (3 DOMPilot bugs found + fixed on the way) | E32 |
 | H31 | Reading frames + waking video players solves "set Thai captions" with ≤ 2 LLM calls; 16 tasks unchanged | **Partly: 10/11 verified (was impossible); extension median 1 call, Playwright harness median 3** · 16 tasks 15/16 (miss = YouTube variance: same with wake off, A/B 3/4 vs 3/4) | E31 |
 | H12 | On real planner commands: (a) DOMPilot follows the planner ≥ 80%; (b) ≥ 10-point drop vs synthetic; (c) shortlist keeps ≥ 90% | **(a) 0.908 ✓ (b) ✓ but the drop is the planner's path choice, not DOMPilot (c) 0.983 ✓** | E12 |
@@ -618,6 +621,8 @@ Hypotheses for run 5 (E18):
 - **Result (`e48_public`, final code):** cold **39/45** (1.84 calls/run), warm **39/45** (0.69; **32/45 with 0 calls**), variants **75/90** (1.36); **153/180 verified (85%), 1.31 calls/run**. Where cold and warm both verified (38 tasks): **1.71 -> 0.34 calls, 17.9 -> 10.4 s**. By category, cold verified / warm calls: forms **16/18** / 0.78, shopping 12/13 / **0.15**, video 6/7 / 1.29, YouTube 5/7 / 0.86. One page-load timeout (practicesoftwaretesting.com) counted as a failure.
 - **Paired:** vs E46 verified 141 -> 153 (McNemar p = 0.012), calls 1.71 -> 1.31 (sign test p = 0.0018); vs E44 148 -> 153 (p = 0.30), 1.61 -> 1.31 (p = 0.053); **vs the first public run E38: 112 -> 153 verified (p = 1.3e-8), 2.26 -> 1.31 calls/run (p = 2.8e-7)**, cold 28 -> 39 (p = 0.007).
 - **Conclusion:** H48 supported - the E45 safety fixes now cost nothing on public sites; E48 is the best public result (more verified and fewer calls than E44).
+- **Localhost check (`e48_local`, final code, paired with e46_local):** **129/140 verified** (best so far; cold 31/35, warm 32/35, variants 66/70), 1.66 calls/run (E46 1.53; sign test p = 0.16, not significant); repeats where cold worked: 2.43 -> 0.23 calls, 19.9 -> 5.0 s. The rise is in **cold** runs (2.11 -> 2.57, p = 0.12): in the 14 cold runs with more calls the failed lines are the planner's wording of a fresh program ("Load more products", "State" next to "PIN code", a date typed into a disabled picker) - E48's two changes cannot add calls here (the settle wait only runs on a line that already failed, 3 times in those runs; localhost apps open no pop-unders). Read as planner sampling variance on cold runs (see threat 8). Paired vs the baseline e33_local_v2: **91 -> 129 verified (p = 4.1e-10), 2.41 -> 1.66 calls/run (p = 0.009)**.
+- **Decision:** E48 is the final code of this run. Remaining failures (7 localhost tasks, 12 public tasks) go to the next round: hover-only controls in the extension, date pickers that need a click instead of typing, YouTube filter panels, pop-under-heavy video sites.
 
 ---
 
@@ -630,19 +635,21 @@ Hypotheses for run 5 (E18):
 5. **Duplicate ties in P1** are broken by the ranker's order (stage-1 information). Whole-page mode uses document order instead.
 6. **Latency:** numbers in E6/E7/E10 were measured with several evaluations running in parallel → not clean. E13 is the clean single-process measurement (live pages, ≤ 197 elements).
 7. **Unwinnable steps:** ~10% of steps can't be won by any text-only model (Cross-Task test: 119 targets removed by Mind2Web's cleaning + 84 bare icons with no text = 9.7%), and in P1 another 5–10% are lost because the ranker left the target out of its top 50 (Cross-Task 5.4%, Cross-Website 10.4%). All counted as failures, as in the official protocol.
+8. **Benchmark runs (Phase 11) are single runs with a sampling planner.** Each condition ran once; the planner (Claude) writes a different program on each cold run, so cold-run calls move by ~0.4/run between identical code versions (E46 vs E48 localhost cold: 2.11 vs 2.57, p = 0.12). Paired tests over 140-180 runs are used, and only differences with p < 0.05 are claimed. The localhost apps and all reference solutions were written by our own agents; the public sites change over time (one page-load timeout in E48) - repeated runs, outside-written tasks and a fixed snapshot of public sites would make the numbers stronger.
 
-## 7. Where we are heading (updated 2026-11-13)
+## 7. Where we are heading (updated 2026-11-28)
 
-What the evidence says now:
-- **DOMPilot v1 is not the bottleneck.** Given a right command it is right ~95% (E12), decides in ~60 ms (E13), and is ~3% of task time (E15/E17). v1.5 (E18) and int8 (E20) did not improve it.
-- **LLM calls are the cost, and page-structure rules removed most of them** (E17 → E19, E21, E22): loop tasks went from 7–14 calls (step loop) to 1. What is left: the planner checking outcomes and real ambiguities.
-- **Verification is the open problem** (E23): guessing confirmation text failed and could repeat real actions → page-text excerpts in reports + a repeated-submit guard.
+What the evidence says now (Phase 11, E33-E48):
+- **Site memory works.** A goal that worked once replays with ~0 planner calls (localhost repeats 0.23 calls / 5.0 s, public 0.34 calls / 10.4 s; cold ~2 calls / ~19 s). Variants of a learned goal are mostly recalled as templates (localhost variants 1.74 calls/run vs cold 2.57).
+- **Success went up, not only cost down:** localhost verified 91 -> 129/140 (p = 4e-10), public 112 -> 153/180 (p = 1e-8). Most of that came from reading pages better (component dropdowns, dialogs, hidden radios, hover menus, shadow DOM) and from false-"done" guards, not from the model.
+- **Adversarial review pays:** each independent review round found real defects in code that passed its unit tests (E39: 30, E45: 13); a benchmark-only check would have missed most of them (they are safety cases the benchmark does not hit).
+- **What is left is first visits.** Cold runs still cost ~2 planner calls, mostly the planner's guessed wording on pages it has not seen.
 
 Next, in order:
-1. ~~E24 final system~~ done: 1.38 LLM calls/task, 4.2× fewer than the step loop, 32/32 verified.
-2. **Report** (Phase 7): the argument of this notebook — hypotheses H1–H24, the tables, threats to validity.
-3. **Extension polish:** test the latest plan language (near, next result, text excerpts, guards) end-to-end in the real extension; a confirm button for irreversible actions instead of stopping.
-4. **Optional / future:** a whole-page model (v2 idea A) only if goal-level grounding becomes the bottleneck again — E18 showed pair-by-pair models cannot assign several values to fields; a long-context model would cost the speed that is DOMPilot's point.
+1. **Kaggle fine-tune of Laya** on our logged data (H28) - the data pipeline now also logs every verified run's actions (E35).
+2. **Cold-run cost:** give the planner the page map before it writes (already for known sites) and teach DOMPilot the remaining widget kinds (date pickers that refuse typing, hover-only controls in the extension).
+3. **Stronger evaluation:** repeat each benchmark condition 3x, add tasks written by someone outside the project.
+4. **Later (Prakash):** E2E record/replay on top of site memory.
 
 ## 8. Sources
 

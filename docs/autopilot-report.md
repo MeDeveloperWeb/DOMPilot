@@ -7,7 +7,7 @@ Goal (Prakash): give DOMPilot a command → ideally **one** planner call, then t
 
 | Capability | Where | Measured |
 |---|---|---|
-| **Site memory (self-learning).** Every verified run is stored as the program that actually worked, generalised to a template (values of the goal become slots). A repeat or a same-shape variant replays with **0 planner calls**; paraphrases ("show me the X category" after "open the Y category") are matched by strict word alignment. Verified element choices skip the model. Page labels seen before are given to the planner on first visits. | `dompilot/memory.py` | localhost repeats **0.14 calls, 4.8 s** (cold: 2.10 calls, 14.7 s) |
+| **Site memory (self-learning).** Every verified run is stored as the program that actually worked, generalised to a template (values of the goal become slots). A repeat or a same-shape variant replays with **0 planner calls**; paraphrases ("show me the X category" after "open the Y category") are matched by strict word alignment. Verified element choices skip the model. Page labels seen before are given to the planner on first visits. | `dompilot/memory.py` | repeats: localhost **0.23 calls, 5.0 s**, public **0.34 calls, 10.4 s** (cold ~2 calls, ~19 s) |
 | **Exact-label fast path / no-overlap skip.** A unique exact label acts without Laya; a click matching no label defers without Laya. | `runtime.py` | 32 of 56 actions on the 16 practice tasks needed no model |
 | **Training data from use.** Every action of a verified run (page, command, element, who chose it) is logged for a later Laya fine-tune. | `memory.log_training` | — |
 | **Hard widgets.** Component-library dropdowns and autocompletes, radio cards, switches, dialogs (modal-aware), shadow DOM, hover-only menus (Playwright), rich-text editors, calendars, sortable headers, tree toggles, JS-only clickable spans, checkbox state + `check` / `uncheck`. | collector + interpreter | forms cold verified **6/18 → 14/18** |
@@ -22,13 +22,13 @@ the page's end state.
 
 | Suite | Before (baseline) | After | Paired test |
 |---|---|---|---|
-| Localhost, 140 runs | 91 verified, 2.41 calls/run | **128 verified, 1.53 calls/run** (E46, final) | McNemar p = 3e-9; sign test p = 9e-6 |
-| Public, 180 runs | 112 verified, 2.26 calls/run | **148 verified, 1.61 calls/run** (E44) | McNemar p = 2e-7; sign test p = 2e-4 |
-| Public cold (first visit) | 28/45 | **38/45** | p = 0.006 |
+| Localhost, 140 runs | 91 verified, 2.41 calls/run | **129 verified, 1.66 calls/run** (E48, final) | McNemar p = 4e-10; sign test p = 0.009 |
+| Public, 180 runs | 112 verified, 2.26 calls/run | **153 verified, 1.31 calls/run** (E48, final) | McNemar p = 1e-8; sign test p = 3e-7 |
+| Public cold (first visit) | 28/45 | **39/45** | p = 0.007 |
 
-Final localhost run (E46, all fixes): **128/140 verified, 1.53 calls/run**; repeats where cold had worked: **0.10 calls, 5.3 s** (cold 2.10 calls, 17.6 s). vs baseline: verified p = 3e-9, calls p = 9e-6. The 16 original practice tasks: 16/16.
+Final localhost run (E48, final code): **129/140 verified, 1.66 calls/run**; repeats where cold had worked: **0.23 calls, 5.0 s** (cold 2.43 calls, 19.9 s). The run before it (E46) gave 128/140 and 1.53 calls/run: cold-run calls vary by ~0.4 between runs because the planner writes a new program each time (RESEARCH threat 8). The 16 original practice tasks: 16/16, 1.5 calls/task.
 
-Final public run (E48): _see RESEARCH.md E48_.
+Final public run (E48, all fixes): **153/180 verified (85%), 1.31 calls/run**; repeats where cold had worked: **0.34 calls, 10.4 s** (cold 1.71 calls, 17.9 s); 32 of 45 repeats needed no planner call. Cold verified by category: forms 16/18, shopping 12/13, video 6/7, YouTube 5/7.
 
 ## How it was built (the "company")
 
@@ -37,7 +37,7 @@ Final public run (E48): _see RESEARCH.md E48_.
 - **Implementers in parallel clones** → **adversarial reviewers** → **fixers**, four rounds (E36, E39, E41, E45).
 - Every change set reviewed by independent skeptics before it counted as done: E39 found 30 real defects in the lead's
   own unit-tested changes, E45 found 13 that only existed when three parallel groups were combined.
-- RESEARCH.md E33–E46: every step with its hypothesis written before the result, the setup, the statistics, the decision.
+- RESEARCH.md E33–E48: every step with its hypothesis written before the result, the setup, the statistics, the decision.
 
 ## Needs you (Prakash)
 
