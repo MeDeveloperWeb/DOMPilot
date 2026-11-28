@@ -739,3 +739,20 @@ def test_pin_code_is_not_a_secret_and_adjacent_slots_split_by_word_count(tmp_pat
     assert m.recall(goal)[0] == prog
     out, _ = m.recall("ship to Pune, Tamil Nadu 600001")
     assert 'select "Tamil Nadu" from "State"' in out and 'type "600001" into "PIN code"' in out
+
+
+def test_check_and_uncheck_targets_are_slots_like_click_targets():
+    # re-review of E41 (P2): the planner writes check / uncheck for checkboxes now; their targets were no slot
+    # positions, so a filter program never became a template (each variant cost a planner call)
+    goal_re, prog_t, kinds = mem.make_template("show only Java courses for Beginner level",
+                                               'check "Java"\ncheck "Beginner"\ndone "ok"')
+    assert kinds == ["text:Java", "text:Beginner"]
+    assert mem.fill_template("show only Python courses for Advanced level", goal_re, prog_t, kinds) == \
+        'check "Python"\ncheck "Advanced"\ndone "ok"'
+    goal_re, prog_t, kinds = mem.make_template("untick the Beginner level filter", 'uncheck "Beginner"')
+    assert kinds == ["text:Beginner"]
+    assert mem.fill_template("untick the Expert level filter", goal_re, prog_t, kinds) == 'uncheck "Expert"'
+    goal_re, prog_t, kinds = mem.make_template("select the row of Karan Malhotra",
+                                               'check "Select row" near "Karan Malhotra"')
+    assert mem.fill_template("select the row of Neha Sharma", goal_re, prog_t, kinds) == \
+        'check "Select row" near "Neha Sharma"'
