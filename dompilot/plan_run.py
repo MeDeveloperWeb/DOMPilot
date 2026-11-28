@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extractor import normalize_url, safe_extract                             # noqa: E402
-from plan_lang import FRESH_S, LANGUAGE, Interpreter                     # noqa: E402
+from plan_lang import FRESH_S, LANGUAGE, Interpreter, StepFailed         # noqa: E402
 from runtime import DEFAULT_CKPT, UA, Runtime                            # noqa: E402
 
 # LANGUAGE (the statements the planner may use) lives in plan_lang, next to the parser
@@ -182,13 +182,103 @@ _JS_NEAREST = r"""([anchor, ids]) => {
 }"""
 
 
+# E41 (ti-hovers): the hover boxes of hidden copies of one label. Stamps each box data-dompilot-hc=k and its hidden copy
+# data-dompilot-hh=k; texts[k] = the box's text without the copy's own (captions hidden until hover count: "name: user2");
+# pick = with an anchor text: the box holding it as words (the smallest), else the box closest on screen to it. With an
+# anchor all copies count (up to 500, then capped = true and no closest-box guess); without one the first 20.
+_JS_HOVER_COPIES = r"""([text, near]) => {
+  const norm = (s) => (s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const t = norm(text), want = norm(near);
+  if (!t) return null;
+  const nodes = [], done = new Set(), roots = [document], stack = document.body ? [document.body] : [];
+  const push = (kids) => { for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]); };
+  while (stack.length) {
+    const n = stack.pop();
+    if (done.has(n)) continue;
+    done.add(n);
+    nodes.push(n);
+    push(n.children);
+    if (n.shadowRoot) { roots.push(n.shadowRoot); push(n.shadowRoot.children); }
+    else if (n.tagName === 'SLOT' && n.assignedElements) push(n.assignedElements());
+  }
+  for (const r of roots)
+    for (const e of r.querySelectorAll('[data-dompilot-hc], [data-dompilot-hh]')) {
+      e.removeAttribute('data-dompilot-hc'); e.removeAttribute('data-dompilot-hh'); }
+  const up = (n) => n.assignedSlot || n.parentElement || (n.parentNode && n.parentNode.host) || null;
+  const shown = (el) => { const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') return false;
+    const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
+  const SEL = 'a[href], button, input, select, textarea, [role="button"], [role="link"], [role="menuitem"], ' +
+              '[role="option"], [role="tab"], [onclick], [tabindex]';
+  const name = (el) => { const img = el.querySelector('img[alt]');
+    return [el.getAttribute('aria-label'), el.textContent, el.getAttribute('title'), el.getAttribute('value'),
+            img && img.getAttribute('alt')].map(norm).find((c) => c) || ''; };
+  const exact = [], part = [];
+  for (const el of nodes) {
+    if (!el.matches(SEL) || shown(el)) continue;
+    const l = name(el);
+    if (l === t) exact.push(el); else if (t.length > 2 && l.includes(t)) part.push(el);
+  }
+  // re-review of E41: with an anchor every copy is a candidate (cut at 20, "Person 23" hovered a box of the first 20)
+  const boxes = [], items = [], cap = want ? 500 : 20;
+  let capped = false;
+  for (const el of (exact.length ? exact : part)) {
+    let a = up(el);
+    while (a && a !== document.body && !shown(a)) a = up(a);
+    if (!a || a === document.body || boxes.includes(a)) continue;
+    if (boxes.length >= cap) { capped = true; break; }
+    boxes.push(a); items.push(el);
+  }
+  const flat = (s) => (s || '').replace(/\s+/g, ' ').trim();
+  const textOf = (el) => {                               // its text nodes apart ("name: user2" + "View profile")
+    const out = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let c = w.nextNode(); c; c = w.nextNode()) if (c.parentElement && !/^(SCRIPT|STYLE)$/.test(c.parentElement.tagName)) out.push(c.textContent);
+    return flat(out.join(' ')); };
+  const boxText = boxes.map((b) => textOf(b));
+  const texts = boxes.map((b, k) => { const own = textOf(items[k]);
+    return flat(own ? boxText[k].replace(own, ' ') : boxText[k]).slice(0, 60); });
+  boxes.forEach((b, k) => { b.setAttribute('data-dompilot-hc', String(k)); items[k].setAttribute('data-dompilot-hh', String(k)); });
+  let pick = null;
+  if (want && boxes.length > 1) {
+    const esc = want.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const rx = new RegExp('(^|[^\\p{L}\\p{N}])' + esc + '($|[^\\p{L}\\p{N}])', 'u');
+    const holding = boxes.map((b, k) => [k, norm(boxText[k])]).filter(([, s]) => rx.test(s));
+    if (holding.length) pick = holding.sort((x, y) => x[1].length - y[1].length)[0][0];
+    else if (!capped) {                                  // (capped: a box left out may be closer - no guess)
+      const rects = [];                                  // where the anchor text is on screen (its own text box)
+      for (const n of nodes) {
+        if (rects.length >= 20) break;
+        for (const c of n.childNodes)
+          if (c.nodeType === 3 && rx.test(norm(c.textContent)) && shown(n)) {
+            const rg = document.createRange(); rg.selectNodeContents(c); rects.push(rg.getBoundingClientRect()); break; }
+      }
+      if (!rects.length)
+        for (const n of nodes.filter((e) => shown(e) && rx.test(norm(e.textContent)))
+                             .sort((a, b) => a.textContent.length - b.textContent.length).slice(0, 5))
+          rects.push(n.getBoundingClientRect());
+      let best = Infinity;
+      boxes.forEach((b, k) => { const r = b.getBoundingClientRect();
+        for (const a of rects) {
+          const dx = Math.max(0, a.left - r.right, r.left - a.right), dy = Math.max(0, a.top - r.bottom, r.top - a.bottom);
+          const d = Math.hypot(dx, dy);
+          if (d < best) { best = d; pick = k; }
+        } });
+    }
+  }
+  return { n: boxes.length, texts, pick, capped };
+}"""
+_JS_SHOWN = """(e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect();
+  return s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0' && r.width > 1 && r.height > 1; }"""
+
+
 class PlaywrightEnv:
     """The browser side for the interpreter: read the page, act, go back."""
 
-    def __init__(self, page, rt, tracer=None):
+    def __init__(self, page, rt, tracer=None, say=None):
         self.page, self.rt = page, rt
         self._cache, self._read_at = None, 0.0
         self.tracer = tracer                                # mcp_server.RunTrace: reads, actions, screenshots
+        self.say = say or (lambda *_: None)                 # the run's log lines (E41: "[recover] ...")
 
     @property
     def url(self):
@@ -212,15 +302,76 @@ class PlaywrightEnv:
         return self._cache
 
     def act(self, result, press_enter=False):
-        self._cache = None
+        # E41: the list the decision was made on goes along, so a re-rendered element is found again as the same copy
+        seen, self._cache = self._cache, None
+        opened = []                                         # pages the click opened (E41: pop-unders)
+
+        def on_page(p):                                     # (a def: Playwright stores a mark on its handlers)
+            opened.append(p)
+        ctx =self._watch_click(result, on_page) if result.get("op") == "CLICK" else None
+        url = self.page.url
         try:
-            self.rt.act(self.page, dict(result, press_enter=press_enter))
+            self.rt.act(self.page, dict(result, press_enter=press_enter, seen=seen))
+            if ctx is not None and opened and self._pop_under(result["element"], url):
+                # E41 (ak-episode-range): ad-heavy sites open a pop-under on the first click of a JS control and the
+                # click never reaches the page ("range next" stayed at 1-100) - close it and click once more
+                for p in list(opened):
+                    try:
+                        p.close()
+                    except Exception:
+                        pass
+                if self.rt.history:
+                    self.rt.history.pop()                   # one action, recorded once
+                self.say(f"  [recover] pop-under: {len(opened)} new page(s) closed, clicked again")
+                self.rt.act(self.page, dict(result, press_enter=press_enter, seen=seen))
         except Exception as e:
             if self.tracer:
                 self.tracer.act(self.page, result, press_enter, error=f"{type(e).__name__}: {e}")
             raise
+        finally:
+            if ctx is not None:
+                try:
+                    ctx.remove_listener("page", on_page)
+                except Exception:
+                    pass
         if self.tracer:
             self.tracer.act(self.page, result, press_enter)
+
+    def _watch_click(self, result, on_page):
+        """E41: before a click, listen for new pages and mark whether the click event reaches the element itself.
+        The browser context, or None when that cannot be set up (the click then runs as before)."""
+        from extractor import locate
+        try:
+            loc = locate(self.page, result["element"])
+            if not loc.count():
+                return None
+            loc.evaluate("e => { e.__dompilotClicked = false; e.addEventListener('click', () => "
+                         "{ e.__dompilotClicked = true; }, { once: true, capture: true }); }", timeout=1000)
+            ctx = self.page.context
+            ctx.on("page", on_page)
+            return ctx
+        except Exception:
+            return None
+
+    def _pop_under(self, el, url) -> bool:
+        """New pages opened by a click are a pop-under when the click event never reached the element (an ad's
+        overlay or capture listener ate it), this page did not navigate, the element is still there, and it is not a
+        link or form meant to open a new tab (target=_blank). A click that reached its element is never repeated
+        (a Play that also opened an ad would pause again)."""
+        from extractor import locate
+        if self.page.url != url:
+            return False
+        try:
+            loc = locate(self.page, el)
+            if not loc.count():
+                return False
+            got, target = loc.evaluate("e => { const a = e.closest('a[href], area[href], form'); "
+                                       "return [e.__dompilotClicked, a ? (a.getAttribute('target') || '') : '']; }",
+                                       timeout=2000)
+        except Exception:
+            return False
+        # (got is None: not the node marked before the click - it was re-rendered: nothing is known, no second click)
+        return got is False and target.lower() in ("", "_self", "_top", "_parent")
 
     def text(self) -> str:
         """Visible page text (plan language `if text`)."""
@@ -229,12 +380,21 @@ class PlaywrightEnv:
         except Exception:
             return ""
 
-    def reveal(self, text: str) -> bool:
+    def reveal(self, text: str, near: str = "") -> bool:
         """E38: a hover menu - an element named `text` exists but is hidden until the mouse is over its container
         ("Remove photo" on a profile picture). Hover the container and read the page again. True if the element
-        shows now. E39 (review #24, #29, #30): the hidden element is looked up now, in the live page, by label."""
+        shows now. E39 (review #24, #29, #30): the hidden element is looked up now, in the live page, by label.
+        E41 (ti-hovers): several hidden copies, each in its own hover box (3 x "View profile", one per user card):
+        near = an anchor text -> the copy whose box holds it ("name: user2", hidden captions too), else the box closest
+        on screen to it; no anchor -> StepFailed naming each box whose hover shows a copy, instead of the first."""
         from extractor import _JS_HOVER
         norm = lambda s: " ".join((s or "").lower().split())        # noqa: E731
+        try:
+            copies = self.page.evaluate(_JS_HOVER_COPIES, [text, near])
+        except Exception:
+            copies = None
+        if copies and copies.get("n", 0) > 1:
+            return self._reveal_one_of(text, near, copies)
         try:
             hit = self.page.evaluate(_JS_HOVER, text)
             if not hit:
@@ -245,6 +405,45 @@ class PlaywrightEnv:
             # a hover that shows nothing (an element hidden for good, a menu that opens on click) is no reveal
             want = {norm(hit["label"]), norm(text)}
             return any(w == norm(e.label) or (len(w) > 2 and w in norm(e.label)) for e in self.observe() for w in want)
+        except Exception:
+            self._cache = None
+            return False
+
+    def _reveal_one_of(self, text: str, near: str, copies: dict) -> bool:
+        n, texts = copies["n"], copies["texts"]
+        if near:
+            if copies.get("pick") is None:
+                boxes = " / ".join(f'"{t}"' for t in texts[:10] if t) or f"{n} boxes"
+                if copies.get("capped"):                    # too many copies to say which box is closest
+                    raise StepFailed(f'more than {n} hidden elements named "{text}" show on hover and none of the first '
+                                     f'{n} boxes holds "{near}"; they are over: {boxes}')
+                raise StepFailed(f'{n} hidden elements named "{text}" show on hover, but "{near}" is not on the page '
+                                 f"near any of them; they are over: {boxes}")
+            return self._hover_box(text, copies["pick"])
+        # no anchor: which boxes really show their copy when hovered (a copy hidden for good is no choice)?
+        showing = [k for k in range(min(n, 6)) if self._hover_box(text, k, own=True)]
+        try:
+            self.page.mouse.move(0, 0)                      # hover nothing: no copy stays shown for the next read
+        except Exception:
+            pass
+        if len(showing) <= 1:
+            return bool(showing) and self._hover_box(text, showing[0])
+        boxes = " / ".join(f'"{texts[k]}"' for k in showing if texts[k]) or f"{len(showing)} boxes"
+        raise StepFailed(f'{len(showing)} hidden elements named "{text}" show on hover, each over another box: {boxes}; '
+                         f'write click "{text}" near "<text of the box you mean>"')
+
+    def _hover_box(self, text: str, k: int, own: bool = False) -> bool:
+        """Hover box k of _JS_HOVER_COPIES. own: does its own hidden copy show now; else: does an element named `text`
+        show in a fresh read (as reveal)."""
+        norm = lambda s: " ".join((s or "").lower().split())        # noqa: E731
+        self._cache = None
+        try:
+            self.page.locator(f'[data-dompilot-hc="{k}"]').first.hover(timeout=3000)
+            self.page.wait_for_timeout(250)
+            if own:
+                return bool(self.page.locator(f'[data-dompilot-hh="{k}"]').first.evaluate(_JS_SHOWN, timeout=1000))
+            return any(norm(text) == norm(e.label) or (len(norm(text)) > 2 and norm(text) in norm(e.label))
+                       for e in self.observe())
         except Exception:
             self._cache = None
             return False
@@ -314,7 +513,7 @@ def run_task(url, goal, show=False, program=None, allow_irreversible=False, max_
                 program, recalled = hit
                 how = "same goal" if recalled["goal_norm"] == norm_goal(goal) else "template of: " + recalled["goal"]
                 say(f"  [memory] replaying a program learned on {site.host} ({how})")
-        it = Interpreter(rt, PlaywrightEnv(page, rt, tracer), planner, goal, max_actions=max_actions,
+        it = Interpreter(rt, PlaywrightEnv(page, rt, tracer, say=say), planner, goal, max_actions=max_actions,
                          max_llm=max_llm, allow_irreversible=allow_irreversible, say=say, memory=site)
         result = it.run(program)
         result["verified"] = None

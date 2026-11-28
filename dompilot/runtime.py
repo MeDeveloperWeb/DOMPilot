@@ -73,10 +73,243 @@ def op_of(command: str):
 
 
 STOP_WORDS = {"the", "a", "an", "to", "of", "for", "on", "in", "and", "or", "button", "link", "page", "this", "that", "it"}
+# RESEARCH E41 (dq-date-picker): "20th" is the word "20" - `click "20"` shares a word with "Choose ..., May 20th, 2025"
+ORDINAL = re.compile(r"\b(\d+)(?:st|nd|rd|th)\b")
 
 
 def words(text: str) -> set:
-    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in STOP_WORDS}
+    return {w for w in re.findall(r"[a-z0-9]+", ORDINAL.sub(r"\1", text.lower())) if w not in STOP_WORDS}
+
+
+def numbers(text: str) -> set:
+    """RESEARCH E41: the numbers a label or command names, as numbers ("Episode 250" -> {250}, "May 20th, 2025" ->
+    {20, 2025}, "1,000" -> {1000}, "2.0" == 2, "001-100" -> {1, 100})."""
+    out = set()
+    for tok in re.findall(r"\d+(?:[.,]\d+)*", text):
+        flat = tok.replace(",", "")
+        try:
+            out.add(float(flat))
+        except ValueError:                               # "1.2.3": a version, each part a number
+            out.update(float(p) for p in flat.split(".") if p)
+    return out
+
+
+def numbers_fit(want: set, got: set) -> bool:
+    """A command's numbers fit a label's when one set holds the other ("Episode 5" / "Episode 5 (2009)", "Season 2
+    Episode 5" / "Episode 5"); no numbers on either side says nothing. "May 20th, 2025" / "May 28th, 2025" (20 vs 28)
+    and "Episode 250" / "130 Episode 130" do not fit."""
+    return not want or not got or want <= got or got <= want
+
+
+# Re-review of E41: amounts are no identity - a price changes with the billing period ("Pro ₹499 / month" is the card
+# "Pro ₹4,790 / year" on the yearly view). A number with a currency sign or code, or with a price unit after it.
+_NUM = r"\d[\d,]*(?:\.\d+)?"
+_SIGN = r"[₹$€£¥₩₽₺₦฿₫₱]"
+_CODE = r"(?:rs|inr|usd|eur|gbp|aud|cad|jpy|cny|npr)"
+AMOUNT = re.compile(rf"(?:{_SIGN}|\b{_CODE}\.?)\s*{_NUM}"                  # ₹499, $9.99, Rs. 199, INR 499
+                    rf"|{_NUM}\s*(?:{_SIGN}|{_CODE}\b)"                     # 499 ₹, 10 EUR
+                    rf"|{_NUM}\s*(?:/|\bper\b|\ba\b)\s*(?:mo|month|yr|year|annum|wk|week|day|hr|hour|night|user|seat"
+                    r"|person)s?\b", re.I)                                  # 499 / month, 9 per user
+# the words a date grid's days differ in besides their numbers ("Choose Wednesday, May 21st" / "Choose Tuesday, May 27th")
+DATE_WORDS = {"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue", "tues", "wed",
+              "thu", "thur", "thurs", "fri", "sat", "sun", "january", "february", "march", "april", "may", "june",
+              "july", "august", "september", "october", "november", "december", "jan", "feb", "mar", "apr", "jun",
+              "jul", "aug", "sep", "sept", "oct", "nov", "dec"}
+
+
+def id_numbers(text: str) -> set:
+    """The numbers that can name an element (numbers() without amounts: prices, per-month rates)."""
+    return numbers(AMOUNT.sub(" ", text))
+
+
+def _series_shape(text: str):
+    t = AMOUNT.sub(" ", text)
+    return {w for w in words(t) if not w.isdigit()}, len(re.findall(r"\d+(?:[.,]\d+)*", t)), numbers(t)
+
+
+def numbered_series(a: str, b: str) -> bool:
+    """Re-review of E41: two labels of one numbered series - the same words apart from their numbers (or, in a date
+    grid, a weekday / month name), as many numbers, other numbers: "Episode 130" / "Episode 131", "2" / "3", "Order
+    #1234" / "Order #1235", "Choose Wednesday, May 21st, 2025" / "Choose Tuesday, May 27th, 2025". Not series: "May
+    2025" / a day of May (fewer numbers), "Cart (3)" / "Notifications 5", "Starter 5 users" / "Growth 20 users"."""
+    wa, ca, na = _series_shape(a)
+    wb, cb, nb = _series_shape(b)
+    return bool(ca and ca == cb and na != nb and (wa == wb or (wa & wb and (wa ^ wb) <= DATE_WORDS)))
+
+
+def _flat(s: str) -> str:
+    return " ".join(s.split()).casefold()
+
+
+def typed_kept(typed: str, got: str, kind: str = "text") -> bool:
+    """RESEARCH E41 (uitp-overlapped): does a field that was filled with `typed` hold it (`got`, read back)? Pages
+    format what is typed, so this compares loosely: spaces and case, the letters and digits alone (phone masks
+    "(987) 654-3210", card groups), the same number ("1,000.00", "₹ 1,000", "05"), the same digit groups in another
+    order (a date mask), a completion or prefix around the typed text ("Ind" -> "India", "+91 98765..."), a masked
+    display ("•••• 1234"); a password field (kind "password") only by its length. False = the page dropped or changed
+    the text (cleared it, cut it, kept another value)."""
+    if kind == "password":
+        return len(got) == len(typed)
+    a, b = _flat(typed), _flat(got)
+    if not a:
+        return not b
+    alnum = lambda s: re.sub(r"[\W_]+", "", s)          # noqa: E731
+    ca, cb = alnum(a), alnum(b)
+    if a == b or b.startswith(a) or b.endswith(a) or (ca and (ca == cb or cb.startswith(ca) or cb.endswith(ca))):
+        return True
+    num = lambda s: re.fullmatch(r"\D{0,5}?(-?\d[\d,\s]*(?:\.\d+)?)\D{0,5}", s)  # noqa: E731
+    ma, mb = num(a), num(b)
+    if ma and mb:
+        try:
+            if float(re.sub(r"[,\s]", "", ma.group(1))) == float(re.sub(r"[,\s]", "", mb.group(1))):
+                return True
+        except ValueError:
+            pass
+    ga, gb = re.findall(r"\d+", a), re.findall(r"\d+", b)
+    if len(ga) >= 2 and sorted(map(int, ga)) == sorted(map(int, gb)):
+        return True
+    masked = len(re.findall(r"[•●∙*]", b)) >= 2 and not re.search(r"[•●∙*]", a)
+    return bool(masked and alnum(re.sub(r"[•●∙*]", "", b)) in ca)
+
+
+class ActionFailed(Exception):
+    """RESEARCH E41: the browser could not do the action; str(e) says why in words. plan_lang shows the planner the
+    type's name ("the browser could not do it: NotEnabled"), so each reason Playwright waits for has its own type."""
+
+
+class NotVisible(ActionFailed):
+    """the element stayed hidden (or outside the page's visible area)"""
+
+
+class NotEnabled(ActionFailed):
+    """the element stayed disabled (or not editable)"""
+
+
+class NotStable(ActionFailed):
+    """the element kept moving (an animation)"""
+
+
+class NotAttached(ActionFailed):
+    """the element was removed from the page (re-rendered) and a fresh read has no copy to use instead"""
+
+
+class Covered(ActionFailed):
+    """another element stayed on top of it"""
+
+
+class TextNotKept(ActionFailed):
+    """the field does not hold the typed text after typing (the page cleared, cut or rejected it)"""
+
+
+# Playwright's call log -> the reason it waited (the last one logged wins: it is the state when time ran out)
+WAIT_REASONS = [
+    (re.compile(r"element is not visible|element is outside of the viewport"), NotVisible, "is not visible"),
+    (re.compile(r"element is not enabled|element is disabled"), NotEnabled, "is not enabled (disabled)"),
+    (re.compile(r"element is not editable"), NotEnabled, "is not editable"),
+    (re.compile(r"element is not stable"), NotStable, "is still moving (not stable)"),
+    (re.compile(r"element is not attached|element was detached|not attached to the DOM"), NotAttached,
+     "was removed from the page"),
+    (re.compile(r"intercepts pointer events"), Covered, "is covered by another element"),
+]
+
+
+def _timed_out(e: Exception) -> bool:
+    return "Timeout" in type(e).__name__
+
+
+def _done_already(e: Exception) -> bool:
+    """Re-review of E41: Playwright clicked and then ran out of time waiting for the navigation the click started
+    (a slow 204 reply, a file download: it never commits). The click happened - it must never be done again."""
+    msg = str(e)
+    return "action done" in msg or "waiting for scheduled navigations" in msg
+
+
+def explain(e: Exception, el) -> Exception:
+    """A Playwright timeout as the reason it waited for (ActionFailed subclass, Playwright's first line kept: "Timeout
+    ..."), or e itself when its log names none. A locator that never resolved = the element is gone."""
+    msg = str(e)
+    best = None
+    for rx, cls, why in WAIT_REASONS:
+        hits = list(rx.finditer(msg))
+        if hits and (best is None or hits[-1].start() > best[0]):
+            best = (hits[-1].start(), cls, why)
+    if best is None and _timed_out(e) and "waiting for" in msg and "resolved to" not in msg:
+        best = (0, NotAttached, "is no longer on the page")
+    if best is None:
+        return e
+    _, cls, why = best
+    first = msg.strip().splitlines()[0] if msg.strip() else type(e).__name__
+    return cls(f'{type(e).__name__}: the {el.role} "{el.label[:50]}" {why} - {first[:120]}')
+
+
+# E41 (uitp-overlapped): is the element on top at its centre (elementFromPoint is it or inside it)? If not, centre it
+# - scrollIntoView also scrolls nested scroll boxes - and test again. true / false; a box-less element: true.
+_JS_ON_TOP = """(el) => {
+  const root = el.getRootNode && el.getRootNode().elementFromPoint ? el.getRootNode() : document;
+  const top = () => {
+    const rects = [...el.getClientRects()].filter((r) => r.width >= 1 && r.height >= 1).slice(0, 4);
+    if (!rects.length) return true;
+    return rects.some((r) => {
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false;
+      const t = root.elementFromPoint(x, y);
+      return !!t && (t === el || el.contains(t));
+    });
+  };
+  if (top()) return true;
+  el.scrollIntoView({ block: 'center', inline: 'center' });
+  return top();
+}"""
+# E41: what a filled field holds now - the element Playwright's fill retargets to (a <label>'s control)
+_JS_FIELD = """(el) => {
+  const lab = el.closest && el.closest('label');
+  const t = el.matches('input, textarea, [contenteditable]') || el.isContentEditable ? el : (lab && lab.control) || el;
+  if (t.matches('input, textarea')) return { kind: (t.getAttribute('type') || 'text').toLowerCase(), value: t.value };
+  if (t.isContentEditable) return { kind: 'editable', value: t.innerText };
+  return null;
+}"""
+# E36: the events of a real click at the element's centre (the extension's actInPage)
+_JS_CLICK = """el => { const r = el.getBoundingClientRect();
+  const o = { bubbles: true, cancelable: true, composed: true, view: window, button: 0,
+              clientX: r.x + r.width / 2, clientY: r.y + r.height / 2,
+              pointerType: 'mouse', pointerId: 1, isPrimary: true };
+  el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', o));
+  el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', o));
+  el.dispatchEvent(new MouseEvent('click', o)); }"""
+
+
+def _present(loc) -> bool:
+    try:
+        return loc.count() > 0
+    except Exception:
+        return False
+
+
+def _on_top(loc):
+    """True / False (covered even after centring) / None (could not test)."""
+    try:
+        return loc.evaluate(_JS_ON_TOP, timeout=2000)
+    except Exception:
+        return None
+
+
+def _norm_label(s: str) -> str:
+    return " ".join(s.lower().split())
+
+
+def _kind(e) -> str:
+    """Which copies stand in for each other: text fields, dropdowns, and everything clicked."""
+    return e.role if e.role in ("input", "select") else "other"
+
+
+def page_copy(els, el):
+    """RESEARCH E41 (F11, yt-channel-tab, settings-duplicate): among the same-label copies of `el` (any role of its
+    kind), the one outside the page's chrome (header / nav / footer, the collector's `chrome` flag) when exactly one
+    is - the channel's "Shorts" tab, not the sidebar's "Shorts" link; the player's "Settings", not the masthead's.
+    None when there are no copies, or zero / several page copies."""
+    copies = [e for e in els if _kind(e) == _kind(el) and _norm_label(e.label) == _norm_label(el.label)]
+    main = [e for e in copies if not getattr(e, "chrome", False)]
+    return main[0] if len(copies) > 1 and len(main) == 1 else None
 
 
 def is_laya(ckpt) -> bool:
@@ -233,8 +466,13 @@ class Runtime:
         if not t or t in ("the search box", "search box"):
             return None
         hits = [e for e in elements if norm(e.label) == t and (e.role in roles if roles else e.role != "input")]
-        if not hits or len({e.href or f"#{e.index}" for e in hits}) != 1:
+        if not hits:
             return None
+        if len({e.href or f"#{e.index}" for e in hits}) != 1:
+            # E41 (F11): clicked copies in the page's header / nav / footer and exactly one in the page itself -> that
+            # one (not for fields: `type ... into "Search"` keeps asking which search box)
+            main = [e for e in hits if not getattr(e, "chrome", False)]
+            return (op, main[0]) if op == "CLICK" and len(main) == 1 else None
         return op, hits[0]
 
     def _decide_laya(self, page, command: str, elements, sub) -> dict:
@@ -270,19 +508,56 @@ class Runtime:
                           status="done" if r["op"] == "DONE" else "defer",
                           reason=f"Laya answered {r['op']} (no element to act on)")
             return result
-        el = sub[r["target"]]
+        target = r["target"]
+        el = sub[target]
         op = r["op"]
         value = (value_from(command) or r["select_value"]) if op in ("TYPE", "SELECT") else ""
+        # RESEARCH E41 (F11): same-label copies of any role, exactly one outside the page's header / nav / footer ->
+        # that one; the label is what Laya was sure of (its copies' probabilities add up), the chrome says which copy
+        main = page_copy(sub, el) if op == "CLICK" and _kind(el) == "other" else None
+        if main is not None:
+            target = next(j for j, e in enumerate(sub) if e is main)
+            el = main
         same = [j for j, e in enumerate(sub) if e.role == el.role and e.label.lower() == el.label.lower()]
-        group = [j for j in same if sub[j].href == el.href] if el.href else [r["target"]]
+        if main is not None:
+            same = [target]                                   # the chrome copies are no other choice
+            group = [j for j, e in enumerate(sub) if _kind(e) == _kind(el) and _norm_label(e.label) == _norm_label(el.label)]
+        else:
+            group = [j for j in same if sub[j].href == el.href] if el.href else [target]
         confidence = self.calibrated(min(1.0, sum(probs[j] for j in group)))
         result.update(op=op, value=value, element=el, confidence=round(confidence, 3))
         # RESEARCH E28: Laya is a policy ("advance the goal"), not a finder: after a failed login,
         # "open shopping cart" clicked Login at 0.95. A click command must share a word with the label.
-        result["mismatch"] = bool(hint == "CLICK" and asked and not asked & words(el.label))
-        if result["mismatch"]:
+        no_word = bool(hint == "CLICK" and asked and not asked & words(el.label))
+        # RESEARCH E41 (dq-date-picker, ak-episode-range): numbered near-duplicates share every word but the number -
+        # "May 20th" clicked "May 28th" at 0.91, "Episode 250" clicked "130 Episode 130" at 0.70. A click's numbers
+        # must fit the label's (numbers_fit), else defer. With no element of those numbers on the page the score says
+        # "not on the page" (as the no-overlap skip does), so `if found`, `next` and `near` read it as absent.
+        # Re-review: only where the number tells copies apart - the label is one of a numbered series on the page
+        # (numbered_series: other days, episodes, pages); amounts never count (id_numbers). A price or a count that
+        # changed ("Pro ₹499 / month" -> "Pro ₹4,790 / year", "Cart (2)" -> "Cart (3)") is still the same element.
+        want = id_numbers(rest) if hint == "CLICK" and not no_word else set()
+        bad_number = bool(want and not numbers_fit(want, id_numbers(el.label))
+                          and any(e is not el and numbered_series(el.label, e.label) for e in elements))
+        result["mismatch"] = no_word or bad_number
+        if no_word:
             result["status"] = "defer"
             result["reason"] = f'Laya picked "{el.label[:40]}", which shares no word with the command'
+        elif bad_number:
+            result["status"] = "defer"
+            # the elements that do have the number: all of the command's numbers ("May 2025" holds only some of
+            # "May 20th, 2025" - a heading, not the day), or fewer for a copy of the picked series ("Season 2 Episode
+            # 5" is the season's "Episode 5")
+            fit = [e for e in elements if asked & words(e.label) and id_numbers(e.label)
+                   and (want <= id_numbers(e.label)
+                        or (numbered_series(el.label, e.label) and numbers_fit(want, id_numbers(e.label))))]
+            if fit:
+                shown = ", ".join(f'"{e.label[:50]}"' for e in fit[:3])
+                result["reason"] = f'Laya picked "{el.label[:40]}", whose number differs from the command (the page has {shown})'
+            else:
+                result["top_logit"] = NO_OVERLAP_LOGIT
+                result["reason"] = (f'Laya picked "{el.label[:40]}", whose number differs from the command; no element '
+                                    "on the page has that number")
         elif op in ("TYPE", "SELECT") and not value:
             result["status"], result["reason"] = "defer", f"Laya chose {op} but the command has no value to {op.lower()}"
         elif len(same) - len(group) > 0:
@@ -314,7 +589,8 @@ class Runtime:
         there too. Pages with only <select>s keep the model: there Laya picks the operation itself."""
         if os.environ.get("DOMPILOT_NOOVERLAP", "1") == "0" or not any(e.role != "select" for e in sub):
             return False
-        both = lambda s: {w for w in re.findall(r"[a-z0-9]+", s.lower()) if w not in STOP_WORDS - {"it"}}  # noqa: E731
+        both = lambda s: {w for w in re.findall(r"[a-z0-9]+", ORDINAL.sub(r"\1", s.lower()))  # noqa: E731
+                          if w not in STOP_WORDS - {"it"}}
         asked = both(asked_text)
         return not any(asked & both(e.label) for e in sub)
 
@@ -341,11 +617,126 @@ class Runtime:
         return {"command": command, "op": action["op"], "value": action["value"], "element": element,
                 "status": "act", "chosen_by": "planner"}
 
+    @staticmethod
+    def _press(loc, timeout: int, patient: bool = True) -> None:
+        """One click on loc. patient = the first try: Playwright waits for a cover to go away. A retry (it waited
+        already) script-clicks an element that is still covered at once."""
+        if not patient and _on_top(loc) is False:
+            loc.evaluate(_JS_CLICK, timeout=2000)
+            return
+        try:
+            loc.click(timeout=timeout)
+        except Exception as e:
+            if _done_already(e):
+                # re-review of E41: clicked, only its navigation is still pending (a slow 204 or download reply) -
+                # done; the settle after the action waits for that navigation, a retry would press it twice
+                return
+            # E36: an ad overlay or an open dropdown covers the element (demoqa ads, YouTube suggestions)
+            # and Playwright will not click through it -> click it once like the extension does (actInPage:
+            # the events of a real click at the element's centre), instead of failing into an LLM patch.
+            # E41: not when the element is gone (re-rendered meanwhile) - the caller reads the page again
+            if "intercepts pointer events" not in str(e) or not _present(loc):
+                raise
+            try:                                       # 2 s, not Playwright's 30 s
+                loc.evaluate(_JS_CLICK, timeout=2000)
+            except Exception:
+                raise e from None
+
+    @staticmethod
+    def _find_again(page, el, seen):
+        """RESEARCH E41 (yt-subtitles-language): the element was re-rendered (it lost its stamp) or its click timed
+        out: read the page again and take the same copy - role + label + frame, and its place among the copies in
+        `seen` (the list the decision was made on). None when that is not clear (the copies changed) or it is gone."""
+        key = lambda e: (e.role, _norm_label(e.label), getattr(e, "frame", ""))     # noqa: E731
+        same = [e for e in (seen or []) if key(e) == key(el)]
+        nth = next((n for n, e in enumerate(same) if e.index == el.index), None)
+        try:
+            fresh = extract(page)
+        except Exception:
+            return None
+        copies = [e for e in fresh if key(e) == key(el)]
+        if len(copies) == 1 and len(same) <= 1:
+            pick = copies[0]
+        elif nth is not None and len(copies) == len(same):
+            pick = copies[nth]
+        else:
+            return None
+        loc = locate(page, pick)
+        return loc if _present(loc) else None
+
+    def _click(self, page, el, loc, seen, failed=None) -> None:
+        """E41: a click that times out before Playwright could do it (or whose element is already gone: `failed`) is
+        tried once more on the same copy read again (3 s); what still fails raises the reason Playwright waited for
+        (explain). A click done whose navigation is slow is done (_press: never a second press)."""
+        if failed is None:
+            try:
+                self._press(loc, 5000)
+                return
+            except Exception as e:
+                if not _timed_out(e):
+                    raise
+                failed = e
+        again = self._find_again(page, el, seen)
+        if again is None:
+            why = failed if isinstance(failed, ActionFailed) else explain(failed, el)
+            if why is failed:
+                raise failed
+            raise why from failed
+        try:
+            again.scroll_into_view_if_needed(timeout=3000)
+            self._press(again, 3000, patient=False)
+        except Exception as e:
+            why = explain(e, el) if _timed_out(e) else e
+            if why is e:
+                raise
+            raise why from e
+
+    @staticmethod
+    def _check_typed(loc, el, value: str) -> None:
+        """E41 (uitp-overlapped): read the field back after typing. A page that cleared, cut or rejected the text raises
+        TextNotKept (a StepFailed for the planner) instead of a silent success; typed_kept forgives formatting. A
+        password's text is never shown, only its length."""
+        try:
+            got = loc.evaluate(_JS_FIELD, timeout=2000)
+        except Exception:                              # replaced meanwhile: nothing to compare
+            return
+        if not got:
+            return
+        now = got.get("value") or ""
+        if typed_kept(value, now, got.get("kind", "")):
+            return
+        if got.get("kind") == "password":
+            raise TextNotKept(f"the page did not keep the typed text; the password field holds {len(now)} characters, "
+                              f"not {len(value)}")
+        raise TextNotKept(f'the page did not keep the typed text; the field holds "{" ".join(now.split())[:60]}"')
+
     def act(self, page, result: dict) -> None:
-        """Do the decided action, then wait for the page to settle."""
+        """Do the decided action, then wait for the page to settle.
+        RESEARCH E41: a click's or a typing's element must be on top at its centre, else it is centred first (a field
+        half under another box kept no text: uitp-overlapped); typing is read back (TextNotKept instead of a false
+        "done"); a click whose element is gone or that times out reads the page again and clicks the same copy once
+        more (result["seen"] = the element list of the decision); what still fails raises the reason Playwright waited
+        for as its type (NotVisible / NotEnabled / NotStable / NotAttached / Covered, the text keeps "TimeoutError")."""
         el, op, value = result["element"], result["op"], result["value"]
         loc = locate(page, el)                         # in its frame; wakes a video player (E31)
-        loc.scroll_into_view_if_needed(timeout=5000)
+        failed = None                                  # a click's first try that has failed already (E41)
+        if op == "CLICK" and not _present(loc):        # re-rendered since the read: the stamp is gone
+            failed = NotAttached(f'the {el.role} "{el.label[:50]}" is no longer on the page (re-rendered or removed, '
+                                 "and a fresh read does not say which copy it was)")
+        else:
+            try:
+                loc.scroll_into_view_if_needed(timeout=5000)
+            except Exception as e:
+                if not _timed_out(e):
+                    raise
+                if op != "CLICK":
+                    why = explain(e, el)
+                    if why is e:
+                        raise
+                    raise why from e
+                failed = e                             # (the click's try: hidden, detached, ...)
+            if failed is None and op in ("CLICK", "TYPE"):
+                _on_top(loc)                           # E41: fill has no hit-target check, the page's handlers do
         # RESEARCH E36: note what the action starts in the page itself - a document request (navigation) and
         # fetch/XHR calls - so the settle below waits for those and for nothing that was already running
         main, navs, commits, calls, asked = page.main_frame, [], [], set(), set()
@@ -374,26 +765,16 @@ class Runtime:
             page.on(event, fn)
         try:
             if op == "CLICK":
-                try:
-                    loc.click(timeout=5000)
-                except Exception as e:
-                    # E36: an ad overlay or an open dropdown covers the element (demoqa ads, YouTube suggestions)
-                    # and Playwright will not click through it -> click it once like the extension does (actInPage:
-                    # the events of a real click at the element's centre), instead of failing into an LLM patch
-                    if "intercepts pointer events" not in str(e):
-                        raise
-                    try:                               # 2 s, not Playwright's 30 s: the element may be gone
-                        loc.evaluate("""el => { const r = el.getBoundingClientRect();
-                          const o = { bubbles: true, cancelable: true, composed: true, view: window, button: 0,
-                                      clientX: r.x + r.width / 2, clientY: r.y + r.height / 2,
-                                      pointerType: 'mouse', pointerId: 1, isPrimary: true };
-                          el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new MouseEvent('mousedown', o));
-                          el.dispatchEvent(new PointerEvent('pointerup', o)); el.dispatchEvent(new MouseEvent('mouseup', o));
-                          el.dispatchEvent(new MouseEvent('click', o)); }""", timeout=2000)
-                    except Exception:                  # re-rendered meanwhile (it lost its stamp): the planner
-                        raise e from None              # gets the click's own error, not the fallback's
+                self._click(page, el, loc, result.get("seen"), failed)
             elif op == "TYPE":
-                loc.fill(value, timeout=5000)
+                try:
+                    loc.fill(value, timeout=5000)
+                except Exception as e:
+                    why = explain(e, el) if _timed_out(e) else e
+                    if why is e:
+                        raise
+                    raise why from e
+                self._check_typed(loc, el, value)      # before Enter: a sent search box may empty itself
                 if result.get("press_enter"):          # plan language `search`: type + Enter
                     before = page.url
                     loc.press("Enter", timeout=5000)
