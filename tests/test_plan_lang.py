@@ -690,3 +690,14 @@ def test_click_next_on_a_single_button_presses_it_again():
     res = make(env).run('repeat 5:\n    click next "Add Element"\ndone "added"')
     assert res["status"] == "done" and res["stats"]["llm_calls"] == 0
     assert [a[1] for a in env.actions] == ["Add Element"] * 5
+
+
+def test_a_labelled_select_is_not_named_by_its_placeholder_option():
+    # E47 (e46 admin-invite-user variant): Role's placeholder "Choose a role" made "Role" look option-named, so
+    # select "Support" from "Team" (a custom dropdown) typed into Role
+    opts = ["Choose a role", "Admin", "Editor", "Viewer", "Support"]
+    assert not pl.field_fits("Team", "Role", "SELECT", "Support", opts)
+    assert pl.field_fits("Role", "Role", "SELECT", "Support", opts)
+    years = [str(y) for y in range(1900, 2031)]
+    assert pl.field_fits("Year", "1900 1901 1902 1903 1904 1905 1906 1907 1908 1909 1910 1911 1912 1913 1914 1915",
+                         "SELECT", "2025", years)                                   # the E41 case still fits

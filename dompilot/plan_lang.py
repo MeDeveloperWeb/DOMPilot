@@ -2182,7 +2182,9 @@ def _named_by_options(label: str, options: list[str]) -> bool:
     "January ... November Dec"): every word of the label is an option word (the last may be cut short)."""
     words = {w for o in options for w in re.findall(r"[^\W_]+", o.lower())}
     lw = re.findall(r"[^\W_]+", label.lower())
-    return bool(lw) and all(w in words for w in lw[:-1]) and any(w.startswith(lw[-1]) for w in words)
+    # E47 (e46 admin-invite-user): a real one-word label ("Role") whose placeholder option says "Choose a role" is NOT
+    # named by its options - `select "Support" from "Team"` landed on Role. Option-text names are long (cut at 80).
+    return len(lw) >= 3 and all(w in words for w in lw[:-1]) and any(w.startswith(lw[-1]) for w in words)
 
 
 def field_fits(field: str, label: str, op: str = "TYPE", value: str = "", options=None) -> bool:
