@@ -308,6 +308,10 @@ globalThis.__dompilotCollect = async (start = 0, hover = null) => {      // asyn
       () => (tag === 'SELECT' ? selectCode(el) : ''),
       () => parentLabel(el),
       () => (box ? textAfter(el) : ''),
+      // re-review: an unlabeled <select> keeps its option text before the text in front of it ("Standard Express",
+      // not the heading "Shipping method"): plan_lang's field_fits takes "a <select> whose label lists the option"
+      // (`select "Express" from "Delivery"`), and P2's options rule reads an option-text label as "no label of its own"
+      () => (tag === 'SELECT' ? clean(el.innerText) : ''),
       () => textBefore(el),
       () => {                                               // TinyMCE's iframe title ("Rich Text Area")
         try { return host && el === document.body && window.frameElement ? clean(window.frameElement.title) : ''; }
@@ -562,7 +566,14 @@ globalThis.__dompilotCollect = async (start = 0, hover = null) => {      // asyn
       const r = n.getBoundingClientRect();
       if (r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9) return backdropAt(cx, cy) ? n : null;
       const z = parseInt(s.zIndex, 10);
-      return z >= 1 && r.width >= 120 && r.height >= 60 && r.width * r.height <= innerWidth * innerHeight * 0.7 ? n : null;
+      if (!(z >= 1 && r.width >= 120 && r.height >= 60 && r.width * r.height <= innerWidth * innerHeight * 0.7)) return null;
+      // re-review: a panel docked to the viewport's side (a split-view map, a fixed detail pane) reaches the middle
+      // too, and as a modal it took the page's clicks (`click "Share"` -> "Share map"). A popup is a box centred
+      // across the page, not spanning it top to bottom or side to side - or it has a see-through backdrop (a drawer).
+      const E = 2;
+      const centred = Math.abs((r.left + r.right) / 2 - cx) <= innerWidth * 0.1;
+      const spans = (r.top <= E && r.bottom >= innerHeight - E) || (r.left <= E && r.right >= innerWidth - E);
+      return (centred && !spans) || backdropAt(cx, cy) ? n : null;
     }
     return null;
   }
@@ -666,11 +677,17 @@ globalThis.__dompilotCollect = async (start = 0, hover = null) => {      // asyn
   // tabindex or onclick; only its pointer cursor shows it can be clicked. Bounded for big pages (YouTube): nothing
   // inside an element already listed (no style lookup for it), the outermost pointer element only (the cursor is
   // inherited), visible, a short text (<= 40 characters), no real control inside, at most POINTER_CAP per read.
-  const POINTER_CAP = 50;
+  // Re-review: bounded in work too. A control is reached through its words: only an element with text of its own is
+  // looked up (a card or wrapper costs nothing), and when its cursor is the pointer, its outermost pointer ancestor is
+  // the candidate (<div class="tab"><span>Dub</span></div> -> the div), judged once. At most POINTER_LOOKUPS cursor
+  // lookups per read (headless Chromium, 8000 short cards: a read took 66 ms without the pass, 131 ms with it - 28,000
+  // lookups for 7000 cards; now 69 ms, 2000 lookups).
+  const POINTER_CAP = 50, POINTER_LOOKUPS = 2000;
   const POINTER_SKIP = /^(HTML|HEAD|BODY|SCRIPT|STYLE|NOSCRIPT|TEMPLATE|LINK|META|BR|HR|IMG|PICTURE|SOURCE|VIDEO|AUDIO|CANVAS|IFRAME|OPTION|OPTGROUP|SLOT)$/;
   const cursors = new Map();
+  let lookups = 0;
   const cursorOf = (n) => {
-    if (!cursors.has(n)) cursors.set(n, getComputedStyle(n).cursor);
+    if (!cursors.has(n)) { lookups++; cursors.set(n, getComputedStyle(n).cursor); }
     return cursors.get(n);
   };
   const listedAbove = new Map();                 // element -> an ancestor of it is listed (pre-order: final)
@@ -681,20 +698,31 @@ globalThis.__dompilotCollect = async (start = 0, hover = null) => {      // asyn
     if (!listedAbove.has(p)) listedAbove.set(p, insideListed(p));
     return listedAbove.get(p);
   }
+  function ownText(el) {
+    for (let c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && /\S/.test(c.data)) return true;
+    return false;
+  }
+  const judged = new Set();                      // pointer candidates already looked at
+  // the pointer control `el`'s words belong to, or null
   function pointerItem(el) {
-    if (el instanceof SVGElement || POINTER_SKIP.test(el.tagName) || insideListed(el)) return false;
-    if (el.childElementCount > 10) return false;
-    const raw = el.textContent;
-    if (!raw || raw.length > 400) return false;
+    if (lookups >= POINTER_LOOKUPS && !cursors.has(el)) return null;         // the budget is spent: no work at all
+    if (el instanceof SVGElement || POINTER_SKIP.test(el.tagName) || !ownText(el) || insideListed(el)) return null;
+    if (cursorOf(el) !== 'pointer') return null;
+    let c = el;
+    for (let p = up(c); p && cursorOf(p) === 'pointer'; p = up(p)) c = p;   // inherited: the outermost is the control
+    if (judged.has(c)) return null;
+    judged.add(c);
+    if (c instanceof SVGElement || POINTER_SKIP.test(c.tagName) || c.matches(SELECTOR) || extra(c)) return null;
+    for (let a = c; a; a = up(a)) if (seen.has(a)) return null;            // listed itself or inside a listed one
+    if (c.childElementCount > 10) return null;
+    const raw = c.textContent;
+    if (!raw || raw.length > 400) return null;
     const t0 = raw.trim();
-    if (!t0 || t0.length > 120) return false;
-    const p = up(el);
-    if (p && cursorOf(p) === 'pointer') return false;          // inherited: its pointer parent is the control
-    if (cursorOf(el) !== 'pointer') return false;
-    if (el.tagName === 'LABEL' && el.control) return false;    // clicking it ticks its input, listed already
-    if (el.querySelector(SELECTOR) || !visible(el)) return false;
-    const t = clean(el.innerText);
-    return t.length > 0 && t.length <= 40;
+    if (!t0 || t0.length > 120) return null;
+    if (c.tagName === 'LABEL' && c.control) return null;      // clicking it ticks its input, listed already
+    if (c.querySelector(SELECTOR) || !visible(c)) return null;
+    const t = clean(c.innerText);
+    return t.length > 0 && t.length <= 40 ? c : null;
   }
 
   // E41 (dq-checkbox-tree): rc-tree's expand toggle is a bare <span class="rc-tree-switcher"> (pointer cursor, no
@@ -729,32 +757,31 @@ globalThis.__dompilotCollect = async (start = 0, hover = null) => {      // asyn
     return false;
   }
 
-  // E41: a control that navigates by script (the bench shop's category tile <div data-href="/shop/c/bags">) leads
-  // where its data-href says - the same place as the nav link "Bags", so the two are one choice (E34 exact path)
+  // E41: a JS-only control that navigates by script (the bench shop's category tile <div data-href="/shop/c/bags">,
+  // found by the pointer pass) leads where its data-href says - the same place as the nav link "Bags", so the two are
+  // one choice (E34 exact path). Re-review: only for those - a real control's data-href / data-url is often an
+  // endpoint many buttons share (3 x "Remove" data-url="/cart/change"), and one href made the copies "one choice"
+  // (E30: never guess one; `next` walked them as one item). data-url / data-link name endpoints: never read.
   function dataHref(el) {
-    for (const a of ['data-href', 'data-url', 'data-link']) {
-      const raw = (el.getAttribute(a) || '').trim();
-      if (raw && !/^(#|javascript:)/i.test(raw)) {
-        const x = document.createElement('a');
-        x.href = raw;                                         // resolved like a link's href
-        return x.href;
-      }
-    }
-    return '';
+    const raw = (el.getAttribute('data-href') || '').trim();
+    if (!raw || /^(#|javascript:)/i.test(raw)) return '';
+    const x = document.createElement('a');
+    x.href = raw;                                             // resolved like a link's href
+    return x.href;
   }
 
   // clear stamps from an earlier extract on this page, so one stamp = one element
   for (const e of ORDER) if (e.hasAttribute('data-dompilot')) e.removeAttribute('data-dompilot');
   const out = [];
   const seen = new Set();
-  function push(el, target, r, l, state = null) {
+  function push(el, target, r, l, state = null, pointer = false) {
     seen.add(el);
     seen.add(target);
     const id = String(start + out.length);
     target.setAttribute('data-dompilot', id);                // stable handle for later
     const d = dialogOf(target);
-    const item = { role: r, label: l.slice(0, 80), selector: `[data-dompilot="${id}"]`,
-                   href: typeof el.href === 'string' ? el.href : dataHref(el),      // SVG links have an object here
+    const href = typeof el.href === 'string' ? el.href : pointer ? dataHref(el) : '';   // SVG links: an object here
+    const item = { role: r, label: l.slice(0, 80), selector: `[data-dompilot="${id}"]`, href,
                    path: path(target), dialog: d.dialog, modal: d.modal };
     // E41 fields only when not their default (false / "" / []): every key costs Playwright's serializer time on big
     // pages; the readers (extractor.extract, panel.js readPage) fill the defaults
@@ -764,21 +791,37 @@ globalThis.__dompilotCollect = async (start = 0, hover = null) => {      // asyn
     if (el.tagName === 'SELECT') item.options = optionsOf(el);
     out.push(item);
   }
+  // Re-review (pta-table-filter/dropdown): a custom dropdown's container (div role=listbox tabindex=0) and the
+  // aria-expanded toggle inside it got the same name, "Minimum enrollments: Any" twice with no href - an ambiguous pair
+  // (exact_match and Laya defer on such copies). One control: the toggle is listed, the container is not.
+  function hasOwnTrigger(el, l) {
+    const r = el.getAttribute('role');
+    if (!(r === 'listbox' || r === 'combobox' || el.getAttribute('aria-haspopup') === 'listbox')) return false;
+    for (const t of el.querySelectorAll('[aria-expanded], [aria-haspopup]')) {
+      const pop = t.closest(POPUP);
+      if ((pop && pop !== el) || !t.matches(SELECTOR)) continue;       // an option, or inside the list it opens
+      if (visible(t) && label(t) === l) return true;
+    }
+    return false;
+  }
+
   let pointers = 0;
   for (const el of ORDER) {
     if (el.getAttribute('role') === 'treeitem' && treeRow(el)) continue;
-    let pointer = false;
+    let item = el, pointer = false;
     if (!el.matches(SELECTOR) && !extra(el)) {
-      if (pointers >= POINTER_CAP || !pointerItem(el)) continue;
+      item = pointers < POINTER_CAP ? pointerItem(el) : null;
+      if (!item) continue;
       pointer = true;
     }
-    const [target, shown] = targetOf(el);
+    const [target, shown] = targetOf(item);
     if (!shown || seen.has(target)) continue;     // a hidden element costs one visible(), as before E38 (review #30)
-    const r = pointer ? 'button' : role(el);
+    const r = pointer ? 'button' : role(item);
     if (!r) continue;
-    const l = label(el);
+    const l = label(item);
     if (!l) continue;              // unlabeled elements are useless to the model
-    push(el, target, r, l);
+    if (!pointer && hasOwnTrigger(item, l)) continue;
+    push(item, target, r, l, null, pointer);
     if (pointer) pointers++;
   }
   return out;

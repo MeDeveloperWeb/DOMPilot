@@ -682,3 +682,130 @@ def test_server_step_mode_carries_the_contract_fields(monkeypatch):
 
 def test_extension_collector_is_still_the_same_file():
     assert (ROOT / "extension" / "collect.js").read_bytes() == (ROOT / "dompilot" / "collect.js").read_bytes()
+
+
+# --- re-review of P1 ----------------------------------------------------------------------------------------------
+
+# 1. data-href is the href of a JS-only control (a pointer-pass tile), not of a real control. data-url / data-link name
+#    endpoints that many buttons share (the item id is in another attribute): copies stay copies (E30).
+ENDPOINTS = """<html><head><style>.tile{cursor:pointer;display:inline-block;padding:6px}</style></head><body>
+<table><tr><td>Shirt</td><td><button class="rm" data-url="/cart/change" data-line="1">Remove</button></td></tr>
+       <tr><td>Hat</td><td><button class="rm" data-url="/cart/change" data-line="2">Remove</button></td></tr>
+       <tr><td>Socks</td><td><button class="rm" data-url="/cart/change" data-line="3">Remove</button></td></tr></table>
+<div class="card"><a href="/p/a">Alpha mug</a><button data-href="/cart/add" data-id="1">Add to cart</button></div>
+<div class="card"><a href="/p/b">Beta mug</a><button data-href="/cart/add" data-id="2">Add to cart</button></div>
+<div class="card"><a href="/p/c">Gamma mug</a><button data-href="/cart/add" data-id="3">Add to cart</button></div>
+<div role="button" tabindex="0" data-href="/cart/clear">Clear cart</div>
+<span class="tile" data-url="/api/like">Like</span><span class="tile" data-link="/api/save">Save</span>
+</body></html>"""
+
+
+def test_data_url_and_data_href_of_real_controls_are_no_href(page):
+    els = read(page, ENDPOINTS)
+    removes = [e for e in els if e.label == "Remove"]
+    adds = [e for e in els if e.label == "Add to cart"]
+    assert len(removes) == 3 and len(adds) == 3
+    assert all(e.href == "" for e in removes + adds)                     # were /cart/change, /cart/add: "one choice"
+    assert by_label(els, "Clear cart").href == ""                        # a listed control: its data-href is not read
+    assert by_label(els, "Like").href == "" and by_label(els, "Save").href == ""   # data-url / data-link: endpoints
+    from runtime import Runtime
+    assert Runtime.exact_match('click "Remove"', els) is None            # 3 copies: never guess one (E30)
+    assert Runtime.exact_match('click "Add to cart"', els) is None
+    import plan_lang as pl
+    assert len({pl.element_key(e, els) for e in adds}) == 3              # `next "Add to cart"` walks all three
+
+
+# 2. F12: a panel docked to the viewport's side (split-view map, detail pane) that reaches the middle is no popup
+SPLIT_VIEW = """<html><body style="margin:0">
+<div style="width:600px;padding:80px 20px"><input placeholder="Search homes"><button>Search</button><button>Share</button>
+  <a href="/h/1">12 Oak Street</a><a href="/h/2">4 Elm Road</a></div>
+<div style="position:fixed;top:60px;right:0;bottom:0;width:50%;z-index:5;background:#ddd">
+  <button>Zoom in</button><button>Zoom out</button><button>Search this area</button><button>Share map</button></div>
+</body></html>"""
+
+LEFT_PANE = """<html><body style="margin:0">
+<div style="position:fixed;top:0;left:0;bottom:0;width:55%;z-index:3;background:#eee;overflow:auto">
+  <button>Show details</button><a href="/item/7">Item 7</a></div>
+<div style="margin-left:60%;padding:40px"><button>Page action</button></div></body></html>"""
+
+DRAWER = """<html><body style="margin:0"><button>Page button</button>
+<div style="position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:40"></div>
+<div style="position:fixed;top:0;right:0;bottom:0;width:60%;z-index:41;background:#fff"><button>Apply filters</button></div>
+</body></html>"""
+
+
+@pytest.mark.parametrize("html", [SPLIT_VIEW, LEFT_PANE])
+def test_side_panels_reaching_the_middle_are_not_dialogs(page, html):
+    els = read(page, html)
+    assert els and all((e.dialog, e.modal) == (False, False) for e in els), [(e.label, e.dialog, e.modal) for e in els]
+
+
+def test_a_side_panel_does_not_take_a_page_click(page):
+    # with the panel read as a modal, plan_lang decided among it first and clicked "Share map" for `click "Share"`
+    sys.path.insert(0, str(ROOT / "tests"))
+    from test_plan_lang import ActEnv
+    from test_plan_lang_e39 import ExactRT, interp
+    els = read(page, SPLIT_VIEW)
+    env = ActEnv({"p": [(e.role, e.label, e.href) for e in els]}, "p",
+                 dialog={e.label for e in els if e.dialog}, modal={e.label for e in els if e.modal})
+    interp(env, rt=ExactRT()).run('click "Share"\ndone "x"')
+    assert env.actions == [("CLICK", "Share", "", False)]
+
+
+def test_a_drawer_over_a_backdrop_is_a_modal_dialog(page):
+    els = read(page, DRAWER)
+    assert (by_label(els, "Apply filters").dialog, by_label(els, "Apply filters").modal) == (True, True)
+    assert by_label(els, "Page button").dialog is False
+
+
+# 3. the cursor:pointer pass is bounded in work, not only in output
+MANY_TEXTS = ("<html><body>" + "".join(
+    f'<div class="card"><span>Title {i}</span><span>By author {i}</span><p>Short blurb {i}</p></div>'
+    for i in range(7000)) + "</body></html>")
+
+
+def test_pointer_pass_on_a_big_text_page_is_bounded(page):
+    page.set_content(MANY_TEXTS)
+    page.evaluate("""() => { const g = window.getComputedStyle; window.__calls = 0;
+                             window.getComputedStyle = function (...a) { window.__calls++; return g.apply(this, a); }; }""")
+    extract(page)
+    assert page.evaluate("window.__calls") <= 2500                       # was 28,001 (one+ per short element)
+
+
+WRAPPED_TABS = ("""<html><head><style>.tab{cursor:pointer;display:inline-block;padding:4px}</style></head><body>"""
+                + "".join(f"<p>Paragraph {i} of the synopsis.</p>" for i in range(500))
+                + """<div class="tabs"><div class="tab" data-id="sub"><i class="ico"></i><span>Soft Sub</span></div>
+<div class="tab" data-id="dub"><span>Dub</span></div></div>
+<script>document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => document.body.dataset.tab = t.dataset.id));
+</script></body></html>""")
+
+
+def test_pointer_controls_whose_text_is_in_a_child_are_found_through_it(page):
+    els = read(page, WRAPPED_TABS)
+    dub = by_label(els, "Dub")
+    assert dub is not None and dub.role == "button" and dub.path.endswith("div.tab")   # the tab, not its <span>
+    assert labels(els).count("Soft Sub") == 1
+    locate(page, dub).click(timeout=3000)
+    assert page.evaluate("document.body.dataset.tab") == "dub"
+
+
+# 4. an unlabeled <select> next to a heading is still named by its options (field_fits: "a <select> whose label lists
+#    the option fits"); its developer's words and a <label> beside it still name it first
+SHIPPING = """<html><body><div class="col"><h5>Shipping method</h5>
+<select class="form-select"><option>Standard</option><option>Express</option></select></div></body></html>"""
+
+
+def test_unlabeled_select_after_a_heading_keeps_its_option_text(page):
+    import plan_lang as pl
+    sel = next(e for e in read(page, SHIPPING) if e.role == "select")
+    assert sel.label == "Standard Express" and sel.options == ["Standard", "Express"]
+    assert pl.field_fits("Delivery", sel.label, "SELECT", "Express")    # was refused: label "Shipping method"
+
+
+# 5. a custom dropdown's container and the toggle inside it are one control: listed once
+def test_listbox_container_and_its_toggle_are_listed_once(page):
+    from runtime import Runtime
+    els = read(page, FILTERS)
+    trig = [e for e in els if e.label == "Minimum enrollments: Any"]
+    assert len(trig) == 1 and trig[0].path.endswith("div.dropdown-button")
+    assert Runtime.exact_match('click "Minimum enrollments: Any"', els)[1] is trig[0]
