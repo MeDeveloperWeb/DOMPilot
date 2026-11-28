@@ -589,6 +589,13 @@ Hypotheses for run 5 (E18):
 - **Merged:** E41 P1 collector (contenteditable editors as inputs, calendar gridcells, richer field names, value is content, JS-click spans via cursor:pointer, sortable headers, tree toggles, element state / options / chrome flags, custom dialogs and overlays, labels for unlabeled checkboxes), P2 interpreter (patch history to the planner, setup-only patch check, `open next result` after `open`, nested `do` patches, reveal for near/next, `check` / `uncheck`, `open` never targets form controls, one wait-and-retry, chrome-aware result lists, state shown to the planner), P3 runtime (hit-test + read-back for typing, number guard, click-timeout retry with a reason, chrome rule for same-label copies, pop-under recovery, hover reveal near an anchor); E42 memory (PIN code not secret, adjacent slots) + F14 (a rejected press re-arms). Each group re-reviewed adversarially; 602 tests.
 - **H44:** public suite cold >= 33/45 verified (E38: 28) with forms cold >= 10/18 (E38: 6); public warm <= 0.3 calls where cold succeeded; localhost no worse than E40 (124/140, 1.51 calls/run).
 
+
+### E45 — Integration review of the merged E41/E42 code (2026-11-28)
+- **Why:** the three E41 groups were reviewed separately; E39 already showed a cross-group test clash (G1 x G2).
+- **Review (16 agents, 2 lenses - cross-group correctness, safety - each finding attacked by a skeptic):** **13 of 14 confirmed** (`research_notes/autopilot/integration_review_e41.json`). Safety-critical: `check "Select row" near "Bob"` ticks the NEXT row when the checkbox column comes first (page-order tie-break prefers the copy after the anchor); hover reveal for `near` names copies differently from the collector (icon-only buttons named by data-testid) and falls back to revealing row 1; every `<nav>` counts as chrome, including in-content pagination; pop-under recovery can repeat a click on widgets that act on pointerdown; the E42 rejected-press rule can be fooled by a ticking number next to a "minimum" message (disabling the double-submit guard); `uncheck` on a tri-state "Select all" selects every row; the E42 "PIN code" exemption also un-masks ATM / card PINs.
+- **Lesson:** parallel groups need an integration review after merging, not only per-group reviews - 13 defects existed only in the combination.
+- **Action:** two fix groups (interpreter; collector + actions + memory), re-reviewed; E44's public run in progress measures the code before these fixes.
+
 ---
 
 ## 6. Threats to validity (things that could make our numbers wrong)
