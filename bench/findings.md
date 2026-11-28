@@ -126,3 +126,13 @@ Each: where it showed up (bench run / task / phase), the mechanism, the fix, sta
   text right before it ("Name: <input>"), short and trimmed; only when no other label exists.
 - **Status:** queued (collect.js is being edited by fix group G3).
 - Also failing in all phases, to analyse after the run: ak-dub, pst-cart-quantity, ws-static-pagination.
+
+## F14 — e40_local: two remaining failures
+- `shop-checkout` warm: "PIN code" (postal) matched the secret regex (`\bpin\b`) -> the program was stored only as a
+  template, and the exact repeat went through it: slots separated by a space only ("Uttar Pradesh 226001") were split
+  lazily ("Uttar" | "Pradesh 226001"). **Fixed (E42):** `pin` not followed by "code" is the only secret PIN; whitespace-
+  adjacent slots are re-split by the original values' word counts.
+- `shop-coupon-recovery` variant: after the real error ("Add items worth Rs 601 more to use FLAT200") the planner raised
+  the quantity and applied FLAT200 again -> "pressed twice" guard (G1 re-arms only when an input VALUE changed). **Fix
+  (queued until P2 merges, plan_lang.py):** another successful action on the page between the two presses (a stepper
+  click) also re-arms.

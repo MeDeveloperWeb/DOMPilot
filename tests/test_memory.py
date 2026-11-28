@@ -726,3 +726,16 @@ def test_not_and_cant_in_typed_searched_or_selected_data_are_data(tmp_path):
     m = _learned(tmp_path / "d", "search for Red Lamp and open it", 'search "Red Lamp"\nopen "Red Lamp"')
     assert m.recall("search for Blue Mug and open it")[0] == 'search "Blue Mug"\nopen "Blue Mug"'
     assert m.recall("search for everything except Red Lamp and open it") is None
+
+
+def test_pin_code_is_not_a_secret_and_adjacent_slots_split_by_word_count(tmp_path):
+    # E42 (bench shop-checkout warm): "PIN code" (postal) was masked as a password PIN, and the template split
+    # "Uttar Pradesh 226001" as "Uttar" | "Pradesh 226001"
+    assert not mem.is_secret_field("PIN code") and not mem.is_secret_field("Enter delivery PIN code")
+    assert mem.is_secret_field("PIN") and mem.is_secret_field("Enter your PIN")
+    goal = "ship to Lucknow, Uttar Pradesh 226001"
+    prog = 'type "Lucknow" into "City"\nselect "Uttar Pradesh" from "State"\ntype "226001" into "PIN code"'
+    m = _learned(tmp_path, goal, prog)
+    assert m.recall(goal)[0] == prog
+    out, _ = m.recall("ship to Pune, Tamil Nadu 600001")
+    assert 'select "Tamil Nadu" from "State"' in out and 'type "600001" into "PIN code"' in out

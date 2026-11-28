@@ -54,7 +54,7 @@ MAX_PROGRAMS, MAX_PAGES, MAX_LABELS, MAX_DECISIONS = 200, 60, 60, 2000
 # password-like field names (E36): what is typed into them is masked and never stored literally. Narrow on purpose:
 # "Token name", "Passenger", "Passport", "Card title", "Coupon code" are normal fields, and scrubbing their values
 # deletes normal learning; CVC, security / verification / 6-digit codes are secrets too
-SECRET = re.compile(r"pass(?:word|code|phrase)|passwd|\bpass\b|\bpwd\b|\bpin\b|\bsecret\b|\bcvv2?\b|\bcvc2?\b|\bcsc\b"
+SECRET = re.compile(r"pass(?:word|code|phrase)|passwd|\bpass\b|\bpwd\b|\bpin\b(?! ?code)|\bsecret\b|\bcvv2?\b|\bcvc2?\b|\bcsc\b"
                     r"|\botp\b|\b2fa\b|\bmfa\b|(?:security|verification|one ?time|auth\w*|access|sms|login|\d ?digit)"
                     r" code|card (?:number|no\b|#)|\b(?:api|private|access|secret) ?key\b"
                     r"|\btoken\b(?! (?:name|label|title|description|note|scope|type|expir))", re.I)
@@ -383,6 +383,27 @@ def make_template(goal: str, program: str, secrets=()) -> tuple[str, str, list[s
     return goal_re, prog, kinds
 
 
+def _orig_words(kind: str) -> int:
+    """Words of a slot's original value (a secret keeps only its shape)."""
+    if kind.startswith("num:"):
+        return 1
+    return max(1, len(kind.split(":", 1)[1].split()))
+
+
+def _resplit_adjacent(goal_re: str, kinds: list[str], vals: dict) -> dict:
+    """E42 (bench shop-checkout): slots separated only by spaces ("... {state} {pin}") are split lazily by the regex
+    ("Uttar" | "Pradesh 226001"); split their joint text again by the original values' word counts."""
+    for a, b in re.findall(r"\(\?P<s(\d+)>[^)]*\)\\ \(\?P<s(\d+)>", goal_re):
+        a, b = int(a), int(b)
+        if a not in vals or b not in vals:
+            continue
+        words = (vals[a] + " " + vals[b]).split()
+        na, nb = _orig_words(kinds[a]), _orig_words(kinds[b])
+        if len(words) == na + nb and len(vals[a].split()) != na:
+            vals[a], vals[b] = " ".join(words[:na]), " ".join(words[na:])
+    return vals
+
+
 def fill_template(goal: str, goal_re: str, prog_t: str, kinds: list[str]) -> str | None:
     # E36: also checked here, so templates saved before the guard existed cannot fit everything
     if kinds and _fixed_words(goal_re, len(kinds)) < MIN_FIXED_WORDS:
@@ -392,8 +413,9 @@ def fill_template(goal: str, goal_re: str, prog_t: str, kinds: list[str]) -> str
     if m is None:
         return None
     out = prog_t
+    vals = _resplit_adjacent(goal_re, kinds, {n: m.group(f"s{n}") for n in range(len(kinds))})
     for n, kind in enumerate(kinds):
-        val = m.group(f"s{n}")
+        val = vals[n]
         if kind.startswith("num:"):
             num = _num(val)
             if num is None:
