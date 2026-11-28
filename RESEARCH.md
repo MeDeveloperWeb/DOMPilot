@@ -602,6 +602,12 @@ Hypotheses for run 5 (E18):
 ### E46 — Final runs on the final code (hypothesis written before measuring, 2026-11-28)
 - **Code:** everything through E45 (integration fixes: DOM-proximity copy choice for `near`, decided-once rejected-press rule with success words and number-insensitive sentences, presses recorded only after the browser acted, no memory decisions among identical copies, tri-state checkboxes, check-through-label safety, collector-named hover copies, in-content `<nav>` is not chrome, a pop-under re-click only when the first click changed nothing, card/ATM PINs stay secret). 746 tests.
 - **H46:** (a) the 16 practice tasks stay 16/16; (b) localhost not worse than E40 (124/140 verified, 1.51 calls/run); (c) public not worse than E44 (148/180, 1.61 calls/run). The E45 fixes are safety fixes, so no gain is expected - the point is that they cost nothing.
+- **Result (a), 16 practice tasks (`compare_modes_e46.json`):** **16/16 verified**, 1.5 calls/task, 18 s/task; task 13 took 5 calls (see E47) - with E47's fix it takes 1 call (11.2 s).
+- **Result (b), localhost (`e46_local`, 140 runs):** cold **31/35**, warm **32/35** (0.51 calls/run, 28/35 with 0 calls), variants **65/70**; **128/140 verified**, 1.53 calls/run. Where cold and warm both verified (31 tasks): **2.10 -> 0.10 calls, 17.6 -> 5.3 s**. Paired vs E40: 124 -> 128 (McNemar p = 0.29), calls 1.51 -> 1.53 (p = 0.53) - not worse. Paired vs the baseline e33_local_v2: **91 -> 128 verified (p = 3.0e-9), 2.41 -> 1.53 calls/run (p = 8.6e-6)**.
+
+### E47 — Two regressions found in E46's logs (2026-11-28)
+- **`click next` on a single button (16-task, task 13):** `repeat 5: click next "Add Element"` failed rounds 2-5 ("already used") and, since E39 no longer reuses a patch for a line that once worked, paid 4 patch calls. Fix: `click next` on a group of ONE button presses it again (links / `open next` stay one-time). Task 13: 5 -> 1 call.
+- **A labelled select "named by its options" (`admin-invite-user` variant):** E41's rule for unlabelled selects took the one-word label "Role" as option-derived because its placeholder option says "Choose a role", so `select "Support" from "Team"` landed on Role. Fix: an option-derived name needs >= 3 words. 748 tests.
 
 ---
 
