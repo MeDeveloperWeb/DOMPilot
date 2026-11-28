@@ -47,6 +47,10 @@ STEPPER = re.compile(r"^\s*[-+\u2212\u2013]\s*$|\b(increase|decrease|increment|d
 ERRORISH = re.compile(r"\b(invalid|error|expired|incorrect|failed|failure|not valid|not found|not available|try again|"
                       r"minimum|required|wrong|denied|unable|cannot|can't|isn't|already (registered|exists|taken)|"
                       r"you must|must be|please (enter|accept|select|choose|fill|provide|agree))\b", re.I)
+# E42: a press was REJECTED only on these words - not "you must" / "please ...", which success pages say too
+# ("Thanks for registering! You must verify your email")
+REJECTED = re.compile(r"\b(invalid|error|expired|incorrect|failed|failure|not valid|minimum|required|wrong|denied|"
+                      r"unable|cannot|can't|already (registered|exists|taken)|try again)\b", re.I)
 SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
 ERROR_WINDOW = 80          # characters of a long sentence kept on each side of its error word
 
@@ -563,6 +567,7 @@ class Interpreter:
         self._guess_warned: set[tuple] = set()         # (check statement, error sentence) already shown
         self._dialog_warned: set[tuple] = set()        # (check statement, dialog elements) already shown
         self._inputs: dict[str, dict] = {}             # page -> {field: value} this run put in (E39: re-arm submit)
+        self._press_text: dict[tuple, str | None] = {}  # committed spot -> page text before its last press (E42)
         self._pressed: dict[tuple, tuple] = {}         # committed (page, label) -> (dialog opening or None, the
                                                        # page's inputs) at that press
         self._openings: dict[str, tuple] = {}          # page -> its dialog's last opening (_dialog_opening)
@@ -1579,11 +1584,15 @@ class Interpreter:
             # dialog opened by that person's Edit, is another form (a bulk edit), not a re-submit; the same
             # opener again, or a page button, keeps the rule
             state = (opened if getattr(el, "dialog", False) else None, inputs)
-            if spot in self.committed and self._pressed.get(spot) == state:
+            if spot in self.committed and self._pressed.get(spot) == state and not self._press_rejected(spot):
                 raise Stop(f'stopped before pressing "{el.label}" a second time on this page '
                            "(it may submit again); check the page and decide")
             self.committed.add(spot)
             self._pressed[spot] = (state[0], dict(inputs))
+            try:                                          # E42: the page before this press (rejected-press rule)
+                self._press_text[spot] = self.env.text() if hasattr(self.env, "text") else None
+            except Exception:
+                self._press_text[spot] = None
         if op == "CLICK" and CREATE.search(el.label):
             # creating things (a playlist, an item) happens once per run: a `do` replayed inside a
             # loop must not create one per round (RESEARCH E25: 7 playlists named alike)
@@ -1639,6 +1648,21 @@ class Interpreter:
                 self._openings[here] = ("opening", len(self.acted))     # it came with the page
         self._dialog_last = (here, now)
         return self._openings.get(here)
+
+    def _press_rejected(self, spot) -> bool:
+        """E42 (bench F14): the last press of this button was REJECTED - an error-like sentence is on the page now
+        that was not there before that press ("Add items worth Rs 601 more to use FLAT200"). Pressing it again,
+        after fixing the cause (a higher quantity), is a retry, not the E23 re-submit; a press that worked shows no
+        new error, so the guard stays."""
+        before = self._press_text.get(spot)
+        if before is None or not hasattr(self.env, "text"):
+            return False
+        try:
+            now = self.env.text()
+        except Exception:
+            return False
+        old = set(error_sentences(before))
+        return any(e not in old and REJECTED.search(e) for e in error_sentences(now))
 
     def _note_input(self, here: str, el, op: str, value: str, how: str, field_key: str = "") -> None:
         """What this run has put into the fields of page `here` (E39): a submit button pressed again re-arms only if

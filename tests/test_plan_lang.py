@@ -663,3 +663,22 @@ def test_a_line_retries_once_after_the_env_reveals_a_hover_menu():
     res = make(env, allow_irreversible=True).run('click "Remove photo"\ndone "removed"')
     assert env.revealed == ["Remove photo"] and env.actions == [("CLICK", "Remove photo", "", False)]
     assert res["stats"]["llm_calls"] == 0
+
+
+def test_a_rejected_press_rearms_submit_but_a_working_one_does_not():
+    # E42 (bench F14): "Add items worth Rs 601 more to use FLAT200" after Apply -> raise the quantity -> the same
+    # coupon again is a retry; without a new error message the same press again is still stopped (E23)
+    page = [("input", "Coupon code", ""), ("button", "Apply", ""), ("button", "Increase quantity", "")]
+
+    class CartEnv(ActEnv):
+        def text(self):
+            applied = sum(1 for a in self.actions if a[1] == "Apply")
+            return "Cart  Add items worth Rs 601 more to use FLAT200 (minimum order Rs 1,500)" if applied else "Cart"
+    env = CartEnv({"cart": page}, "cart")
+    make(env).run('type "FLAT200" into "Coupon code"\nclick "Apply"\nclick "Increase quantity"\n'
+                  'type "FLAT200" into "Coupon code"\nclick "Apply"\ndone "applied"')
+    assert [a[1] for a in env.actions].count("Apply") == 2
+    env2 = ActEnv({"cart": page}, "cart")                                    # no error after Apply: still stopped
+    res2 = make(env2).run('type "FLAT200" into "Coupon code"\nclick "Apply"\ntype "FLAT200" into "Coupon code"\n'
+                          'click "Apply"\ndone "x"')
+    assert res2["status"] == "stopped"

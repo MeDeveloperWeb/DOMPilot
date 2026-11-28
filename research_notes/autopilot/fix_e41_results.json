@@ -1,0 +1,705 @@
+{
+  "summary": "Implement the general fixes from the public-suite root-cause analysis (3 groups in own clones), re-review, refix",
+  "agentCount": 9,
+  "logs": [],
+  "result": [
+    {
+      "group": "P1",
+      "impl": {
+        "clone": "D:\\re-light\\mp-pub-P1",
+        "branch": "pub-P1",
+        "commit": "61e0c80",
+        "per_id": [
+          {
+            "id": "ti-tinymce-iframe",
+            "status": "fixed",
+            "note": "collect.js: editing host (any contenteditable spelling, TinyMCE body in designMode iframe) is role 'input', named aria-label > placeholder/data-placeholder > iframe title > content. Live: [22] input 'Rich Text Area. Press ALT-0 for help.' frame; fill() replaces the content."
+          },
+          {
+            "id": "dq-date-picker",
+            "status": "fixed",
+            "note": "Collector root cause fixed: role=gridcell days with aria-label (or short text in a calendar-like grid), not aria-disabled, are listed. Live demoqa: 42 days 'Choose ...'. The optional ordinal-suffix stripping in runtime.words() (20th->20) is outside P1 files and not done."
+          },
+          {
+            "id": "dq-autocomplete",
+            "status": "partly",
+            "note": "Label part fixed: react-select inputs named by aria-describedby (shown only) or the text before their widget (walk <=5 levels). Live: 'Type multiple color names' / 'Type single color name'. Second part (TYPE into a combobox commits the matching option) is interpreter-side, not P1."
+          },
+          {
+            "id": "dq-practice-form",
+            "status": "fixed",
+            "note": "Same label extension + calendar days. Live: Date of Birth (was its value '28 Nov 2026'), Subjects, Select State named; City named via aria-describedby once rendered (fixture). State/Subjects then go through the existing custom-dropdown flow."
+          },
+          {
+            "id": "pta-exceptions",
+            "status": "partly",
+            "note": "Row 2 named by its broken-for <label> (only label beside the field); Row 1 'Row 1' with state 'disabled' (was 'Pizza'). Live after Add: input 'Row 2'. Secondary parts (busy() loading/spinner ids, _act re-read retry, never TYPE into disabled) are plan_run/plan_lang, not P1."
+          },
+          {
+            "id": "pta-table-filter",
+            "status": "partly",
+            "note": "State field implemented (checked/unchecked/mixed from .checked/aria-checked/aria-pressed, selected, disabled, expanded/collapsed) and carried by extractor, panel.js, server.py. Live: Beginner/Intermediate/Advanced 'checked'. Showing state in page_text and check/uncheck are consumer/interpreter-side."
+          },
+          {
+            "id": "pta-table-filter/dropdown",
+            "status": "partly",
+            "note": "Label part (a) fixed: listbox/combobox triggers (and the aria-expanded toggle inside one) named aria-labelledby > aria-label > fieldset legend + ': current text'. Live: 'Minimum enrollments: Any' (was 'Any'). (b) digit-only option compare and (c) pick-as-trigger/ctx inheritance are interpreter-side."
+          },
+          {
+            "id": "ak-dub",
+            "status": "fixed",
+            "note": "Bounded cursor:pointer pass: outermost pointer element, not inside a listed element (no style lookup for those), visible, text <= 40 chars, no control inside, label-with-control skipped, cap 50/read. Live animekai: buttons 'Soft Sub', 'Dub', 'Server 1', 'Server 2'."
+          },
+          {
+            "id": "et-iframe-counter",
+            "status": "fixed",
+            "note": "Value is content for text-like inputs (last resort only); broken label[for] beside the field names it. Live: input '+= Amount:' (was '5'), 'Total Value:'."
+          },
+          {
+            "id": "ti-table-sort",
+            "status": "fixed",
+            "note": "Sortable headers (th[aria-sort], th/table with 'sort' class, columnheader) collected as buttons. Live: both tables' 'Last Name'...'Due' headers listed; plain tables unchanged."
+          },
+          {
+            "id": "dq-checkbox-tree",
+            "status": "fixed",
+            "note": "Bare switcher span before the title listed as 'Expand X'/'Collapse X' with state; treeitem row with its own checkbox not listed (unless the row is pointer). Live: Expand Home -> click -> Collapse Home, Expand Desktop/Documents/Downloads. Optional auto breadth-first expansion not done."
+          },
+          {
+            "id": "yt-playback-speed/number-labels",
+            "status": "fixed",
+            "note": "Badge rule applies only next to an icon/badge part/CSS icon; a number that is all the element shows names it (button>span '1.5' -> '1.5'). Tested on a fixture copying the live markup; not re-verified live (needs a playing video)."
+          },
+          {
+            "id": "ti-slider",
+            "status": "partly",
+            "note": "Unlabeled range input named 'slider (0-5)' (live), fill('3.5') sets it; [role=slider] in SELECTOR. Deviation: ARIA slider/spinbutton divs keep role 'button' (fill() cannot set them; YouTube's Seek slider would change role). LANGUAGE note and runtime non-number TYPE error not in P1 files."
+          },
+          {
+            "id": "dq-date-picker/year-select",
+            "status": "partly",
+            "note": "options field (max 300 x 80 chars) on every select; unlabeled selects named by distinctive code words. Live: 'datepicker year select' (201 options), 'datepicker month select' (12) - 'Year' now shares a word. field_fits-by-option and 'the one select holding the value' fallback are interpreter-side."
+          },
+          {
+            "id": "yt-channel-tab",
+            "status": "partly",
+            "note": "chrome flag (nav/[role=navigation|banner|contentinfo], page-level header/footer, through shadow roots; not aside/complementary). Live YouTube channel: link 'Shorts' chrome=True, tab 'Shorts' chrome=False. The 'take the single non-chrome copy' rule and lenient parser are interpreter-side."
+          },
+          {
+            "id": "yt-filter-upload-date",
+            "status": "fixed",
+            "note": "F12: custom elements named *dialog* (modal when covering the viewport centre) and fixed overlays at the centre (z-index, <=70% viewport, or full-screen with translucent backdrop) are dialogs. Live YouTube search: filter popup items dialog=True modal=True; headers/launchers/sidebars/app shells not."
+          },
+          {
+            "id": "ti-checkboxes",
+            "status": "partly",
+            "note": "F13 fixed: unlabeled checkbox/radio named by text after it (or the next cell), then text before; group name attr after nearby text. Live: 'checkbox 1' unchecked, 'checkbox 2' checked. check/uncheck statements (idempotent) are interpreter-side."
+          }
+        ],
+        "tests": "Added tests/test_e41_collector.py: 39 tests (offline HTML fixtures copying live markup, real headless Chromium, one browser per module; each confirmed failing before its fix). Full suite: \"441 passed, 3 warnings in 145.06s (0:02:25)\" (baseline 402 passed). Also: bench/local/validate.py --probe 35/35 pass before and after with the same 4 hover-only unseen steps; snapshot of 265 local-bench pages shows identical element lists except the shop's 5 JS category tiles (now carrying data-href = same choice as the nav links). Live read-only probes on the-internet, demoqa, practicetestautomation, eviltester, animekai, YouTube confirm the fixes noted per id.",
+        "risks": "Labels changed for: inputs previously named by their value, unlabeled selects with distinctive code words, editing hosts, listbox triggers, number chips -> stored memory decisions keyed on old labels miss once (model decides again). Pointer pass adds up to 50 JS-only buttons per frame (local bench: only shop category tiles); cost +9% end-to-end on a synthetic 10k-element page, YouTube channel in-page ~205->246 ms. chrome=True also covers search suggestions inside a page-level <header> (local shop) - consumers preferring non-chrome copies should know. Overlay heuristic could flag a fixed centred app panel as modal (dialog-first + F6 check may cost a patch call). Deviation: ARIA role=slider/spinbutton divs stay 'button'. New fields are omitted from the raw collector item at defaults (readers fill them; Element contract unchanged). State is not yet shown to the planner (page_text is outside P1). RESEARCH.md/PROGRESS.md/findings.md not updated in the clone to avoid merge conflicts - the lead should record E41."
+      },
+      "rv": {
+        "verdict": "fix-needed",
+        "findings": [
+          {
+            "severity": "major",
+            "file": "D:\\re-light\\mp-pub-P1\\dompilot\\collect.js (push() line 757 + dataHref() lines 734-744; same in extension/collect.js)",
+            "issue": "data-href / data-url / data-link is now reported as `href` for every element, not only the cursor:pointer JS tiles it was added for. data-url is often an AJAX endpoint that many buttons share, with the item id kept in another attribute. Copies that share it now count as 'one choice' everywhere href is used (Runtime.exact_match, Runtime.decide runtime.py:183, _decide_laya runtime.py:277, plan_lang.element_key). That turns off the E30 rule 'identical copies: never guess one'.",
+            "scenario": "Verified offline in Chromium plus the real Runtime / plan_lang with the existing fakes. Fixture: cart rows `<button class=\"rm\" data-url=\"/cart/change\" data-line=\"N\">Remove</button>` x3. Old collector: href '' on all three, so Runtime.exact_match('click \"Remove\"') = None (ambiguous, defer). New: all three have href '/cart/change', so exact_match returns ('CLICK', element 0) and the first row's Remove is clicked silently. The model path also adds the three probabilities together and acts on whichever copy it picks. plan_lang.element_key gives all three 'href:http://shop/cart/add', so `repeat 3: click next \"Add to cart\"` breaks: old run clicked indexes [1,3,5] and was done; P1 clicked [1], then asked the planner for an LLM patch.",
+            "fix": "Read data-href only for pointer-pass items (no real control). Use only `data-href`, not data-url / data-link, which usually name endpoints. Or keep it in a separate field that only the 'same place as a real link' check reads, so buttons keep href ''."
+          },
+          {
+            "severity": "major",
+            "file": "D:\\re-light\\mp-pub-P1\\dompilot\\collect.js (centreOverlay() lines 550-568, isModal() line 586)",
+            "issue": "F12's fixed-overlay rule takes any fixed element with z-index >= 1 that covers the viewport centre and fills <= 70% of the viewport as a MODAL dialog. A side panel docked to the viewport edges (split-view map, wide fixed detail pane) qualifies whenever it reaches the centre. plan_lang._decide then decides among that panel first. Because modal is known (not None), the exact-label escape (_exact_on_page) is off, so a page control is skipped for a look-alike in the panel: a silent wrong click.",
+            "scenario": "Fixture: page column with input 'Search homes', button 'Search'/'Share', two links; map panel `position:fixed;top:60px;right:0;bottom:0;width:50%;z-index:5` with 'Zoom in', 'Zoom out', 'Search this area'/'Share map'. Old collector: every element dialog=False, modal=False. P1: the panel's buttons dialog=True, modal=True. Interpreter with the real exact_match (ExactRT fake) and `click \"Share\"`: with the old flags it clicked the page's exact 'Share'; with P1's flags it clicked 'Share map'.",
+            "fix": "For the non-full-screen case, require a centred box inset from the viewport edges: not touching both top and bottom, or both left and right. Or require a modal signal: a translucent backdrop (backdropAt), body/html overflow hidden, or aria-modal on an ancestor. Add the split-view panel to the NOT_OVERLAYS test."
+          },
+          {
+            "severity": "minor",
+            "file": "D:\\re-light\\mp-pub-P1\\dompilot\\collect.js (pointerItem() lines 684-698, main loop lines 767-783)",
+            "issue": "The cursor:pointer pass is bounded in output (cap 50), not in work. Every element outside a listed element that has short text gets 1-2 getComputedStyle().cursor lookups, plus a textContent of each single-child wrapper. This continues until 50 pointer items are found, so a page with few pointer items is scanned in full on every read. The commit's 'bounded for big pages' claim does not hold for content-heavy pages.",
+            "scenario": "Median of 5 runs, headless Chromium 1280x800, old vs new collector on the same page. 24k short non-interactive nodes (8000 cards of span/span/p): 84 -> 259 ms, and 93 ms with the pass disabled (POINTER_CAP=0). Same nodes inside 25 wrappers plus 300 long paragraphs: 80 -> 294 ms. 3000-row x 8-cell table with one link per row: 723 -> 896 ms. The collector runs on every observe, several times per step.",
+            "fix": "Give the pass a budget, e.g. stop after about 2000 cursor lookups or about 20 ms (performance.now()). Look up cursor only for elements with a direct non-empty text-node child, and check childElementCount / text length before reading textContent of wrappers. Add a cost test on a 20k-node page, like the existing getComputedStyle-count test."
+          },
+          {
+            "severity": "minor",
+            "file": "D:\\re-light\\mp-pub-P1\\dompilot\\collect.js (fieldName() lines 286-327) vs dompilot/plan_lang.py field_fits line 1472",
+            "issue": "An unlabeled <select> used to be named by its option text. Now textBefore, selectCode, parentLabel or describedby name it, and the option text comes last. field_fits has a rule 'a <select> whose label lists the option fits' (plan_lang.py:1472), and that rule now never fires for these selects. Nothing reads the new e.options yet (the report says that part is interpreter-side), so with P1 alone SELECT lines that used to pass are refused.",
+            "scenario": "Fixture `<div class=col><h5>Shipping method</h5><select class=\"form-select\"><option>Standard</option><option>Express</option></select></div>`. Old label 'Standard Express': field_fits('Delivery', label, 'SELECT', 'Express') = True. New label 'Shipping method': False. So `select \"Express\" from \"Delivery\"` is now refused (StepFailed, then an LLM patch) where it passed before.",
+            "fix": "Merge P1 only together with (or after) the interpreter change. Or add it now in plan_lang: field_fits and the checks at lines 815/826/963 also accept a SELECT whose value matches one of getattr(e, 'options', []) (case/space-normalised)."
+          },
+          {
+            "severity": "minor",
+            "file": "D:\\re-light\\mp-pub-P1\\dompilot\\collect.js (triggerName() lines 333-353)",
+            "issue": "pta-table-filter/dropdown label part: the listbox container (div.dropdown role=listbox tabindex=0) and the aria-expanded toggle inside it both get the identical name 'Minimum enrollments: Any'. Neither has an href, so the runtime treats them as an ambiguous pair: exact_match returns None, and _decide_laya defers on same-label copies without an href (runtime.py:286-292). The dropdown trigger still cannot be decided, so the label fix does not remove the failure it targets.",
+            "scenario": "E41's own FILTERS fixture, read with the new extractor: elements 5 and 6 are both ('button', 'Minimum enrollments: Any', href ''), paths fieldset>div.dropdown and fieldset>div.dropdown>div.dropdown-button. Runtime.exact_match('click \"Minimum enrollments: Any\"') = None. `select \"5,000+\" from \"Minimum enrollments\"` goes to _select_custom, whose `click Minimum enrollments` decision defers ('2 elements are named ...'), giving StepFailed 'cannot find the dropdown'. The test only asserts `trig` is non-empty, not that there is one copy.",
+            "fix": "List one trigger per widget: skip a listbox/combobox container that contains a listed aria-expanded toggle (or name only one of the two). Assert len(trig) == 1 in test_listbox_trigger_is_named_by_its_aria_label_and_current_choice."
+          }
+        ]
+      },
+      "refix": {
+        "clone": "D:\\re-light\\mp-pub-P1",
+        "branch": "pub-P1",
+        "commit": "ae265a4",
+        "per_id": [
+          {
+            "id": "review-1 (major) data-href on every element",
+            "status": "fixed",
+            "note": "Verified: three Remove buttons sharing data-url=/cart/change all got href '/cart/change', and Runtime.exact_match('click \"Remove\"') returned row 1. Fix in collect.js dataHref()/push(): data-href is read only for pointer-pass items (JS-only tiles). data-url and data-link are never read. Real controls (button, role=button and others) keep href ''. Test test_data_url_and_data_href_of_real_controls_are_no_href: exact_match returns None for Remove and for Add to cart, and plan_lang.element_key gives the 3 'Add to cart' buttons 3 different keys. The shop's category tile test still passes."
+          },
+          {
+            "id": "review-2 (major) side panel read as a modal (F12)",
+            "status": "fixed",
+            "note": "Verified: the split-view map panel's buttons came back dialog=True, modal=True, and the Interpreter (real exact_match through the ExactRT fake) clicked 'Share map' for `click \"Share\"`. Fix in centreOverlay(): a partial fixed box at the viewport middle counts only if (a) its horizontal centre is within 10% of the viewport's and it does not span the viewport top-to-bottom or side-to-side, or (b) backdropAt() finds a see-through backdrop (a drawer). Tests: test_side_panels_reaching_the_middle_are_not_dialogs (right split panel and left 55% pane) and test_a_side_panel_does_not_take_a_page_click (Interpreter now clicks 'Share'). test_a_drawer_over_a_backdrop_is_a_modal_dialog checks a drawer with a backdrop is still modal. The existing OVERLAY / BACKDROP / YT_FILTERS / NOT_OVERLAYS tests pass."
+          },
+          {
+            "id": "review-3 (minor) pointer pass unbounded in work",
+            "status": "fixed",
+            "note": "Verified: 7000 short cards cost 28,001 getComputedStyle calls. Fix: a control is reached through its words. Only an element with a non-empty text node of its own gets a cursor lookup. If its cursor is pointer, it climbs to the outermost pointer ancestor, which is judged once (a Set). textContent / innerText are read only for those candidates. There is a hard budget of POINTER_LOOKUPS=2000 cursor lookups per read, checked before any other work. Measured in headless Chromium, 1280x800, median of 7 runs. 8000 cards: 66 ms without the pass, 131 ms old, 69 ms new. Wrapped cards plus paragraphs: 63 / 131 / 70 ms. 3000x8 table: 126 / 180 / 130 ms. Tests: test_pointer_pass_on_a_big_text_page_is_bounded (at most 2500 calls; was 28,001) and test_pointer_controls_whose_text_is_in_a_child_are_found_through_it (div.tab > span found through the span and clickable). This one passed before and after the change, as a guard for the rewrite."
+          },
+          {
+            "id": "review-4 (minor) unlabeled select renamed, field_fits refuses",
+            "status": "fixed",
+            "note": "Verified with the reviewer's fixture: label 'Shipping method', so field_fits('Delivery', ..., 'SELECT', 'Express') = False. Not fixed the way the reviewer suggested (accept any SELECT whose value is one of e.options). Group P2 already has field_fits(..., options=None), but it accepts by options only when the label is option text (_named_by_options). P2 also has a test that a labelled select of another field must not fit even when it holds the option (test_a_labelled_select_of_another_field_still_does_not_fit). So merging with P2 would not have fixed this scenario, and the broad rule would contradict P2. Fixed in the collector instead: in fieldName, an unlabeled <select> now uses its option text before textBefore(). Code words (selectCode, the dq-date-picker/year-select fix), a <label> beside it and aria-describedby still come first. This matches the analysis's own fix text (code name, then option text). P2's options rule then applies fully. Test: test_unlabeled_select_after_a_heading_keeps_its_option_text (label 'Standard Express', options carried, field_fits True). Trade-off: the planner sees 'Standard Express' rather than the heading for such selects, as before P1."
+          },
+          {
+            "id": "review-5 (minor) listbox container and toggle share a name",
+            "status": "fixed",
+            "note": "Verified: in the FILTERS fixture, elements 5 and 6 were both button 'Minimum enrollments: Any' with href '', and exact_match returned None. Fix: new hasOwnTrigger() in the main loop. A role=listbox / combobox / aria-haspopup=listbox container is not listed when a visible SELECTOR descendant with aria-expanded / aria-haspopup has the same label. Descendants inside an option or inside the popup list are ignored. The toggle (it carries aria-expanded, state 'collapsed') is the one listed. Test: test_listbox_container_and_its_toggle_are_listed_once (exactly 1 copy, path ends in div.dropdown-button, and exact_match('click \"Minimum enrollments: Any\"') returns it)."
+          }
+        ],
+        "tests": "Full suite from the clone root (D:\\re-light\\minor-project\\.venv\\Scripts\\python.exe -m pytest tests -q -p no:cacheprovider): \"450 passed, 3 warnings in 114.16s\". Nine tests added to tests/test_e41_collector.py (48 in that file now). Seven failed before the fixes: data-url/data-href copies, two side-panel cases, the side-panel Interpreter click, the 20k-node cost test, the select after a heading, and the single listbox trigger. Two were guards that already passed: the drawer with a backdrop stays modal, and the wrapped pointer tab is found. Extra check (no model, one Chromium): every local-bench reference run (goal and variants, 707 page reads) gives element lists identical to the previous P1 commit 61e0c80. dompilot/collect.js and extension/collect.js are byte-identical.",
+        "risks": "1) The pointer pass budget (2000 cursor lookups per read) is counted in document order. On a very text-heavy page, a JS-only tab or server button that comes after more than 2000 text-bearing elements (outside listed elements) is no longer collected. The ak-dub controls sit near the player and should be well inside the budget, but this was not re-checked live. 2) F12: a fixed popup that is clearly off-centre horizontally (centre more than 10% of the viewport width from the middle) with no see-through backdrop is no longer modal. Before P1 it was not flagged at all; the YouTube filter dialog uses the separate custom-dialog rule and is unaffected. 3) Review-4 was fixed in the collector, not plan_lang, to stay compatible with P2's field_fits(options) rule. Whoever merges P1+P2 should know that unlabeled selects next to a heading are named by their options again. 4) Nothing in D:\\re-light\\minor-project was touched. HANDOFF.md, PROGRESS.md and RESEARCH.md were not updated in the clone, to avoid merge conflicts between groups; the orchestrator should record these re-review decisions when it merges."
+      }
+    },
+    {
+      "group": "P2",
+      "impl": {
+        "clone": "D:\\re-light\\mp-pub-P2",
+        "branch": "pub-P2",
+        "commit": "7aefb24",
+        "per_id": [
+          {
+            "id": "cross/patch-history",
+            "status": "fixed",
+            "note": "_patch keeps a per-original-statement list of (line, error). From the 2nd patch on, the last 6 attempts are passed as tried= to planner.patch. ClaudePlanner.patch renders them as 'Already tried for this step (all failed) - do not write these again:'. Every failure adds 'FAILED <line>: <error>' to Interpreter.log. A failing nested patch line marks its original statement with '->' when that statement is in the program."
+          },
+          {
+            "id": "ti-tinymce-iframe#patch-drops-value",
+            "status": "fixed",
+            "note": "After the patch of a failed type/select/search line ran, _value_put checks whether anything was typed or selected, or the value / a stepper was clicked. If not, the patch was a setup step: the original line runs again. If that fails, the planner is asked once more with '... did not type \"V\"'. Only the innermost line of a patch chain is retried, so older failed lines are not each re-run at a planner call apiece. Stored program = setup lines + the line."
+          },
+          {
+            "id": "books-deep-page",
+            "status": "fixed",
+            "note": "_next_result remembers (list page, opened page). An `open next result` directly after one that navigated, with nothing in between, goes back to the list first (logged, reload recovery applies), then opens the next item. An explicit go back is not doubled, and a result that opened in place causes no back. LANGUAGE documents it."
+          },
+          {
+            "id": "yt-playback-speed",
+            "status": "fixed",
+            "note": "(1) A patch containing a `do`, for a line inside a running `do` expansion, raises _Replanned after it ran. _do catches it, drops the rest of that expansion and logs it; the skill is not stored. In the main program nothing is dropped. A setup `do` for a type line is handled by the setup rule first, so the rest of the expansion still runs. (2) _trigger_problem refuses steppers (increase/decrease/plus/minus, bare + / -) as dropdown triggers."
+          },
+          {
+            "id": "ti-hovers",
+            "status": "partly",
+            "note": "Interpreter side done. _near and _next reveal and decide again when the first decision is weak. near passes the anchor as env.reveal(what, near=anchor) when the env's reveal takes near (or **kwargs), else env.reveal(what). The _revealed key includes the anchor. Not done (outside my file scope): PlaywrightEnv.reveal picking the anchor's card, and the 'Shown on hover' page_text line. Until then the live task fails honestly instead of opening user 1."
+          },
+          {
+            "id": "ti-checkboxes",
+            "status": "fixed",
+            "note": "New statements check \"<label>\" / uncheck \"<label>\": grammar, ACTIONS/TARGETED, lenient 'check the \"X\" checkbox' and tick/untick, LANGUAGE, and planner prompt rule 'never click'. The interpreter decides among checkable elements (checkbox/radio, or anything with a checked/unchecked state such as aria-pressed). It is a no-op when Element.state already matches; otherwise it clicks, re-reads, and fails the line if the state did not change. Uncheck on a checked radio fails clearly. Unknown state = click as before. A pick for a check line also respects state and is stored as a check line. RISKY no longer reads 'check Out of stock' as 'check out'. The live task also needs P1's state field and the F13 labels."
+          },
+          {
+            "id": "pst-cart-quantity/wood-saw",
+            "status": "fixed",
+            "note": "open / open near / open next decide only among elements that are not checkbox/radio/input/select (_decide avoid=FORM_ROLES; full element list still returned for page order). A remembered decision of such a role is ignored for open. click keeps all roles."
+          },
+          {
+            "id": "yt-playback-speed/no-overlap-after-open",
+            "status": "fixed",
+            "note": "_settle_retry: an unsure or mismatched CLICK (_act and check) within SETTLE_RETRY_S=2 s of the last action, on the page that action left, waits SETTLE_RETRY_MS=1000 once (env.wait) and decides again before the reveal / planner. Only on the failure path, once per action. The root cause (pre-roll ad) is still unconfirmed, as the analysis says."
+          },
+          {
+            "id": "ws-static-pagination",
+            "status": "fixed",
+            "note": "_result_list skips groups whose links all point to the current page (fragments: a table of contents). Groups whose elements all have Element.chrome are used only when no other candidate exists. Also lowered RESULT_MIN_WORDS 3.0 -> 2.0 (from the analysis; not in the task text): the product grid averages 2.67 words, so the chrome check alone would leave 'no result list'. No other-host rule (it would break HN). The live fix also depends on P1's chrome flag."
+          },
+          {
+            "id": "dq-autocomplete/parse",
+            "status": "fixed",
+            "note": "The lenient role suffix after a quoted label is now up to two 'text'/'input' words plus ROLE_WORD (ROLE_SUFFIX). The same goes for bare words (ROLE_TAIL). 'text input box', 'input field', 'text input field' and 'text field' all parse."
+          },
+          {
+            "id": "pta-table-filter",
+            "status": "fixed",
+            "note": "page_text appends the collector state, e.g. [12] checkbox \"Beginner\" (checked) or (unchecked, disabled). Labels are unchanged. Uses getattr(e, 'state', ''), so it works only once P1 ships state. The /dropdown sub-entry is not in P2."
+          },
+          {
+            "id": "dq-date-picker/year-select",
+            "status": "fixed",
+            "note": "field_fits(..., options=None): a SELECT whose value is one of Element.options fits when the select's label is made of its options' text (unlabelled select cut at 80 chars; the last word may be truncated, e.g. 'Dec'). A labelled select of another field (Nationality vs 'Country of residence' with India) is still refused, which is narrower than the literal wording. _act passes getattr(el, 'options', None). Not done: fallback to the unique select having the option, and codeName naming (collector)."
+          }
+        ],
+        "tests": "47 new tests in tests/test_plan_lang_e41.py (fakes only), each written failing before its fix. Five of them are guards that pass before and after: click still reaches a checkbox, chrome-only list fallback, explicit go back not doubled, do patch in the main program keeps the following lines, value-typing patch not re-run. Full suite: \"449 passed, 3 warnings in 109.69s\" (baseline 402 passed).",
+        "risks": "1) chrome via closest(\"header, ...\") would mark article-level <header> titles (WordPress-style blogs); the result list then falls back only when every candidate is chrome, so a non-chrome sidebar list could win. P1 should count only page-level header/nav/footer. 2) RESULT_MIN_WORDS 2.0: without the chrome flag (old extension builds), a 2-word header menu that starts before a small result grid can win. 3) Two consecutive `open next result` lines now mean the next item of the same list (goes back first); documented in LANGUAGE. 4) open never targets input/select, so `open \"Sort by\"` on a combobox (collected as input) no longer works; the planner is told to use select. 5) The settle retry adds up to 1 s to a failing click right after an action. 6) check re-reads the state after the click; a switch whose state updates after the settle could give a false 'still unchecked' (one patch). 7) ti-hovers needs PlaywrightEnv.reveal(text, near='') from the group that owns PlaywrightEnv. 8) docs/plan-language.md, HANDOFF/PROGRESS/RESEARCH not updated (outside my file list); check/uncheck should be added to the spec at merge. 9) The commit message has a body (subject as required, Co-Authored-By last). 10) Scratch folder D:\\re-light\\_p2scratch (my edit scripts + plan_lang.bak) could not be deleted (rm denied); safe to remove. D:\\re-light\\minor-project was not touched."
+      },
+      "rv": {
+        "verdict": "fix-needed",
+        "findings": [
+          {
+            "severity": "blocker",
+            "file": "D:\\re-light\\mp-pub-P2\\dompilot\\plan_lang.py",
+            "issue": "ti-hovers: the report says the live task \"fails honestly instead of opening user 1\". It does not. PlaywrightEnv.reveal has no near argument, so _near (line 1377) reveals by label alone. That hovers the FIRST card. The re-read then finds exactly one 'View profile' (user 1's), so the decision is confident. The anchor 'name: user2' is not an element (word guard mismatch), so the code falls back to env.nearest. Its _JS_NEAREST second pass matches card 2's visible container through hidden textContent and returns the only candidate, user 1's link. The result is a confident wrong click plus a false done, with 0 LLM calls. Before P2, _near never revealed and the line went to a patch.",
+            "scenario": "Offline replica of the-internet /hovers (3 .figure cards, figcaption display:none until :hover, plus the page's GitHub and footer links). Run with the real Chromium PlaywrightEnv (collector, reveal, nearest) and a word-overlap fake decider (WordRT, no Laya). `click \"View profile\" near \"name: user2\"` then `done \"opened user2\"`. New code: 'CLICK link \"View profile\" [DOMPilot near text \"name: user2\" 1.00]', url http://hov.test/users/1, status done 'opened user2'. Same script with the HEAD~1 plan_lang: 'DOMPilot is unsure which element \"View profile\" means', patch, honest failure.",
+            "fix": "In _near, reveal only when self._reveal_takes_near() is true, so the env can hover the anchor's card. If the reveal was label-only, never fall back to env.nearest for an anchor that is not an element: raise StepFailed. Or check that the revealed copy's hover container really contains the anchor text before clicking."
+          },
+          {
+            "severity": "major",
+            "file": "D:\\re-light\\mp-pub-P2\\dompilot\\plan_lang.py",
+            "issue": "yt-playback-speed nested-do rule (line 725-726). Any `do` patch for a failed line inside a `do` expansion now raises _Replanned and drops the REST of the expansion. This happens even when the `do` only replaced the failed line, and for PUTS lines whose `do` typed the value. ClaudePlanner.patch still tells the planner \"lines after it will still run\", and it is not shown the expansion. So a `do` patch for a single step silently loses the required steps after it, and the run then reaches the main program's `done` (false done). Before P2 those lines ran.",
+            "scenario": "(a) Expansion `click \"Save\"` / `click \"Breakfast\"` / `click \"Close\"`. Save fails, patch `do \"open the more actions menu and click Save\"`. New: actions [More actions, Save], status done 'saved', Breakfast never ticked. HEAD~1: [More actions, Save, Breakfast, Close]. (b) Expansion `type \"Neha\" into \"Name of person\"` / `type \"n@x.in\" into \"Email\"` / `click \"Send invite\"`. Line 1 fails, patch `do \"fill in the full name Neha\"`. New: only TYPE Full name, then done 'invited'. HEAD~1: also typed the email and reached Send invite (permission stop). Both checked with fakes on old and new plan_lang.",
+            "fix": "Drop only the remaining expansion lines whose effect the nested do already produced, e.g. a remaining select/type line whose value _value_put shows was put since the nested do started (this is the yt case). Or, when the failing line is inside a `do`, show the planner the expansion and say that a `do` patch replaces the rest of the sub-goal. Do not drop the rest without saying so."
+          },
+          {
+            "severity": "major",
+            "file": "D:\\re-light\\mp-pub-P2\\dompilot\\memory.py",
+            "issue": "P2 adds check/uncheck and tells the planner to \"never click\" checkboxes, radios and switches. But memory.DATA_POS (line 123) only treats click/open targets as slot positions, so a program written with the new statements never becomes a template. Every variant of a checkbox goal now costs a planner call, where the same program with `click` replayed with 0 calls. This regresses the E33 memory learning curve for every filter / checkbox goal.",
+            "scenario": "make_template('show only Java courses for Beginner level', 'check \"Java\"\\ncheck \"Beginner\"\\ndone \"ok\"') returns kinds [] and an exact goal regex, and fill_template('show only Python courses for Advanced level', ...) returns None. The same program with click lines gives slots ['text:Java','text:Beginner'] and fills 'click \"Python\" / click \"Advanced\"'. Same result for 'untick the Beginner level filter' with uncheck vs click.",
+            "fix": "Add check/uncheck to the target pattern: re.compile(r'^\\s*(?:click|open|check|uncheck)(?:\\s+next)?\\s+\"...\"', re.M). _names_element then also covers them through DATA_POS[2:]."
+          },
+          {
+            "severity": "minor",
+            "file": "D:\\re-light\\mp-pub-P2\\dompilot\\plan_lang.py",
+            "issue": "_pick for a check/uncheck line (line 1451-1459) never checks _checkable(el). It clicks the picked element and always stores `check \"<label>\"`. If the element is not checkable (a custom toggle collected as a button with no state), the stored line fails on every replay with 'not a checkbox, radio or switch'. A run that worked can never replay without the planner.",
+            "scenario": "Page: button 'I agree to the terms' (no state), button 'Create account'. Program `check \"Terms\"` fails, patch `pick 0 \"the terms toggle\"`: clicked, done. The effective program stored is `check \"I agree to the terms\"`. Replaying it fails with 'DOMPilot picked the button \"I agree to the terms\", which is not a checkbox, radio or switch' and calls the planner.",
+            "fix": "When the picked element is not _checkable, store `click \"<label>\"` (the existing CLICK branch, with its near-anchor handling for duplicates). Or refuse the pick with StepFailed."
+          },
+          {
+            "severity": "minor",
+            "file": "D:\\re-light\\mp-pub-P2\\dompilot\\plan_lang.py",
+            "issue": "_check (line 969) decides among ALL elements. The fits filter only applies to a dialog-first pick. So a link or button that matches the label as well or better blocks a checkbox that is on the page. This contradicts the report's claim that 'the interpreter decides among checkable elements' and costs an LLM patch. A common case is signup-wizard's terms checkbox, whose label contains a 'Terms of Service' link (with Laya that link can even be an exact-label match).",
+            "scenario": "Elements: link 'Terms of Service', checkbox 'I agree to the Terms of Service and Privacy Policy' (unchecked), button 'Create account'. `check \"Terms of Service\"` gives 'DOMPilot is unsure (not sure enough, confidence 0.50)' and a planner patch, no action. Also a link 'Beginner courses Beginner' beside checkbox 'Beginner': 'picked the link ..., which is not a checkbox'.",
+            "fix": "When the page has any checkable element, decide among those only (a pool, like the avoid= rule for open). Fall back to the whole page only when there are none."
+          },
+          {
+            "severity": "minor",
+            "file": "D:\\re-light\\mp-pub-P2\\dompilot\\plan_lang.py",
+            "issue": "The planner is now told never to click checkboxes, but the language has no near form for check/uncheck. Rows of identically labelled checkboxes (the bench admin app's 'Select row' per row, list or mail rows) cannot be named. The natural line `check \"Select row\" near \"Karan Malhotra\"` is a parse error, which costs a reparse call and can end the run with 'LLM wrote an invalid program twice'.",
+            "scenario": "pl.parse('check \"Select\" near \"Karan Malhotra\"') and pl.parse('check the \"Select\" checkbox next to \"Karan Malhotra\"') both raise PlanError (the lenient near rewrite only covers click|open).",
+            "fix": "Add check/uncheck \"<label>\" near \"<anchor>\" (pattern, lenient QUOTED_NEAR rewrite, _near-style choice of the copy, then _toggle_to). Or state in the prompt that identical row checkboxes use click \"X\" near \"Y\"."
+          },
+          {
+            "severity": "minor",
+            "file": "D:\\re-light\\mp-pub-P2\\dompilot\\plan_lang.py",
+            "issue": "Weakened safety guard in _do_action (line 1486). The verb strip `^\\s*(?:un)?check\\s+` runs on ANY command, including a pick's free-text description (st.args[1]). A pick described as \"check out ...\" no longer matches RISKY, so a commit button whose label is not risky is clicked without permission.",
+            "scenario": "Page: button 'Continue ›'. `click \"Proceed\"` fails, patch `pick 0 \"check out now\"`. HEAD~1: stopped with 'needs permission: \"Continue ›\" looks irreversible'. New: CLICK 'Continue ›', status done.",
+            "fix": "Strip the verb only for check/uncheck statements: pass a flag (or the statement kind) from _check / _toggle_to to _do_action instead of a regex on the command text."
+          },
+          {
+            "severity": "minor",
+            "file": "D:\\re-light\\mp-pub-P2\\dompilot\\plan_lang.py",
+            "issue": "The setup-patch rule (_block line 722-724 and _after_setup_patch) also fires when the planner's patch deliberately made the step optional (an `if found` around the same type line, whose check was false). The line runs again, fails again, and the planner is asked once more. That is one extra LLM call and one more step toward MAX_CALLS_WITHOUT_ACTION, compared with before.",
+            "scenario": "Page without a coupon field. `type \"SAVE10\" into \"Coupon code\"` fails, patch `if found \"Coupon code\":\\n    type \"SAVE10\" into \"Coupon code\"` (not found). New: the line runs again and is patched a 2nd time ('... the replacement before it ran but did not type \"SAVE10\"'), 2 planner calls. HEAD~1: 1 call.",
+            "fix": "Skip the re-run when the patch itself holds a type/select/search line for the same value that was skipped by its own check. Optionally also skip it when the patch navigated to another page, since the field belonged to the old page."
+          }
+        ]
+      },
+      "refix": {
+        "clone": "D:\\re-light\\mp-pub-P2",
+        "branch": "pub-P2",
+        "commit": "b38eb00",
+        "per_id": [
+          {
+            "id": "blocker ti-hovers (plan_lang _near label-only reveal + nearest fallback)",
+            "status": "fixed",
+            "note": "Reproduced with the reviewer's /hovers replica in real Chromium: it opened /users/1 with a confident 'near text' click and 0 LLM calls. Fix in _near: a hover-only copy is revealed only when env.reveal takes near (_reveal_takes_near). If the anchor is not shown next to the copy that is shown (for example a hover left over from an earlier step), it reveals by anchor once and decides again; otherwise it raises StepFailed. Also fixed in PlaywrightEnv._JS_NEAREST: its fallback pass now requires the anchor to be in innerText, so hidden textContent (card 2's display:none caption) can no longer anchor card 1's copy. After the fix, the replica gives 'unsure which element \"View profile\" means', a patch, and an honest failure. With P3's reveal(text, near=) merged, the same line should open user 2. Tests: test_near_never_hovers_by_label_alone (replaces test_an_env_whose_reveal_takes_no_anchor_is_called_with_the_label_only, which asserted the defect), test_a_copy_left_shown_by_an_earlier_hover_is_not_taken_for_another_anchor, test_a_copy_left_shown_with_an_env_that_cannot_hover_by_anchor_goes_to_the_planner, and a new Chromium file tests/test_e41_near_hover.py (2 tests: no other user's profile is ever opened; nearest ignores hidden text)."
+          },
+          {
+            "id": "major yt-playback-speed nested-do drops rest of expansion",
+            "status": "fixed",
+            "note": "Reproduced (a) and (b) with fakes. Removed _Replanned. A patch for a failed line inside a do expansion no longer drops anything else. _done_by_patch skips only later type/select/search lines of that block whose value the patch already put (typed or chosen exactly, or clicked as whole words). It only skips when the value was put more often than the failed line itself needed it, so 'Confirm email' with the same address still runs. Each skip is logged as 'skipped <line>: the patch for <line> already put ...'. Now: (a) gives More actions, Save, Breakfast, Close. (b) types the email, then stops for permission at Send invite. The yt case still skips the stale select \"2\". Tests: test_a_patch_inside_an_expansion_skips_the_later_line_whose_value_it_already_put (updated from the old 'dropped' test), test_a_do_patch_for_one_line_of_an_expansion_keeps_the_lines_after_it, test_a_do_patch_that_typed_the_failed_value_keeps_the_other_fields_of_the_expansion, test_the_same_value_for_a_second_field_is_still_typed."
+          },
+          {
+            "id": "major memory DATA_POS lacks check/uncheck",
+            "status": "fixed",
+            "note": "Reproduced: kinds were [] and the goal regex was exact. The DATA_POS target pattern now covers click|open|check|uncheck, and _names_element follows through DATA_POS[2:]. Test: tests/test_memory.py::test_check_and_uncheck_targets_are_slots_like_click_targets (check, uncheck and check ... near templates fill new variants)."
+          },
+          {
+            "id": "minor _pick for check on a non-checkable element stored as check",
+            "status": "fixed",
+            "note": "Reproduced: the replay needed the planner. _pick now toggles and stores a check line only when _checkable(el). Otherwise it takes the normal CLICK branch and stores click \"<label>\" (with a near anchor for duplicates). Shared helper _copy_anchor. Tests: test_a_picked_element_that_is_not_checkable_is_stored_as_a_click (the replay makes 0 planner calls), test_a_picked_checkbox_is_stored_as_a_check_line."
+          },
+          {
+            "id": "minor _check decides among all elements",
+            "status": "fixed",
+            "note": "Reproduced (the Terms of Service link, and the 'Beginner courses Beginner' link). _decide takes a new prefer= predicate: it decides among the matching elements when the page has any, else the whole page. _check and check-near pass prefer=_checkable. Test: test_check_decides_among_the_checkable_elements (both scenarios, word-guard fake, 0 LLM calls)."
+          },
+          {
+            "id": "minor no near form for check/uncheck",
+            "status": "fixed",
+            "note": "Reproduced: PlanError. Added check_near and uncheck_near (patterns, kinds in ACTION_KINDS/ACTIONS/TARGETED, and the lenient QUOTED_NEAR and BARE_NEAR rewrites for check|uncheck, so 'check the \"Select\" checkbox next to \"Karan Malhotra\"', tick/untick and bare anchors parse). _near now handles them: it picks the copy among checkable elements, then _toggle_to. LANGUAGE documents check \"<label>\" near \"<anchor>\". Tests: test_check_near_parses (6 forms), test_check_near_ticks_the_copy_in_the_anchors_row (tick, already ticked, untick), test_a_picked_copy_among_identical_checkboxes_is_stored_with_its_anchor, test_the_planner_is_told_about_check_near."
+          },
+          {
+            "id": "minor RISKY guard weakened by verb strip",
+            "status": "fixed",
+            "note": "Reproduced: 'pick 0 \"check out now\"' clicked 'Continue ›' with no permission stop. _do_action has a new check_line flag, set only by _toggle_to, and strips the verb only then. A pick description is read as written again. Test: test_a_pick_described_as_check_out_still_needs_permission. The existing test_a_check_line_is_not_read_as_check_out still passes."
+          },
+          {
+            "id": "minor setup-patch rule fires for an optional patch",
+            "status": "partly",
+            "note": "Reproduced: 2 planner calls. The setup re-run is now skipped when the patch holds a type/select/search line of its own (for example `if found \"Coupon code\": type ...` that its check skipped). Result: 1 call, done. Test: test_a_patch_that_made_the_line_optional_is_not_run_again. Not done: the optional skip after a navigating patch. A patch that clicks to the page holding the field (a search icon opening /search) needs the re-run, so I kept it."
+          }
+        ],
+        "tests": "Full suite from the clone root: \"471 passed, 3 warnings in 132.73s\" (D:\\re-light\\minor-project\\.venv\\Scripts\\python.exe -m pytest tests -q -p no:cacheprovider). New and changed tests: tests/test_plan_lang_e41.py (17 new tests, 2 rewritten because they asserted the defects), tests/test_memory.py (1 new), tests/test_e41_near_hover.py (new, 2 real-Chromium tests on an offline /hovers replica, one browser per module). Each new test was run and failed on the old code first, except three guard tests that pin behavior which must stay. Before fixing, the reviewer's throwaway scripts confirmed all 8 findings, and they showed the corrected behavior afterwards.",
+        "risks": "1) Merge with P3: P3 adds PlaywrightEnv.reveal(text, near=) in plan_run.py, which is what makes ti-hovers pass end to end; _reveal_takes_near() detects it. My plan_run.py hunk (the _JS_NEAREST fallback pass, about line 167) is about 13 lines above P3's first _JS_NEAREST-area hunk, so it should merge cleanly. Check it anyway. tests/test_e41_near_hover.py accepts both outcomes (user 2 opened, or an honest planner failure) and never user 1. 2) _done_by_patch applies to any patch inside a do expansion, not only do patches. It only skips type/select/search lines whose exact value the patch put more often than the failed line needed. A click line that the patch already did still runs: that costs at most a patch, never a skipped required step. 3) The prefer=_checkable pool: a stateless custom toggle (a button with no state) on a page that also has real checkboxes is no longer a candidate for check. The runtime's word guard then defers to the planner, and a pick is stored as a click. 4) The reviewer's untracked throwaway files (tests/test_zz_review_p2_tmp.py, tests/zz_review_p2_hovers_tmp.py) asserted the old defects and would fail the suite. I moved them, uncommitted, to C:\\Users\\Acer\\AppData\\Local\\Temp\\mp-pub-P2-review-tmp. 5) HANDOFF/PROGRESS/RESEARCH were not updated in this group clone, to avoid merge conflicts between groups; they still need updating after the merge. Nothing was pushed, and D:\\re-light\\minor-project was not touched."
+      }
+    },
+    {
+      "group": "P3",
+      "impl": {
+        "clone": "D:\\re-light\\mp-pub-P3",
+        "branch": "pub-P3",
+        "commit": "f00a8ae fix(runtime,plan_run): public-suite root causes (E41)",
+        "per_id": [
+          {
+            "id": "uitp-overlapped",
+            "status": "fixed",
+            "note": "runtime.act: before CLICK/TYPE a hit-test at the element's centre; if covered, scrollIntoView({block:'center',inline:'center'}) (scrolls nested boxes). After fill the value is read back (input_value or innerText; label->control retarget): mismatch raises runtime.TextNotKept('the page did not keep the typed text; the field holds \"...\"'), checked before Enter. typed_kept() forgives whitespace, case, alnum-only masks, same number (1,000.00, ₹ 1,000, 05), re-ordered digit groups (date masks), prefix/completion, masked displays; password = length only, never echoed. Offline repro of the uitp page now keeps 'Prakash'."
+          },
+          {
+            "id": "ak-episode-range",
+            "status": "fixed",
+            "note": "runtime._decide_laya numeric guard (CLICK only): numbers(command) must fit numbers(label) (one set contains the other; 2 == 2.0, 1,000 = 1000), else defer with mismatch. If no element on the page has fitting numbers and a shared word, top_logit is set to NO_OVERLAP_LOGIT, so plan_lang _found ('if found') / _next / _near read it as absent. 'Episode 250' -> '130 Episode 130' now defers and if found says no."
+          },
+          {
+            "id": "dq-date-picker/number-guard",
+            "status": "fixed",
+            "note": "Same guard: 'Choose Tuesday, May 20th, 2025' no longer acts on '...May 28th, 2025'. When the right day IS on the page, the defer keeps the real score and its reason names the fitting label(s) for the patch."
+          },
+          {
+            "id": "dq-date-picker",
+            "status": "partly",
+            "note": "Only the runtime part: words() and _shares_no_word strip ordinal suffixes (20th->20), so `click \"20\"` shares a word with day labels. Collecting all gridcell / roving-tabindex day cells is collect.js (P1)."
+          },
+          {
+            "id": "yt-subtitles-language",
+            "status": "partly",
+            "note": "runtime.act CLICK: element already gone (stamp lost) or click/scroll TimeoutError -> extract again, take the same copy by role+label+frame and its nth among result['seen'] (PlaywrightEnv.act passes the decision's list), retry once (3 s; a still-covered copy gets the script click at once). Remaining failures raise Playwright's wait reason as the type and text: NotVisible / NotEnabled / NotStable / NotAttached / Covered (ActionFailed subclasses; text keeps 'TimeoutError' and Playwright's first line). Not done (plan_lang, other group): skipping an `if found` line whose element vanished; plan_lang._do_action shows only type(e).__name__, so the planner sees 'NotEnabled' but not the full str(e)."
+          },
+          {
+            "id": "yt-channel-tab",
+            "status": "fixed",
+            "note": "Chrome rule in Runtime.exact_match and _decide_laya (CLICK only): among same-label copies of any clickable role, if exactly one has chrome=False (getattr(e,'chrome',False)), take it. Laya path: sum the label's probability over copies, chrome copies are not counted as duplicates. Inert until P1's collector sets Element.chrome. The lenient-parser extra (`click \"X\" bare words`) is plan_lang, not done."
+          },
+          {
+            "id": "yt-subtitles-language/settings-duplicate",
+            "status": "fixed",
+            "note": "Same chrome rule for same-role copies: masthead 'Settings' (chrome) + player 'Settings' -> the player's, via the exact path or Laya, no '2 elements are named' defer. Two or more page copies still defer. Needs P1's chrome flag."
+          },
+          {
+            "id": "ak-episode-range/pop-under",
+            "status": "fixed",
+            "note": "PlaywrightEnv.act for CLICK: listens for context 'page' events and marks whether the click event reached the element (capture listener, JS property, no DOM mutation). If new pages opened, the event never reached the element, the URL did not change, the element is still there and it is not inside a[target!=_self]/form[target]: close the new pages, remove the duplicate history entry, click once more, say '  [recover] pop-under: N new page(s) closed, clicked again'. Changed from the spec on purpose: a click that reached its element is never repeated (an ad opened on Play would otherwise pause again). PlaywrightEnv got a say kwarg, and run_task passes say."
+          },
+          {
+            "id": "ti-hovers",
+            "status": "partly",
+            "note": "PlaywrightEnv.reveal(text, near=''): own JS lists hidden copies and their nearest shown container (open shadow roots too). With several boxes and near: the box whose text (incl. hidden captions, whole-word match) holds the anchor (smallest), else the box closest on screen to the anchor's text rect; anchor absent -> StepFailed. Several boxes and no near: hover-probe up to 6; exactly one shows -> reveal it; several -> StepFailed listing each box's text ('name: user1' / ...) and suggesting `near`; mouse moved away. 0-1 boxes -> the E39 collector path, unchanged. Not done (plan_lang, other group): (a) _near/_next calling reveal(what, near=anchor) and the anchor in the _revealed key; (c) the 'Shown on hover:' page_text line."
+          }
+        ],
+        "tests": "TDD: tests were written first and run red against stubs (the uitp fixture reproduced value '' after fill). New: tests/test_e41_decide.py (39 tests, no browser, stand-in Laya via monkeypatched runtime.laya_decide: number guard incl. `if found` via plan_lang._found, fitting-number cases, ordinals, chrome rule exact + Laya + still-ambiguous + fields excluded, typed_kept table) and tests/test_e41_act.py (22 tests, real headless Chromium, offline set_content pages: uitp overlapped field, TextNotKept incl. password not echoed, 7 formatting pages that must not raise, re-rendered element found as the same nth copy, copies-changed -> NotAttached, disabled -> NotEnabled after one retry, hidden -> NotVisible, pop-under recovered, 3 wanted-new-tab / reached-element cases not repeated, reveal near caption / near on-screen text / several copies -> StepFailed / copies that never show). Changed: tests/test_act.py re-render test now expects the re-rendered copy to be clicked (same < 8.5 s bound). Full suite: 463 passed, 3 warnings in 135.14s (baseline 402 passed).",
+        "risks": "1) Chrome rule is inert until P1's collector sets Element.chrome (read with getattr). 2) plan_lang._do_action reports only type(e).__name__; it should include str(e) for runtime.ActionFailed so the planner sees 'the field holds \\\"...\\\"' and the wait reason (plan_lang owner). 3) plan_lang._found_element's own word split does not strip ordinals: `if found \\\"20\\\"` now runs Laya (it used to skip on no overlap) and still says no. 4) Number rule is 'one set contains the other', not strictly 'every target number in the label'; a positional ordinal with an unrelated label number ('the 3rd video' vs a title with '10') now defers. 5) A click that keeps failing now costs about 8.5 s (5 s + re-read + 3 s) instead of 5 s; _find_again re-stamps the page (the interpreter cache is already cleared then). 6) Read-back can raise on inputs that consume typed text (tag/chip inputs) or cut it (maxlength; a true signal). 7) reveal with several copies and no anchor raises StepFailed instead of hovering the first: one patch where the first copy was right; until plan_lang._near calls reveal(near=...), the planner's `near` patch will not reveal. 8) Outside 'act, reveal' in plan_run: PlaywrightEnv.__init__ say kwarg, run_task passes say=say, StepFailed import. 9) RESEARCH.md E41 / PROGRESS.md / findings F11 status not updated (left for the lead, as the E39 groups did). 10) Commit scope is 'runtime,plan_run' with a body; last line is the Co-Authored-By."
+      },
+      "rv": {
+        "verdict": "fix-needed",
+        "findings": [
+          {
+            "severity": "major",
+            "file": "D:\\re-light\\mp-pub-P3\\dompilot\\runtime.py",
+            "issue": "Runtime._click retries every click TimeoutError through _find_again, including a timeout that comes after Playwright already did the click. Playwright's click then waits for the navigation it started to commit; its log says 'click action done' and 'waiting for scheduled navigations to finish'. If that navigation never commits (a 204 reply, a file download, an aborted request) and the reply takes more than 5 s, the old page is still there after the timeout. _find_again reads it, finds the same button and presses it a second time. This happens inside runtime.act, so the 'pressed twice' guard in plan_lang (_do_action / COMMIT) never sees it.",
+            "scenario": "Offline check with a local threaded server. The page has <form method=post action=/export><button>Export report</button></form>, and the POST answers after 7 s with either 204 or Content-Disposition: attachment (a CSV). Calling Runtime.act with a CLICK on 'Export report': on branch f00a8ae the server got 2 POSTs for both reply types (act took about 10.3 s and raised TimeoutError). On the parent b588763 it got 1 POST (about 5.1 s). With a 200 reply that commits, only 1 POST arrives, because the re-read fails with 'Execution context was destroyed'. Real cases: slow 'Export' or 'Download invoice' buttons, or form endpoints that answer 204, each pressed twice.",
+            "fix": "In _click, only retry when Playwright never did the action. For example: if the error text contains 'action done' or 'waiting for scheduled navigations', raise it (or treat the click as done and move on to settling). Also add a test with a slow 204 or download POST that asserts exactly one request."
+          },
+          {
+            "severity": "minor",
+            "file": "D:\\re-light\\mp-pub-P3\\dompilot\\runtime.py",
+            "issue": "The number guard in _decide_laya treats every number in a label as identifying. Prices and counts that change on the page now turn a correct Laya pick into a defer. When no other element 'fits', top_logit is also set to NO_OVERLAP_LOGIT, so the element reads as not on the page.",
+            "scenario": "A verified-True bench run: e37_local signup-wizard variant ('Pro plan billed yearly'). The program was written from the monthly view, then `click \"Yearly (save 20%)\"`. Next, `click \"Pro ₹499 / month 10 projects · email support · custom domain\"` led Laya to pick 'Pro ₹4,790 / year 10 projects ...' at 0.91 and the run passed. With a stand-in Laya on the real yearly labels (Free ₹0 / Pro ₹4,790 / Team ₹12,470), the new code returns status defer, mismatch True, top_logit -10000, reason 'whose number differs ... no element on the page has that number'. The parent code returns act. Effect: at least one extra LLM patch, a failed run with LLM help off, and `if found` says absent. The same pairing also shows up in e33_local_v2 signup-wizard and signup-recovery variants.",
+            "fix": "Apply the guard only to numbered series: defer when another element has the same label words apart from the numbers (episodes, days, pages, order IDs). Also skip numbers tied to a currency sign or followed by '/ month', '/ year' or similar price units. Add the signup plan-card case as a test that must still act."
+          },
+          {
+            "severity": "minor",
+            "file": "D:\\re-light\\mp-pub-P3\\dompilot\\runtime.py",
+            "issue": "The `fit` list in the bad_number branch accepts any label whose numbers are a subset of the command's numbers (numbers_fit works in both directions). A calendar heading or year control such as 'May 2025' therefore counts as having the right number. As a result the not-on-the-page score is never set, `if found` reports a day that is missing, and the defer reason sends the patch to the wrong label. This goes against the stated claim: 'If no element on the page has fitting numbers ... if found says no'.",
+            "scenario": "Stand-in Laya picks 'Choose Wednesday, May 28th, 2025'. The page has 'Previous Month', 'May 2025', 'Next Month' and the 28th. decide('click Choose Tuesday, May 20th, 2025') gives defer, top_logit 9.0 (not -10000), reason '(the page has \"May 2025\")'. Interpreter._found('Choose Tuesday, May 20th, 2025') then returns True, although the 20th is not on the page.",
+            "fix": "When building `fit`, require the label to hold all of the command's numbers (want <= numbers(e.label)). Keep the two-way subset rule only for checking Laya's own pick."
+          },
+          {
+            "severity": "minor",
+            "file": "D:\\re-light\\mp-pub-P3\\dompilot\\plan_run.py",
+            "issue": "_JS_HOVER_COPIES stops collecting hover boxes at 20 and only then looks for the anchor. If the box that holds the anchor is past the cap, it falls back to 'the box closest on screen to the anchor' among the first 20 and returns that pick, so reveal(text, near) hovers the wrong row instead of failing. Today this only matters for direct callers, because plan_lang does not pass `near` yet, but this is the API the plan_lang group will wire up for ti-hovers.",
+            "scenario": "25 rows, each '<h4>Person i</h4><div class=box><div class=menu style=display:none (shown on .box:hover)><a href=/u/i>Message</a>'. PlaywrightEnv.reveal('Message', near='Person 23') returns True, and the only 'Message' now on the page is /u/20. The next click would message Person 20.",
+            "fix": "When `near` is given, test for the anchor while walking all copies and do not stop at 20. Or, if the cap was hit and no kept box holds the anchor, return pick=None (a StepFailed) instead of the on-screen-closest fallback."
+          }
+        ]
+      },
+      "refix": {
+        "clone": "D:\\re-light\\mp-pub-P3",
+        "branch": "pub-P3",
+        "commit": "c311cc0",
+        "per_id": [
+          {
+            "id": "major: Runtime._click retries a click Playwright already did (slow 204 / download POST pressed twice)",
+            "status": "fixed",
+            "note": "Confirmed first: on f00a8ae the server got 2 POSTs for both reply types. The fix is a new helper, runtime._done_already(e), which spots 'action done' or 'waiting for scheduled navigations' in the error text. When it matches, Runtime._press returns as done. The settle step then waits (3 s at most) for the navigation that is still open. The click is never retried through _find_again and never script-clicked through the E36 'intercepts pointer events' fallback, which had the same double-press hole. It is recorded once in the history. New test: test_a_click_done_whose_navigation_never_commits_is_not_pressed_again[204|file] in tests/test_e41_act.py. A threaded local server answers a form POST after 6 s, and the test asserts exactly 1 POST and one history entry."
+          },
+          {
+            "id": "minor: number guard treats prices/counts as identifying (signup plan-card yearly view deferred, top_logit -10000)",
+            "status": "fixed",
+            "note": "Confirmed first: the plan-card, $/mo, Rs. per month, Cart (2)->(3) and Notifications 5->7 cases all deferred with 'no element on the page has that number'. The guard now fires only when Laya's pick is one of a numbered series on the page. runtime.numbered_series means the same words apart from the numbers (or only a weekday or month name apart, as in a date grid), the same count of numbers, and different numbers. Amounts never count: runtime.AMOUNT / id_numbers drop numbers with a currency sign or code (₹ $ € £, Rs., INR, USD...) and numbers before a price unit ('/ month', '/yr', 'per user'...). Tests: test_changing_prices_and_counts_still_act (5 cases, including the signup plan card from the e37_local wizard), test_numbered_series (9 pairs), test_amounts_are_not_identifying_numbers. The existing episode and day guard tests still defer."
+          },
+          {
+            "id": "minor: `fit` list accepts labels holding a subset of the command's numbers ('May 2025' counts as the 20th; if found says present)",
+            "status": "fixed",
+            "note": "Confirmed first on a realistic month grid: 'May 2025' made the `fit` list non-empty, top_logit stayed 5.0 and Interpreter._found returned True. An element now counts as fitting when it holds all of the command's numbers. The only exception is another member of the picked element's numbered series, which may hold fewer of them. I went past the reviewer's literal fix (want <= numbers only) because that alone would report 'Season 2 Episode 5' as not on the page when 'Episode 5' is there. The CALENDAR fixture is now a realistic grid (two Wednesdays, the 27th and a 'May 2025' heading) and its test also asserts the reason does not name the heading. New tests: test_a_missing_day_is_not_found_because_of_the_month_heading (_found is False) and test_a_series_sibling_with_part_of_the_numbers_still_fits."
+          },
+          {
+            "id": "minor: _JS_HOVER_COPIES caps boxes at 20 before looking for the anchor (reveal near 'Person 23' hovered Person 20)",
+            "status": "fixed",
+            "note": "Confirmed first: the only Message link shown was /u/20. With `near` given, every copy is now a candidate, up to 500. Without an anchor the cap stays at 20. If the cap is hit and no kept box holds the anchor, the result has capped=true and pick=None, so there is no closest-on-screen guess. PlaywrightEnv._reveal_one_of then raises a StepFailed that says so. New test: test_reveal_near_finds_the_anchor_past_the_first_20_boxes (25 rows, near 'Person 23', asserts /u/23)."
+          }
+        ],
+        "tests": "The new tests failed before the fixes. Full suite in D:\\re-light\\mp-pub-P3: \"483 passed, 3 warnings in 175.42s\". Added in tests/test_e41_act.py: the slow-POST no-double-press test (204 and download) and the 25-row hover anchor test. Added in tests/test_e41_decide.py: the prices and counts act test (5 cases), the month-heading not-found test, the season-sibling fit test, the numbered_series test (9 pairs) and the amounts test. The CALENDAR fixture was rewritten as a realistic month grid.",
+        "risks": "1) The number guard now needs a series sibling on the page. On a page that shows a single numbered item (one day, one episode link), a wrong-number pick by Laya acts again. Real month grids and episode ranges always show siblings. 2) Series labels whose words differ beyond weekday or month names (chapter titles such as 'Chapter 3: X' and 'Chapter 4: Y') are not treated as a series, so they lose the guard. 3) A number in front of '/ day' or 'a day' is read as an amount, so 'Day 5 / Day 6' would lose its 5. 4) A click Playwright did whose navigation never commits counts as done (settle waits at most 3 s). Before E41 it raised TimeoutError, which became StepFailed. 5) I did not edit RESEARCH.md, PROGRESS.md or HANDOFF.md in the clone, to avoid merge conflicts with other groups. The series-only guard and the amount exclusion are decisions that need recording there (E41 re-review entry). 6) loc.press('Enter') after typing can still raise TimeoutError after the key was pressed (a slow 204 search). It is never retried, so nothing is pressed twice, but it is a false failure. Left as is."
+      }
+    }
+  ],
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Fix"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 2,
+      "title": "Review"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 3,
+      "title": "Refix"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "fix:P1",
+      "phaseIndex": 1,
+      "phaseTitle": "Fix",
+      "agentId": "a728bce2aa119cf3b",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795823644137,
+      "queuedAt": 1795823644106,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "D:\\re-light\\mp-pub-P1",
+      "promptPreview": "You implement general fixes for DOMPilot (D:\\re-light\\minor-project, git repo, branch master). Read the root-cause analysis of 24 failing\npublic benchmark tasks: D:\\re-light\\minor-project\\research_notes\\autopilot\\public_failure_analysis.json (\"result\": list of {id, root_cause, evidence, layer, fix, general, priority}); your\ngroup entries are listed below by id. Also read bench/findings.md (F1-F13)…",
+      "promptFramed": true,
+      "lastProgressAt": 1795826788664,
+      "tokens": 357081,
+      "toolCalls": 119,
+      "durationMs": 3144524,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-pub-P1\",\"branch\":\"pub-P1\",\"commit\":\"61e0c80\",\"per_id\":[{\"id\":\"ti-tinymce-iframe\",\"status\":\"fixed\",\"note\":\"collect.js: editing host (any contenteditable spelling, TinyMCE body in designMode iframe) is role 'input', named aria-label > placeholder/data-placeholder > iframe title > content. Live: [22] input 'Rich Text Area. Press ALT-0 for help.' frame; fill() replaces the c…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "fix:P2",
+      "phaseIndex": 1,
+      "phaseTitle": "Fix",
+      "agentId": "a4f01f77015d29525",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795823644139,
+      "queuedAt": 1795823644106,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "D:\\re-light\\mp-pub-P2",
+      "promptPreview": "You implement general fixes for DOMPilot (D:\\re-light\\minor-project, git repo, branch master). Read the root-cause analysis of 24 failing\npublic benchmark tasks: D:\\re-light\\minor-project\\research_notes\\autopilot\\public_failure_analysis.json (\"result\": list of {id, root_cause, evidence, layer, fix, general, priority}); your\ngroup entries are listed below by id. Also read bench/findings.md (F1-F13)…",
+      "promptFramed": true,
+      "lastProgressAt": 1795825363255,
+      "tokens": 285904,
+      "toolCalls": 83,
+      "durationMs": 1716939,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-pub-P2\",\"branch\":\"pub-P2\",\"commit\":\"7aefb24\",\"per_id\":[{\"id\":\"cross/patch-history\",\"status\":\"fixed\",\"note\":\"_patch keeps a per-original-statement list of (line, error). From the 2nd patch on, the last 6 attempts are passed as tried= to planner.patch. ClaudePlanner.patch renders them as 'Already tried for this step (all failed) - do not write these again:'. Every failure …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "fix:P3",
+      "phaseIndex": 1,
+      "phaseTitle": "Fix",
+      "agentId": "adb339c8db7088c31",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795823644139,
+      "queuedAt": 1795823644106,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "D:\\re-light\\mp-pub-P3",
+      "promptPreview": "You implement general fixes for DOMPilot (D:\\re-light\\minor-project, git repo, branch master). Read the root-cause analysis of 24 failing\npublic benchmark tasks: D:\\re-light\\minor-project\\research_notes\\autopilot\\public_failure_analysis.json (\"result\": list of {id, root_cause, evidence, layer, fix, general, priority}); your\ngroup entries are listed below by id. Also read bench/findings.md (F1-F13)…",
+      "promptFramed": true,
+      "lastProgressAt": 1795825799168,
+      "tokens": 280098,
+      "toolCalls": 71,
+      "durationMs": 2152841,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-pub-P3\",\"branch\":\"pub-P3\",\"commit\":\"f00a8ae fix(runtime,plan_run): public-suite root causes (E41)\",\"per_id\":[{\"id\":\"uitp-overlapped\",\"status\":\"fixed\",\"note\":\"runtime.act: before CLICK/TYPE a hit-test at the element's centre; if covered, scrollIntoView({block:'center',inline:'center'}) (scrolls nested boxes). After fill the value is read back (input_value or innerText; la…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 4,
+      "label": "review:P2",
+      "phaseIndex": 2,
+      "phaseTitle": "Review",
+      "agentId": "a7d7667735daccdd8",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795825363294,
+      "queuedAt": 1795825363271,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "fix-needed",
+      "promptPreview": "Adversarial re-review of DOMPilot branch pub-P2 in clone D:\\re-light\\mp-pub-P2 (commit 7aefb24), group P2, which implements fixes for these analysis entries of D:\\re-light\\minor-project\\research_notes\\autopilot\\public_failure_analysis.json: cross/patch-history, ti-tinymce-iframe#patch-drops-value, books-deep-page, yt-playback-speed (nested do patch), ti-hovers (reveal for near/next - call env.reve…",
+      "promptFramed": true,
+      "lastProgressAt": 1795826391116,
+      "tokens": 251818,
+      "toolCalls": 71,
+      "durationMs": 1027820,
+      "resultPreview": "{\"verdict\":\"fix-needed\",\"findings\":[{\"severity\":\"blocker\",\"file\":\"D:\\\\re-light\\\\mp-pub-P2\\\\dompilot\\\\plan_lang.py\",\"issue\":\"ti-hovers: the report says the live task \\\"fails honestly instead of opening user 1\\\". It does not. PlaywrightEnv.reveal has no near argument, so _near (line 1377) reveals by label alone. That hovers the FIRST card. The re-read then finds exactly one 'View profile' (user 1's)…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 5,
+      "label": "review:P3",
+      "phaseIndex": 2,
+      "phaseTitle": "Review",
+      "agentId": "aa47870210464cf88",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795825799188,
+      "queuedAt": 1795825799176,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "fix-needed",
+      "promptPreview": "Adversarial re-review of DOMPilot branch pub-P3 in clone D:\\re-light\\mp-pub-P3 (commit f00a8ae fix(runtime,plan_run): public-suite root causes (E41)), group P3, which implements fixes for these analysis entries of D:\\re-light\\minor-project\\research_notes\\autopilot\\public_failure_analysis.json: uitp-overlapped (hit-test before TYPE/CLICK, scrollIntoView center, read-back after fill -> raise on mism…",
+      "promptFramed": true,
+      "lastProgressAt": 1795827137262,
+      "tokens": 220657,
+      "toolCalls": 74,
+      "durationMs": 1338073,
+      "resultPreview": "{\"verdict\":\"fix-needed\",\"findings\":[{\"severity\":\"major\",\"file\":\"D:\\\\re-light\\\\mp-pub-P3\\\\dompilot\\\\runtime.py\",\"issue\":\"Runtime._click retries every click TimeoutError through _find_again, including a timeout that comes after Playwright already did the click. Playwright's click then waits for the navigation it started to commit; its log says 'click action done' and 'waiting for scheduled navigatio…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 6,
+      "label": "refix:P2",
+      "phaseIndex": 3,
+      "phaseTitle": "Refix",
+      "agentId": "a87c93463c0cd42f2",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795826391148,
+      "queuedAt": 1795826391129,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "D:\\re-light\\mp-pub-P2",
+      "promptPreview": "You implement general fixes for DOMPilot (D:\\re-light\\minor-project, git repo, branch master). Read the root-cause analysis of 24 failing\npublic benchmark tasks: D:\\re-light\\minor-project\\research_notes\\autopilot\\public_failure_analysis.json (\"result\": list of {id, root_cause, evidence, layer, fix, general, priority}); your\ngroup entries are listed below by id. Also read bench/findings.md (F1-F13)…",
+      "promptFramed": true,
+      "lastProgressAt": 1795827775612,
+      "tokens": 238348,
+      "toolCalls": 98,
+      "durationMs": 1384463,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-pub-P2\",\"branch\":\"pub-P2\",\"commit\":\"b38eb00\",\"per_id\":[{\"id\":\"blocker ti-hovers (plan_lang _near label-only reveal + nearest fallback)\",\"status\":\"fixed\",\"note\":\"Reproduced with the reviewer's /hovers replica in real Chromium: it opened /users/1 with a confident 'near text' click and 0 LLM calls. Fix in _near: a hover-only copy is revealed only when env.reveal takes near …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 7,
+      "label": "review:P1",
+      "phaseIndex": 2,
+      "phaseTitle": "Review",
+      "agentId": "a033683fa3c08abee",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795826788694,
+      "queuedAt": 1795826788678,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "fix-needed",
+      "promptPreview": "Adversarial re-review of DOMPilot branch pub-P1 in clone D:\\re-light\\mp-pub-P1 (commit 61e0c80), group P1, which implements fixes for these analysis entries of D:\\re-light\\minor-project\\research_notes\\autopilot\\public_failure_analysis.json: ti-tinymce-iframe, dq-date-picker, dq-autocomplete, dq-practice-form, pta-exceptions, pta-table-filter (state field + the label part of pta-table-filter/dropdo…",
+      "promptFramed": true,
+      "lastProgressAt": 1795827822729,
+      "tokens": 193834,
+      "toolCalls": 51,
+      "durationMs": 1034034,
+      "resultPreview": "{\"verdict\":\"fix-needed\",\"findings\":[{\"severity\":\"major\",\"file\":\"D:\\\\re-light\\\\mp-pub-P1\\\\dompilot\\\\collect.js (push() line 757 + dataHref() lines 734-744; same in extension/collect.js)\",\"issue\":\"data-href / data-url / data-link is now reported as `href` for every element, not only the cursor:pointer JS tiles it was added for. data-url is often an AJAX endpoint that many buttons share, with the ite…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 8,
+      "label": "refix:P3",
+      "phaseIndex": 3,
+      "phaseTitle": "Refix",
+      "agentId": "a47b3890e83b044ae",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795827137289,
+      "queuedAt": 1795827137273,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "D:\\re-light\\mp-pub-P3",
+      "promptPreview": "You implement general fixes for DOMPilot (D:\\re-light\\minor-project, git repo, branch master). Read the root-cause analysis of 24 failing\npublic benchmark tasks: D:\\re-light\\minor-project\\research_notes\\autopilot\\public_failure_analysis.json (\"result\": list of {id, root_cause, evidence, layer, fix, general, priority}); your\ngroup entries are listed below by id. Also read bench/findings.md (F1-F13)…",
+      "promptFramed": true,
+      "lastProgressAt": 1795827932906,
+      "tokens": 144398,
+      "toolCalls": 52,
+      "durationMs": 795616,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-pub-P3\",\"branch\":\"pub-P3\",\"commit\":\"c311cc0\",\"per_id\":[{\"id\":\"major: Runtime._click retries a click Playwright already did (slow 204 / download POST pressed twice)\",\"status\":\"fixed\",\"note\":\"Confirmed first: on f00a8ae the server got 2 POSTs for both reply types. The fix is a new helper, runtime._done_already(e), which spots 'action done' or 'waiting for scheduled navigat…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 9,
+      "label": "refix:P1",
+      "phaseIndex": 3,
+      "phaseTitle": "Refix",
+      "agentId": "a96790edb925201ce",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1795827822759,
+      "queuedAt": 1795827822740,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "D:\\re-light\\mp-pub-P1",
+      "promptPreview": "You implement general fixes for DOMPilot (D:\\re-light\\minor-project, git repo, branch master). Read the root-cause analysis of 24 failing\npublic benchmark tasks: D:\\re-light\\minor-project\\research_notes\\autopilot\\public_failure_analysis.json (\"result\": list of {id, root_cause, evidence, layer, fix, general, priority}); your\ngroup entries are listed below by id. Also read bench/findings.md (F1-F13)…",
+      "promptFramed": true,
+      "lastProgressAt": 1795829140088,
+      "tokens": 192249,
+      "toolCalls": 60,
+      "durationMs": 1317328,
+      "resultPreview": "{\"clone\":\"D:\\\\re-light\\\\mp-pub-P1\",\"branch\":\"pub-P1\",\"commit\":\"ae265a4\",\"per_id\":[{\"id\":\"review-1 (major) data-href on every element\",\"status\":\"fixed\",\"note\":\"Verified: three Remove buttons sharing data-url=/cart/change all got href '/cart/change', and Runtime.exact_match('click \\\"Remove\\\"') returned row 1. Fix in collect.js dataHref()/push(): data-href is read only for pointer-pass items (JS-only…"
+    }
+  ],
+  "totalTokens": 2164387,
+  "totalToolCalls": 679
+}
