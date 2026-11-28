@@ -609,6 +609,13 @@ Hypotheses for run 5 (E18):
 - **`click next` on a single button (16-task, task 13):** `repeat 5: click next "Add Element"` failed rounds 2-5 ("already used") and, since E39 no longer reuses a patch for a line that once worked, paid 4 patch calls. Fix: `click next` on a group of ONE button presses it again (links / `open next` stay one-time). Task 13: 5 -> 1 call.
 - **A labelled select "named by its options" (`admin-invite-user` variant):** E41's rule for unlabelled selects took the one-word label "Role" as option-derived because its placeholder option says "Choose a role", so `select "Support" from "Team"` landed on Role. Fix: an option-derived name needs >= 3 words. 748 tests.
 
+- **Result (c), public (`e46_public`, code with E47 but before E48):** cold **37/45**, warm 34/45 (1.09 calls/run, 29/45 with 0 calls), variants 70/90; **141/180 verified, 1.71 calls/run**; where both verified: 1.59 -> 0.41 calls, 17.2 -> 11.0 s. Paired vs E44: verified 148 -> 141 (McNemar p = 0.19), calls 1.61 -> 1.71 (sign test p = 0.048) - **H46(c) not met cleanly**: the E45 safety fixes cost some deferrals (variant runs: more calls in 24, fewer in 6). Paired vs E38: 112 -> 141 verified (p = 2.5e-5), 2.26 -> 1.71 calls (p = 2.6e-4).
+
+### E48 — Recovering the E45 cost on public sites (hypothesis written before measuring, 2026-11-28)
+- **Diagnosis (e46_public logs):** 26 of the extra failures were "no element shares a word" right after a menu click on YouTube's player: the next decision came > 2 s after the click (more work per read since E45: press watch, page text before each press, shadow and pointer passes), so E41's one-time wait-and-retry (window 2 s) never ran; on animekai every click opens a pop-under, and E45's doubt note sent each correct `done` back to the planner.
+- **Changes:** retry window 5 s (failure path only, one 1 s wait); the pop-under doubt kept only for add / buy / commit / create presses, otherwise a log note. 749 tests.
+- **H48 (public suite, paired with e46_public):** LLM calls/run lower than E46 (sign test p < 0.05) with verified not lower; back to E44's level (~1.6 calls/run, ~148/180).
+
 ---
 
 ## 6. Threats to validity (things that could make our numbers wrong)
