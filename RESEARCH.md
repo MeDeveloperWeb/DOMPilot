@@ -581,7 +581,8 @@ Hypotheses for run 5 (E18):
 ### E43 — Speed switches through the accuracy gates (2026-11-28)
 - **Question:** do package D's int8 encoder and short request format keep Laya's accuracy on the live suites (dev 25 + fresh 21; gate = at least 24/25 and 20/21, the E28/E29 level)?
 - **Result (`dompilot/laya_gates.py`, same pages, one arm at a time, `checkpoints/laya-browser/gates/`):** default **24/25 + 20/21**, median 1,204 ms/decision (was ~1.6 s in E29: the E36 loader, logit cache and no-overlap skip); **int8 25/25 + 20/21, 1,032 ms (1.17x)**; short format 24/25 + **19/21**, **398 ms (3.0x)**.
-- **Decision (pending the paired Mind2Web check):** int8 passes the live gates; adopt it as the default only if E26's paired step test (McNemar vs default, same steps) is not significantly worse. The short format fails the fresh gate by one case: stays off for laya-browser; the fine-tune (H28) trains on the short format, so it may recover the accuracy at 3x speed.
+- **Paired Mind2Web step test (`laya_eval.py`, first 10 Cross-Task tasks, 115 steps, same steps):** element right default **73/115** vs int8 **70/115** (only default 9, only int8 6, McNemar exact p = 0.61); full step 72 vs 68 (p = 0.45). Not significantly worse - but lower point estimate for a 1.17x speed gain (~170 ms/decision).
+- **Decision:** int8 stays **off** (Prakash prioritises accuracy; the gain is small); fp32 stays the default. The short format stays off (fails the fresh gate); it is the fine-tune's input format (H28), where it may keep accuracy at 3x speed. (Both still worse than MiniLM v1 on these steps, as in E26 - Prakash's choice of Laya.)
 
 ---
 
