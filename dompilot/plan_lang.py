@@ -1422,6 +1422,12 @@ class Interpreter:
                 self._do_action(el, "CLICK", "", False, f"{verb} next {st.args[0]}", how=f"DOMPilot next {conf:.2f}")
                 self.stats["fast"] += 1
                 return None
+        if verb == "click" and len(group) == 1 and not group[0].href and group[0].role == "button":
+            # E47 (16-task regression, task 13): `repeat 5: click next "Add Element"` on a page with ONE such button
+            # means "press it again" - there is no list to walk. Links (`open next`) stay one-time.
+            self._do_action(group[0], "CLICK", "", False, f"{verb} next {st.args[0]}", how=f"DOMPilot again {conf:.2f}")
+            self.stats["fast"] += 1
+            return None
         raise StepFailed(f'every element matching "{st.args[0]}" was already used in this run')
 
     def _next_result(self, after_back: bool = False, after_result: bool = False):

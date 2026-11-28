@@ -682,3 +682,11 @@ def test_a_rejected_press_rearms_submit_but_a_working_one_does_not():
     res2 = make(env2).run('type "FLAT200" into "Coupon code"\nclick "Apply"\ntype "FLAT200" into "Coupon code"\n'
                           'click "Apply"\ndone "x"')
     assert res2["status"] == "stopped"
+
+
+def test_click_next_on_a_single_button_presses_it_again():
+    # E47 (16-task regression, task 13): "repeat 5: click next "Add Element"" with ONE Add Element button
+    env = ActEnv({"p": [("button", "Add Element", "", "div.example>button"), ("link", "Home", "/", "nav>a")]}, "p")
+    res = make(env).run('repeat 5:\n    click next "Add Element"\ndone "added"')
+    assert res["status"] == "done" and res["stats"]["llm_calls"] == 0
+    assert [a[1] for a in env.actions] == ["Add Element"] * 5
