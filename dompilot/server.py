@@ -68,11 +68,16 @@ def candidates(r: dict) -> str:
     return "; ".join(f'[{e.index}] {e.role} "{e.label[:40]}" ({p:.0%})' for e, p in r.get("top", []))
 
 
+def element_of(e: dict) -> Element:
+    """An element the extension read (panel.js readPage) - every field collect.js gives, like extractor.extract."""
+    return Element(index=e["index"], role=e["role"], label=e["label"], selector=f'[data-dompilot="{e["index"]}"]',
+                   href=e.get("href", ""), path=e.get("path", ""), dialog=bool(e.get("dialog", False)),
+                   modal=bool(e.get("modal", False)), chrome=bool(e.get("chrome", False)),
+                   state=str(e.get("state") or ""), options=list(e.get("options") or []))
+
+
 def decide_step(req: dict) -> dict:
-    elements = [Element(index=e["index"], role=e["role"], label=e["label"],
-                        selector=f'[data-dompilot="{e["index"]}"]', href=e.get("href", ""),
-                        path=e.get("path", ""))
-                for e in req.get("elements", [])]
+    elements = [element_of(e) for e in req.get("elements", [])]
     if not elements:
         return {"status": "stuck", "note": "no interactive elements on this page", "log": []}
     RT.history = list(req.get("history", []))
@@ -132,11 +137,7 @@ class ExtensionEnv:
         self.url, self.title = page.get("url", ""), page.get("title", "")
         self.read_at = time.monotonic()
         self.page_text = page.get("text", "")
-        self.elements = [Element(index=e["index"], role=e["role"], label=e["label"],
-                                 selector=f'[data-dompilot="{e["index"]}"]', href=e.get("href", ""),
-                                 path=e.get("path", ""), dialog=bool(e.get("dialog", False)),
-                                 modal=bool(e.get("modal", False)))
-                         for e in page.get("elements", [])]
+        self.elements = [element_of(e) for e in page.get("elements", [])]
 
     def observe(self):
         # the page keeps changing while the planner thinks: an old snapshot is read again (E31)

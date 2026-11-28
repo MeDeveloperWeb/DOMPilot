@@ -156,7 +156,9 @@ async function readPage(tabId) {
     (f.result || []).forEach((e, local) => {
       frameOf.push({ frameId: f.frameId || 0, local });
       elements.push({ index: elements.length, role: e.role, label: e.label, href: e.href || '', path: e.path || '',
-                      dialog: !!e.dialog, modal: !!e.modal });
+                      dialog: !!e.dialog, modal: !!e.modal,
+                      // E41: the shared element contract (collect.js): page chrome, live state, a select's options
+                      chrome: !!e.chrome, state: e.state || '', options: Array.isArray(e.options) ? e.options : [] });
     });
   }
   return { url: tab.url, title: tab.title, elements, text: txt.result || '' };
