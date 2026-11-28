@@ -584,6 +584,11 @@ Hypotheses for run 5 (E18):
 - **Paired Mind2Web step test (`laya_eval.py`, first 10 Cross-Task tasks, 115 steps, same steps):** element right default **73/115** vs int8 **70/115** (only default 9, only int8 6, McNemar exact p = 0.61); full step 72 vs 68 (p = 0.45). Not significantly worse - but lower point estimate for a 1.17x speed gain (~170 ms/decision).
 - **Decision:** int8 stays **off** (Prakash prioritises accuracy; the gain is small); fp32 stays the default. The short format stays off (fails the fresh gate); it is the fine-tune's input format (H28), where it may keep accuracy at 3x speed. (Both still worse than MiniLM v1 on these steps, as in E26 - Prakash's choice of Laya.)
 
+
+### E44 — Both suites on the E41 + E42 code (hypothesis written before measuring, 2026-11-28)
+- **Merged:** E41 P1 collector (contenteditable editors as inputs, calendar gridcells, richer field names, value is content, JS-click spans via cursor:pointer, sortable headers, tree toggles, element state / options / chrome flags, custom dialogs and overlays, labels for unlabeled checkboxes), P2 interpreter (patch history to the planner, setup-only patch check, `open next result` after `open`, nested `do` patches, reveal for near/next, `check` / `uncheck`, `open` never targets form controls, one wait-and-retry, chrome-aware result lists, state shown to the planner), P3 runtime (hit-test + read-back for typing, number guard, click-timeout retry with a reason, chrome rule for same-label copies, pop-under recovery, hover reveal near an anchor); E42 memory (PIN code not secret, adjacent slots) + F14 (a rejected press re-arms). Each group re-reviewed adversarially; 602 tests.
+- **H44:** public suite cold >= 33/45 verified (E38: 28) with forms cold >= 10/18 (E38: 6); public warm <= 0.3 calls where cold succeeded; localhost no worse than E40 (124/140, 1.51 calls/run).
+
 ---
 
 ## 6. Threats to validity (things that could make our numbers wrong)
