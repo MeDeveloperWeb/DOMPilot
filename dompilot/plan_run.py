@@ -164,9 +164,11 @@ _JS_NEAREST = r"""([anchor, ids]) => {
     const p = n.nodeType === 3 && (n.parentElement || host(n));
     if (p && norm(n.textContent).includes(want) && shown(p)) anchors.push(p);
   }
+  // E41 re-review (ti-hovers): the text must be SHOWN there - textContent also holds hidden text (card 2's caption,
+  // display:none until hovered, made card 2 the anchor of card 1's shown copy); innerText leaves it out
   if (!anchors.length) {
     const els = nodes.filter((e) => e.nodeType === 1 && e !== document.body && !['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(e.tagName)
-      && norm(e.textContent).includes(want) && shown(e));
+      && norm(e.textContent).includes(want) && shown(e) && norm(e.innerText ?? e.textContent).includes(want));
     els.sort((a, b) => a.textContent.length - b.textContent.length);
     anchors = els.slice(0, 5);
   }

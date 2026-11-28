@@ -334,7 +334,8 @@ SPEED = {"player": [("button", "Settings", "")],
          "speeds": [("button", "Increase playback speed 0.05", ""), ("button", "2", ""), ("button", "1.5", "")]}
 
 
-def test_a_do_patch_inside_an_expansion_replaces_the_rest_of_it():
+def test_a_patch_inside_an_expansion_skips_the_later_line_whose_value_it_already_put():
+    # the nested `do` chose 2; the expansion's own `select "2"` then ran and set the speed back (yt-playback-speed)
     env = FakeEnv(SPEED, "player", on_click={("player", "Settings"): "menu", ("menu", "Tempo"): "speeds"})
     planner = FakePlanner(
         expand=['click "Settings"\nclick "Playback speed"\nselect "2" from "Playback speed"',
@@ -344,8 +345,46 @@ def test_a_do_patch_inside_an_expansion_replaces_the_rest_of_it():
     res = it.run('do "set the playback speed to 2"\ndone "speed 2"')
     assert res["status"] == "done" and res["stats"]["patches"] == 1
     assert [a[1] for a in env.actions] == ["Settings", "Tempo", "2"]           # the old select never ran
-    assert any("dropped" in line for line in res["log"])
+    assert any(line.startswith('skipped select "2" from "Playback speed"') for line in res["log"])
     assert not any("set the playback speed" in k for k in it.skills)          # it needed a patch: not stored
+
+
+def test_a_do_patch_for_one_line_of_an_expansion_keeps_the_lines_after_it():
+    # re-review of P2 (major): a `do` patch that replaced only the failed line dropped the rest of the expansion -
+    # the playlist was never ticked, and the run reached the main program's done (a false done)
+    pages = {"video": [("button", "More actions", ""), ("button", "Close", "")],
+             "menu": [("button", "Save", ""), ("button", "Close", "")],
+             "dialog": [("checkbox", "Breakfast", ""), ("button", "Close", "")]}
+    env = FakeEnv(pages, "video", on_click={("video", "More actions"): "menu", ("menu", "Save"): "dialog"})
+    planner = FakePlanner(expand=['click "Save"\nclick "Breakfast"\nclick "Close"',
+                                  'click "More actions"\nclick "Save"'],
+                          patch=['do "open the more actions menu and click Save"'])
+    res = make(env, planner).run('do "save this video to playlist Breakfast"\ndone "saved"')
+    assert res["status"] == "done"
+    assert [a[1] for a in env.actions] == ["More actions", "Save", "Breakfast", "Close"]
+
+
+def test_a_do_patch_that_typed_the_failed_value_keeps_the_other_fields_of_the_expansion():
+    pages = {"dlg": [("input", "Full name", ""), ("input", "Email address", ""), ("button", "Send invite", "")]}
+    env = FakeEnv(pages, "dlg")
+    planner = FakePlanner(expand=['type "Neha" into "Name of person"\ntype "n@x.in" into "Email"\n'
+                                  'click "Send invite"', 'type "Neha" into "Full name"'],
+                          patch=['do "fill in the full name Neha"'])
+    res = make(env, planner).run('do "invite Neha n@x.in"\ndone "invited"')
+    assert env.actions == [("TYPE", "Full name", "Neha", False), ("TYPE", "Email address", "n@x.in", False)]
+    assert res["message"].startswith("needs permission") and "Send invite" in res["message"]
+
+
+def test_the_same_value_for_a_second_field_is_still_typed():
+    # a patch that typed the failed line's own value is that line - "Confirm email" with the same value still runs
+    pages = {"form": [("input", "Email address", ""), ("input", "Confirm email", ""), ("button", "Next", "")]}
+    env = FakeEnv(pages, "form")
+    planner = FakePlanner(expand=['type "a@b.in" into "Mail"\ntype "a@b.in" into "Confirm email"\nclick "Next"'],
+                          patch=['type "a@b.in" into "Email address"'])
+    res = make(env, planner).run('do "fill in the email twice"\ndone "ok"')
+    assert res["status"] == "done"
+    assert env.actions == [("TYPE", "Email address", "a@b.in", False), ("TYPE", "Confirm email", "a@b.in", False),
+                           ("CLICK", "Next", "", False)]
 
 
 def test_a_do_patch_in_the_main_program_keeps_the_lines_after_it():
@@ -397,20 +436,49 @@ def test_click_near_reveals_the_hover_card_of_the_anchor_and_decides_again():
     assert env.revealed == [("View profile", "name: user2")] and env.url == "/users/2"
 
 
-def test_an_env_whose_reveal_takes_no_anchor_is_called_with_the_label_only():
+def test_near_never_hovers_by_label_alone():
+    # re-review of P2 (blocker): an env whose reveal takes no anchor hovers the FIRST card; its copy was then the only
+    # one, and the browser's nearest() matched the anchor through card 2's hidden caption - user 1's profile was
+    # opened as "near name: user2", a confident wrong click and a false done. Such a line now goes to the planner.
     class OldHoverEnv(ActEnv):
         revealed = []
 
         def reveal(self, text):
             self.revealed.append(text)
-            self.url = self.title = "hover2"
+            self.url = self.title = "hover1"
             return True
 
         def nearest(self, anchor, candidates):
-            return candidates[0]
-    env = OldHoverEnv(HOVERS, "users")
-    res = wmake(env).run('click "View profile" near "name: user2"\ndone "profile 2"')
-    assert res["status"] == "done" and env.revealed == ["View profile"]
+            return candidates[0]                          # (the JS second pass: the only candidate)
+    pages = dict(HOVERS, hover1=[("button", "User avatar", ""), ("link", "View profile", "/users/1"),
+                                 ("button", "User avatar", ""), ("button", "User avatar", "")],
+                 **{"/users/1": [("link", "Home", "")]})
+    env = OldHoverEnv(pages, "users")
+    planner = FakePlanner(patch=['done "gave up"'])
+    res = wmake(env, planner).run('click "View profile" near "name: user2"\ndone "profile 2"')
+    assert env.revealed == [] and env.actions == [] and res["message"] == "gave up"
+    assert "unsure" in planner.calls[0][1]["error"]
+
+
+def test_a_copy_left_shown_by_an_earlier_hover_is_not_taken_for_another_anchor():
+    # card 2 is still hovered (an earlier step); `near "name: user3"`: the one shown copy is user 2's, and the anchor is
+    # not shown - the env is asked to hover the anchor's card, then the line decides again
+    env = HoverEnv(dict(HOVERS, hover3=[("button", "User avatar", ""), ("button", "User avatar", ""),
+                                        ("button", "User avatar", ""), ("link", "View profile", "/users/3")],
+                        **{"/users/3": [("link", "Home", "")]}), "hover2")
+    res = wmake(env).run('click "View profile" near "name: user3"\ndone "profile 3"')
+    assert res["status"] == "done" and env.revealed == [("View profile", "name: user3")] and env.url == "/users/3"
+
+
+def test_a_copy_left_shown_with_an_env_that_cannot_hover_by_anchor_goes_to_the_planner():
+    class NoRevealEnv(ActEnv):
+        def nearest(self, anchor, candidates):
+            return None                                   # "name: user3" is not shown anywhere
+    env = NoRevealEnv(HOVERS, "hover2")
+    planner = FakePlanner(patch=['done "gave up"'])
+    res = wmake(env, planner).run('click "View profile" near "name: user3"\ndone "profile 3"')
+    assert env.actions == [] and res["message"] == "gave up"
+    assert 'cannot find "name: user3"' in planner.calls[0][1]["error"]
 
 
 def test_click_next_reveals_a_hover_menu_too():
@@ -580,3 +648,102 @@ def test_select_a_year_from_an_unlabelled_year_select():
     res = pl.Interpreter(YearRT(), env, FakePlanner(), "g", say=lambda *_: None, skills={}).run(
         'select "2025" from "Year"\ndone "picked"')
     assert res["status"] == "done" and env.actions == [("SELECT", cut(YEARS), "2025", False)]
+
+
+# ----------------------------------------------------------------------------- re-review of P2
+# (the blocker and the nested-do finding are with ti-hovers and yt-playback-speed above)
+
+def test_check_decides_among_the_checkable_elements():
+    # signup-wizard: the terms checkbox's label holds a "Terms of Service" link, which matched as well or better
+    env = StateEnv({"step4": [("link", "Terms of Service", "/signup/terms"),
+                              ("checkbox", "I agree to the Terms of Service and Privacy Policy", "", "",
+                               {"state": "unchecked"}),
+                              ("button", "Create account", "")]}, "step4")
+    res = wmake(env).run('check "Terms of Service"\ndone "agreed"')
+    assert res["status"] == "done" and res["stats"]["llm_calls"] == 0
+    assert env.actions == [("CLICK", "I agree to the Terms of Service and Privacy Policy", "", False)]
+    env2 = StateEnv({"p": [("link", "Beginner courses Beginner", "/x"),
+                           ("checkbox", "Beginner", "", "", {"state": "unchecked"})]}, "p")
+    res2 = wmake(env2).run('check "Beginner courses"\ndone "ok"')
+    assert res2["status"] == "done" and env2.actions == [("CLICK", "Beginner", "", False)]
+
+
+def test_a_picked_element_that_is_not_checkable_is_stored_as_a_click():
+    # a custom toggle with no state: a stored `check` line failed on every replay ("not a checkbox")
+    page = {"form": [("button", "I agree to the terms", ""), ("button", "Create account", "")]}
+    env = FakeEnv(page, "form")
+    it = make(env, FakePlanner(patch=['pick 0 "the terms toggle"']))
+    res = it.run('check "Terms"\ndone "ok"')
+    assert res["status"] == "done" and env.actions == [("CLICK", "I agree to the terms", "", False)]
+    prog = it.effective_program()
+    assert prog.splitlines()[0] == 'click "I agree to the terms"'
+    env2 = FakeEnv(page, "form")
+    res2 = make(env2).run(prog)                                   # (no planner replies: a call would raise)
+    assert res2["status"] == "done" and env2.actions == [("CLICK", "I agree to the terms", "", False)]
+
+
+def test_a_picked_checkbox_is_stored_as_a_check_line():
+    env = StateEnv({"form": [("checkbox", "I agree to the terms", "", "", {"state": "unchecked"}),
+                             ("button", "Create account", "")]}, "form")
+    it = wmake(env, FakePlanner(patch=['pick 0 "the terms box"']))
+    res = it.run('check "Consent"\ndone "ok"')
+    assert res["status"] == "done" and it.effective_program().splitlines()[0] == 'check "I agree to the terms"'
+
+
+def test_a_pick_described_as_check_out_still_needs_permission():
+    # the verb of a check line is no part of its words - but only for check / uncheck lines, not a pick's description
+    env = FakeEnv({"cart": [("button", "Continue ›", ""), ("link", "Home", "")]}, "cart")
+    res = make(env, FakePlanner(patch=['pick 0 "check out now"'])).run('click "Proceed"\ndone "ok"')
+    assert res["message"].startswith("needs permission") and env.actions == []
+
+
+def test_a_patch_that_made_the_line_optional_is_not_run_again():
+    # the planner's `if found` around the same line, and the field is not there: the step was skipped on purpose
+    env = FakeEnv({"cart": [("input", "Search products", ""), ("button", "Place order", "")]}, "cart")
+    planner = FakePlanner(patch=['if found "Coupon code":\n    type "SAVE10" into "Coupon code"'])
+    res = make(env, planner).run('type "SAVE10" into "Coupon code"\ndone "no coupon field"')
+    assert res["status"] == "done" and len(planner.calls) == 1 and env.actions == []
+
+
+@pytest.mark.parametrize("line, kind, args", [
+    ('check "Select" near "Karan Malhotra"', "check_near", ["Select", "Karan Malhotra"]),
+    ('uncheck "Select" near "Karan Malhotra"', "uncheck_near", ["Select", "Karan Malhotra"]),
+    ('check the "Select" checkbox next to "Karan Malhotra"', "check_near", ["Select", "Karan Malhotra"]),
+    ('tick "Select" for "Karan Malhotra"', "check_near", ["Select", "Karan Malhotra"]),
+    ('untick "Select" beside "Karan Malhotra"', "uncheck_near", ["Select", "Karan Malhotra"]),
+    ('check "Select" next to Karan Malhotra', "check_near", ["Select", "Karan Malhotra"]),
+])
+def test_check_near_parses(line, kind, args):
+    st = pl.parse(line)[0]
+    assert (st.kind, st.args) == (kind, args)
+
+
+def rows(a="unchecked", b="unchecked"):
+    return {"admin": [("link", "Neha Sharma", "/u/1"), ("checkbox", "Select row", "", "", {"state": a}),
+                      ("link", "Karan Malhotra", "/u/2"), ("checkbox", "Select row", "", "", {"state": b})]}
+
+
+def test_check_near_ticks_the_copy_in_the_anchors_row():
+    env = StateEnv(rows(), "admin")
+    res = make(env).run('check "Select row" near "Karan Malhotra"\ndone "selected"')
+    assert res["status"] == "done" and res["stats"]["llm_calls"] == 0
+    assert [r[-1]["state"] for r in env.pages["admin"] if r[0] == "checkbox"] == ["unchecked", "checked"]
+    env2 = StateEnv(rows(b="checked"), "admin")
+    res2 = make(env2).run('check "Select row" near "Karan Malhotra"\ndone "selected"')
+    assert res2["status"] == "done" and env2.actions == []                       # already ticked: no click
+    env3 = StateEnv(rows(a="checked", b="checked"), "admin")
+    res3 = make(env3).run('uncheck "Select row" near "Neha Sharma"\ndone "unselected"')
+    assert res3["status"] == "done"
+    assert [r[-1]["state"] for r in env3.pages["admin"] if r[0] == "checkbox"] == ["unchecked", "checked"]
+
+
+def test_a_picked_copy_among_identical_checkboxes_is_stored_with_its_anchor():
+    env = StateEnv(rows(), "admin")
+    it = make(env, FakePlanner(patch=['pick 3 "the box in Karan\'s row"']))
+    res = it.run('check "Karan"\ndone "ok"')
+    assert res["status"] == "done"
+    assert it.effective_program().splitlines()[0] == 'check "Select row" near "Karan Malhotra"'
+
+
+def test_the_planner_is_told_about_check_near():
+    assert 'check "<label>" near "<' in pl.LANGUAGE

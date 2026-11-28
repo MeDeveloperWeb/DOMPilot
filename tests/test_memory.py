@@ -726,3 +726,20 @@ def test_not_and_cant_in_typed_searched_or_selected_data_are_data(tmp_path):
     m = _learned(tmp_path / "d", "search for Red Lamp and open it", 'search "Red Lamp"\nopen "Red Lamp"')
     assert m.recall("search for Blue Mug and open it")[0] == 'search "Blue Mug"\nopen "Blue Mug"'
     assert m.recall("search for everything except Red Lamp and open it") is None
+
+
+def test_check_and_uncheck_targets_are_slots_like_click_targets():
+    # re-review of E41 (P2): the planner writes check / uncheck for checkboxes now; their targets were no slot
+    # positions, so a filter program never became a template (each variant cost a planner call)
+    goal_re, prog_t, kinds = mem.make_template("show only Java courses for Beginner level",
+                                               'check "Java"\ncheck "Beginner"\ndone "ok"')
+    assert kinds == ["text:Java", "text:Beginner"]
+    assert mem.fill_template("show only Python courses for Advanced level", goal_re, prog_t, kinds) == \
+        'check "Python"\ncheck "Advanced"\ndone "ok"'
+    goal_re, prog_t, kinds = mem.make_template("untick the Beginner level filter", 'uncheck "Beginner"')
+    assert kinds == ["text:Beginner"]
+    assert mem.fill_template("untick the Expert level filter", goal_re, prog_t, kinds) == 'uncheck "Expert"'
+    goal_re, prog_t, kinds = mem.make_template("select the row of Karan Malhotra",
+                                               'check "Select row" near "Karan Malhotra"')
+    assert mem.fill_template("select the row of Neha Sharma", goal_re, prog_t, kinds) == \
+        'check "Select row" near "Neha Sharma"'

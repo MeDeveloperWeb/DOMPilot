@@ -96,10 +96,12 @@ def _modal(el) -> bool:
     return bool(m) if m is not None else bool(getattr(el, "dialog", False))
 
 
-ACTION_KINDS = {"search", "click", "open", "type", "select", "click_near", "open_near", "click_next", "open_next",
-                "next_result", "back", "check", "uncheck"}   # statements that act on the page (E37 effective-program rule)
+CHECK_KINDS = ("check", "uncheck", "check_near", "uncheck_near")   # E41: tick / untick (re-review: also `near`)
+NEAR_KINDS = ("click_near", "open_near", "check_near", "uncheck_near")
+ACTION_KINDS = {"search", "click", "open", "type", "select", "click_next", "open_next", "next_result", "back",
+                *CHECK_KINDS, *NEAR_KINDS}   # statements that act on the page (E37 effective-program rule)
 CHECKS = ("if_found", "if_text")         # E39 (finding 18): a patch of a check is for this page, not the program
-TARGETED = {"click", "open", "click_near", "open_near", "click_next", "open_next", "check", "uncheck"}   # arg 0 = a label
+TARGETED = {"click", "open", "click_next", "open_next", *CHECK_KINDS, *NEAR_KINDS}   # arg 0 = a label
 FRESH_S = 2.0              # env.observe() reads the page again when its snapshot is older (E31)
 DO_MAX_STEPS = 8           # v1.5: DOMPilot runs a `do` sub-goal itself for at most this many actions
 RISKY = re.compile(r"\b(buy|pay|purchase|place order|order now|checkout|check out|delete|send|post|"
@@ -132,7 +134,9 @@ LANGUAGE = """THE PLAN LANGUAGE (one statement per line; text in double quotes; 
                                       products, videos) - no name needed, so plan it right after search/open.
                                       Two open next result lines in a row = the next item of the SAME list
   check "<label>"  /  uncheck "<label>"   tick / untick a checkbox, radio or switch - only if it is not already
-                                      so (the element list shows (checked) / (unchecked)); never click one
+                                      so (the element list shows (checked) / (unchecked)); never click one.
+  check "<label>" near "<anchor>"     the same for one of several identical boxes ("Select row" in each row):
+                                      the copy closest to the anchor (the row's name); uncheck ... near too
   do "<sub-goal>"                     a small multi-step goal on a page you have not seen yet (e.g. "save this video to playlist Breakfast")
   if found "<label>":  ...   else:   ...    check whether the page shows that element (use its exact visible label)
   if text "<words>":  ...   else:   ...    check whether the page's text contains these words (a confirmation
@@ -150,7 +154,8 @@ model runs every line in ~0.1 s and remembers which elements it already used."""
 
 @dataclass
 class Stmt:
-    kind: str                      # search click open type select click_next open_next do
+    kind: str                      # search click open type select click_next open_next do check uncheck
+                                   # click_near open_near check_near uncheck_near
                                    # if_found repeat back report done pick
                                    # (fail: internal only, a `do` expansion's failed check - drop_reports)
     args: list = field(default_factory=list)
@@ -170,6 +175,8 @@ PATTERNS = [
     ("open_next", re.compile(rf"^open\s+next\s+{STR}$")),
     ("click_near", re.compile(rf"^click\s+{STR}\s+near\s+{STR}$")),
     ("open_near", re.compile(rf"^open\s+{STR}\s+near\s+{STR}$")),
+    ("check_near", re.compile(rf"^check\s+{STR}\s+near\s+{STR}$")),      # E41 re-review: rows of identical boxes
+    ("uncheck_near", re.compile(rf"^uncheck\s+{STR}\s+near\s+{STR}$")),
     ("click", re.compile(rf"^click\s+{STR}$")),
     ("open", re.compile(rf"^open\s+{STR}$")),
     ("check", re.compile(rf"^check\s+{STR}$")),            # E41 (ti-checkboxes): tick only if not ticked yet
@@ -189,8 +196,8 @@ PATTERNS = [
     ("pick", re.compile(rf"^pick\s+(\d+)\s+{STR}$")),
 ]
 BLOCKS = {"if_found", "if_text", "else", "repeat"}
-ACTIONS = {"search", "click", "open", "click_near", "open_near", "type", "select", "click_next", "open_next",
-           "next_result", "back", "pick", "check", "uncheck"}   # statements that change the page
+ACTIONS = {"search", "click", "open", "type", "select", "click_next", "open_next", "next_result", "back", "pick",
+           *CHECK_KINDS, *NEAR_KINDS}                      # statements that change the page
 
 
 def _unescape(s: str) -> str:
@@ -315,15 +322,16 @@ def _lenient(text: str) -> str | None:
     t = re.sub(r"^(un)?tick (?=\x01)", r"\1check ", t)                    # E41: tick "X" = check "X"
     t = re.sub(r" (into|from) the (?=\x01)", r" \1 ", t)                 # into the "Username" field
     t = re.sub(rf"(\x01\d+\x01) {ROLE_SUFFIX}(?= |:|$)", r"\1", t, flags=re.I)   # "Login" button, "X" text input box
-    t = re.sub(rf"^(click|open) (\x01\d+\x01) {QUOTED_NEAR} (\x01\d+\x01)$", r"\1 \2 near \3", t, flags=re.I)
-    m = (re.match(rf"^(click|open) (\x01\d+\x01) {BARE_NEAR} ([^\x01:]+)$", t, re.I)
+    near_verb = r"(click|open|check|uncheck)"                           # E41 re-review: check "X" next to "Y"
+    t = re.sub(rf"^{near_verb} (\x01\d+\x01) {QUOTED_NEAR} (\x01\d+\x01)$", r"\1 \2 near \3", t, flags=re.I)
+    m = (re.match(rf"^{near_verb} (\x01\d+\x01) {BARE_NEAR} ([^\x01:]+)$", t, re.I)
          or re.match(r"^(type|select) (\x01\d+\x01) (?:into|from) ([^\x01:]+)$", t))
     if m:                                                                 # below the password field
         w = _bare(m.group(3))
         if w is None:
             return None
         strs.append(q(w))
-        sep = "near" if m.group(1) in ("click", "open") else ("into" if m.group(1) == "type" else "from")
+        sep = {"type": "into", "select": "from"}.get(m.group(1), "near")
         t = f"{m.group(1)} {m.group(2)} {sep} \x01{len(strs) - 1}\x01"
     return HOLE.sub(lambda h: strs[int(h.group(1))], t)
 
@@ -435,11 +443,6 @@ MAX_CALLS_WITHOUT_ACTION = 4   # LLM calls in a row with no action in between ->
 
 class StepFailed(Exception):
     """DOMPilot was unsure, or the browser refused: becomes an LLM patch."""
-
-
-class _Replanned(Exception):
-    """E41 (yt-playback-speed): a line of a `do` expansion failed and its patch was a `do` of its own - the sub-goal
-    was planned again, so the rest of the old expansion must not run (it set the speed back). Caught by `_do`."""
 
 
 class CheckFailed(StepFailed):
@@ -572,7 +575,7 @@ class Interpreter:
         self._put: list[tuple] = []                     # (op, typed value / clicked label) of each action (E41)
         self._acted_at: tuple | None = None             # (time, page) of the last action: settle retry (E41)
         self._result_nav: tuple | None = None           # (list page, page it opened) of the last `open next result`
-        self._do_depth = 0                              # `do` expansions running now (E41: a nested do patch)
+        self._do_depth = 0                              # `do` expansions running now (E41: _done_by_patch)
         self._setup_checks = 0                          # setup-only patches run again so far (E41, _after_setup_patch)
         self.acted: list[tuple] = []                   # (url, command, role, label, nth, how) of each action
         self.examples: list[dict] = []                 # executor training examples (memory.log_training)
@@ -695,9 +698,12 @@ class Interpreter:
 
     # --- statements ----------------------------------------------------------------------
     def _block(self, stmts: list[Stmt]) -> None:
-        i = 0
+        i, skip = 0, set()                                # skip: lines of this block a patch already did (E41)
         while i < len(stmts):
             st = stmts[i]
+            if i in skip:
+                i += 1
+                continue
             keep, failed = None, False
             try:
                 extra = self._stmt(st, st.ctx)
@@ -718,12 +724,14 @@ class Interpreter:
                     self._keep_check(st, keep, extra)
                 mark, checks = len(self._put), self._setup_checks
                 self._block(extra)
-                # (only where the chain of patches ended: an inner patch line's own check already ran the line again)
+                # (only where the chain of patches ended: an inner patch line's own check already ran the line again;
+                # re-review: not when the patch holds a type / select / search line of its own - one its check
+                # skipped made the step optional on purpose, `if found "Coupon code": type ...`)
                 if (failed and st.kind in PUTS and checks == self._setup_checks
-                        and not self._value_put(st.args[0], mark)):
+                        and not any(s.kind in PUTS for s in walk(extra)) and not self._value_put(st.args[0], mark)):
                     self._after_setup_patch(stmts, i, st, extra)      # (a setup `do` too: the line is still to do)
-                elif failed and self._do_depth and any(s.kind == "do" for s in extra):
-                    raise _Replanned(f'{st.src} was planned again as {" / ".join(s.src for s in extra)[:120]}')
+                elif failed and self._do_depth:
+                    skip |= self._done_by_patch(stmts, i, st, mark)
             i += 1
 
     def _value_put(self, value: str, mark: int) -> bool:
@@ -735,6 +743,31 @@ class Interpreter:
             if op in ("TYPE", "SELECT") or (what and (STEPPER.search(what) or _whole(v, what) or _whole(what, v))):
                 return True
         return False
+
+    def _done_by_patch(self, stmts: list[Stmt], i: int, st: Stmt, mark: int) -> set[int]:
+        """E41 (yt-playback-speed), re-review: line i of a `do` expansion failed and its patch ran. The planner that
+        wrote the patch never saw the expansion, so the patch may already have put the value of a LATER line (a
+        nested `do "open Tempo and choose 2"`; the expansion's own `select "2" from "Playback speed"` then set the
+        speed back). Those later type / select / search lines are skipped - only those, and only for a value put more
+        often than the failed line itself needed it ("Confirm email" with the same address still runs). Every other
+        line of the expansion still runs, as the planner is told. Returns the indices skipped."""
+        done = self._put[mark:]
+        used = Counter([_norm(st.args[0])] if st.kind in PUTS else [])
+        skip = set()
+        for j in range(i + 1, len(stmts)):
+            s = stmts[j]
+            if s.kind not in PUTS or not _norm(s.args[0]):
+                continue
+            v = _norm(s.args[0])
+            # typed / chosen exactly that, or clicked it (an option "2", a speed "2.0")
+            hits = sum(1 for op, what in done if what and (what == v or (op == "CLICK" and _whole(v, what))))
+            if hits > used[v]:
+                used[v] += 1
+                skip.add(j)
+                note = f'skipped {s.src}: the patch for {st.src} already put "{s.args[0]}"'
+                self.log.append(note)
+                self.say(f"  [do] {note}")
+        return skip
 
     def _after_setup_patch(self, stmts: list[Stmt], i: int, st: Stmt, extra: list[Stmt]) -> None:
         """The patch of a failed type / select / search line ran but put no value in: it was a setup step (it clicked
@@ -827,7 +860,7 @@ class Interpreter:
         if k == "search":
             return self._act(f"type {st.args[0]} into the search box", "TYPE", st.args[0], press_enter=True,
                              want_role="input", field="search")
-        if k in ("click_near", "open_near"):
+        if k in NEAR_KINDS:
             return self._near(st)
         if k in ("click", "open"):
             # E41 (wood-saw): `open` goes somewhere - a link or a button, never a filter checkbox or a field
@@ -855,16 +888,20 @@ class Interpreter:
         raise StepFailed(f"cannot run {st.src!r}")
 
     # --- DOMPilot-backed primitives --------------------------------------------------------
-    def _decide(self, command: str, fits=None, avoid=()):
+    def _decide(self, command: str, fits=None, avoid=(), prefer=None):
         """fits(result) -> bool: may a pick among a dialog's elements alone be used (the kind of element the line
         needs)? None = any confident pick that carries the command's words. avoid: roles never decided (E41: an
-        `open` line). Returns every element read (page order for `near` / `next`), not only the ones decided among."""
+        `open` line). prefer(element) -> bool: decide among those elements only when the page has any (E41 re-review:
+        a check line - the checkboxes, not the "Terms of Service" link in the terms box's label). Returns every
+        element read (page order for `near` / `next`), not only the ones decided among."""
         els = self.env.observe()
         if not els:
             raise StepFailed("no interactive elements on the page")
         pool = [e for e in els if e.role not in avoid] if avoid else els
         if not pool:
             raise StepFailed(f"nothing on the page can be opened (only {', '.join(sorted(avoid))} elements)")
+        if prefer is not None:
+            pool = [e for e in pool if prefer(e)] or pool
         if self.memory is not None and self.env.url not in self._pages_seen:
             self._pages_seen.add(self.env.url)
             self.memory.observe_page(self.env.url, [e.label for e in els[:80]])
@@ -966,11 +1003,12 @@ class Interpreter:
             el = None
         if el is None:
             fits = lambda r: _checkable(r["element"])     # noqa: E731
-            r, _ = self._decide(f"click {label}", fits)   # (a click on it: exact labels and Laya's verbs)
+            # (a click on it: exact labels and Laya's verbs; among the page's checkable elements, if it has any)
+            r, _ = self._decide(f"click {label}", fits, prefer=_checkable)
             if self._unsure(r) and self._settle_retry():
-                r, _ = self._decide(f"click {label}", fits)
+                r, _ = self._decide(f"click {label}", fits, prefer=_checkable)
             if self._unsure(r) and self._reveal(label):
-                r, _ = self._decide(f"click {label}", fits)
+                r, _ = self._decide(f"click {label}", fits, prefer=_checkable)
             if r["status"] != "act":
                 raise StepFailed(f'DOMPilot is unsure ({r["reason"]}, confidence {r["confidence"]:.2f})')
             el, how = r["element"], f"DOMPilot {r['confidence']:.2f}"
@@ -996,7 +1034,7 @@ class Interpreter:
                              "option of its group")
         same = [e.index for e in self.env.observe() if e.role == el.role and e.label == el.label]
         nth = same.index(el.index) if el.index in same else 0
-        self._do_action(el, "CLICK", "", False, command, how=how)
+        self._do_action(el, "CLICK", "", False, command, how=how, check_line=True)
         if now is None:
             return                                        # no state known before: nothing to compare with
         same = [e for e in self.env.observe() if e.role == el.role and e.label == el.label]
@@ -1213,6 +1251,8 @@ class Interpreter:
         return bool(self.env.reveal(target.strip()))
 
     def _reveal_takes_near(self) -> bool:
+        if not hasattr(self.env, "reveal"):
+            return False
         try:
             params = inspect.signature(self.env.reveal).parameters.values()
         except (TypeError, ValueError):
@@ -1358,13 +1398,22 @@ class Interpreter:
         """click "<what>" near "<anchor>": for identical elements (6 x "Add to cart"), take the
         copy closest to the anchor in page order (product title, table row label, ...).
         DOMPilot must be sure what <what> is (top match + its exact duplicates) and must find
-        the anchor; the choice between the copies is then plain page structure, no guessing."""
-        verb = "click" if st.kind == "click_near" else "open"
+        the anchor; the choice between the copies is then plain page structure, no guessing.
+        check / uncheck "<what>" near "<anchor>" (E41 re-review): the same choice among the page's checkable
+        elements, then ticked / unticked only if it is not so yet (rows of identical "Select row" boxes)."""
+        verb = st.kind.split("_")[0]                      # click / open / check / uncheck
         what, anchor = st.args
         avoid = FORM_ROLES if verb == "open" else ()
+        boxes = verb in ("check", "uncheck")
+        prefer = _checkable if boxes else None
+        fits = (lambda r: _checkable(r["element"])) if boxes else None      # noqa: E731
+        # E41 (ti-hovers), re-review: copies shown only on hover (3 x "View profile", one per user card) are revealed
+        # only by an env that hovers the ANCHOR's card. One that hovers by label alone shows the first card's copy -
+        # then the only copy, and it was clicked as "near" any anchor (user 1's profile for "name: user2")
+        hover = self._reveal_takes_near()
 
         def read():
-            r, els = self._decide(f"{verb} {what}", avoid=avoid)
+            r, els = self._decide(f"{'open' if verb == 'open' else 'click'} {what}", fits, avoid, prefer)
             ranking = r["ranking"]
             top = ranking[0][0]
             group = [e for e, p in ranking if e.role == top.role and e.label.lower() == top.label.lower()]
@@ -1372,30 +1421,48 @@ class Interpreter:
             conf = self.rt.calibrated(min(1.0, mass) * r["p_op"])
             weak = (conf < self.rt.tau or r.get("top_logit", 99.0) < getattr(self.rt, "act_logit", -99.0)
                     or bool(r.get("mismatch")))
-            return r, els, group, conf, weak
-        r, els, group, conf, weak = read()
-        if weak and self._reveal(what, near=anchor):
-            # E41 (ti-hovers): the copies show only on hover (3 x "View profile") - hover the anchor's card, read again
-            r, els, group, conf, weak = read()
-        if weak:
-            raise StepFailed(f'DOMPilot is unsure which element "{what}" means (confidence {conf:.2f})')
+            return els, group, conf, (f'DOMPilot is unsure which element "{what}" means (confidence {conf:.2f})'
+                                      if weak else "")
+
+        els, group, conf, problem = read()
+        if problem and hover and self._reveal(what, near=anchor):
+            els, group, conf, problem = read()            # the copies showed only on hover: read again
+        if problem:
+            raise StepFailed(problem)
+        el, how, score = self._near_copy(anchor, els, group, conf)
+        if el is None and hover and self._reveal(what, near=anchor):
+            # the copy shown is another card's (a hover left by an earlier step) and the anchor is not shown: hover the
+            # anchor's card, read again
+            els, group, conf, problem = read()
+            if problem:
+                raise StepFailed(problem)
+            el, how, score = self._near_copy(anchor, els, group, conf)
+        if el is None:
+            raise StepFailed(f'cannot find "{anchor}" on the page (score {score:.1f})')
+        command = f"{verb} {what} near {anchor}"
+        if boxes:
+            if not _checkable(el):
+                raise StepFailed(f'DOMPilot picked the {el.role} "{el.label[:50]}", which is not a checkbox, radio or '
+                                 "switch")
+            self._toggle_to(el, verb == "check", command, how)
+        else:
+            self._do_action(el, "CLICK", "", False, command, how=how)
+        self.stats["fast"] += 1
+
+    def _near_copy(self, anchor: str, els, group, conf: float):
+        """(the copy of `group` next to the anchor or None, how it was chosen, the anchor's score)."""
         ra, _ = self._decide(f"click {anchor}")
-        a = ra["ranking"][0][0]
+        a, score = ra["ranking"][0][0], ra.get("top_logit", 0.0)
         if ra.get("top_logit", 99.0) < getattr(self.rt, "found_logit", -99.0) or ra.get("mismatch"):
             # RESEARCH E32: the anchor is often plain text (a product name in a card, a table cell),
             # not an element - the browser side finds that text and the copy in the same card / row
             el = self.env.nearest(anchor, group) if hasattr(self.env, "nearest") else None
-            if el is None:
-                raise StepFailed(f'cannot find "{anchor}" on the page (score {ra.get("top_logit", 0):.1f})')
-            how = f'DOMPilot near text "{anchor[:30]}" {conf:.2f}'
-        else:
-            order = {e.index: i for i, e in enumerate(els)}
-            ai = order.get(a.index, 0)
-            # closest in page order; on a tie prefer the one AFTER the anchor (title, then its button)
-            el = min(group, key=lambda e: (abs(order.get(e.index, 0) - ai), order.get(e.index, 0) < ai))
-            how = f'DOMPilot near "{a.label[:30]}" {conf:.2f}'
-        self._do_action(el, "CLICK", "", False, f'{verb} {what} near {anchor}', how=how)
-        self.stats["fast"] += 1
+            return el, f'DOMPilot near text "{anchor[:30]}" {conf:.2f}', score
+        order = {e.index: i for i, e in enumerate(els)}
+        ai = order.get(a.index, 0)
+        # closest in page order; on a tie prefer the one AFTER the anchor (title, then its button)
+        el = min(group, key=lambda e: (abs(order.get(e.index, 0) - ai), order.get(e.index, 0) < ai))
+        return el, f'DOMPilot near "{a.label[:30]}" {conf:.2f}', score
 
     def _found(self, what: str, needs_element: bool = False) -> bool:
         """An element matching `what`, or (E37, bench F3) the page's visible text showing it: product names are
@@ -1448,12 +1515,17 @@ class Interpreter:
         if ctx is not None and ctx.kind in ("type", "select", "search"):
             op = "SELECT" if ctx.kind == "select" else "TYPE"
             value, enter = ctx.args[0], ctx.kind == "search"
-        if ctx is not None and ctx.kind in ("check", "uncheck"):
-            # E41: a picked checkbox is still ticked only if it is not ticked yet; stored as a check line
-            self._toggle_to(el, ctx.kind == "check", f"{ctx.kind} {el.label}", how="LLM picked")
+        if ctx is not None and ctx.kind in CHECK_KINDS and _checkable(el):
+            # E41: a picked checkbox is still ticked only if it is not ticked yet; stored as a check line (re-review:
+            # with its anchor among identical boxes; a picked element that is no checkbox is stored as a click below -
+            # a stored check line on it failed on every replay)
+            verb = ctx.kind.split("_")[0]
+            self._toggle_to(el, verb == "check", f"{verb} {el.label}", how="LLM picked")
             self.stats["slow"] += 1
+            anchor = self._copy_anchor(el, els)
             try:
-                self.replaced[id(st)] = (st, parse(f"{ctx.kind} {q(el.label)}"))
+                self.replaced[id(st)] = (st, parse(f"{verb} {q(el.label)} near {q(anchor)}" if anchor
+                                                   else f"{verb} {q(el.label)}"))
             except PlanError:
                 pass
             return
@@ -1461,14 +1533,7 @@ class Interpreter:
         self.stats["slow"] += 1
         # next time this is a plain line (element numbers change from page to page, labels do not)
         if op == "CLICK":
-            dups = [e for e in els if e.role == el.role and e.label.lower() == el.label.lower()]
-            anchor = ""
-            if len(dups) > 1:
-                for e in els:
-                    if e.index == el.index:
-                        break
-                    if e.label.lower() != el.label.lower() and e.label.strip():
-                        anchor = e.label
+            anchor = self._copy_anchor(el, els)
             line = f"click {q(el.label)} near {q(anchor)}" if anchor else f"click {q(el.label)}"
         elif op == "TYPE":
             line = f"search {q(value)}" if enter else f"type {q(value)} into {q(el.label)}"
@@ -1479,11 +1544,25 @@ class Interpreter:
         except PlanError:
             pass
 
-    def _do_action(self, el, op, value, press_enter, command, how, field_key: str = ""):
+    @staticmethod
+    def _copy_anchor(el, els) -> str:
+        """For one of several identical elements: the label just before it in page order (its card / row), else ""."""
+        if sum(e.role == el.role and e.label.lower() == el.label.lower() for e in els) < 2:
+            return ""
+        anchor = ""
+        for e in els:
+            if e.index == el.index:
+                break
+            if e.label.lower() != el.label.lower() and e.label.strip():
+                anchor = e.label
+        return anchor
+
+    def _do_action(self, el, op, value, press_enter, command, how, field_key: str = "", check_line: bool = False):
         if self.stats["actions"] >= self.max_actions:
             raise Stop(f"action budget ({self.max_actions}) used up")
-        # (E41: the verb of a check line is no part of the words - `check "Out of stock"` is not "check out")
-        said = re.sub(r"^\s*(?:un)?check\s+", "", command, flags=re.I)
+        # (E41: the verb of a check line is no part of the words - `check "Out of stock"` is not "check out". Re-review:
+        # only for a check / uncheck line; any other command - a pick described "check out now" - is read as written)
+        said = command.split(None, 1)[-1] if check_line else command
         if not self.allow_irreversible and (RISKY.search(el.label) or RISKY.search(said)):
             raise Stop(f'needs permission: "{el.label}" looks irreversible (run with --allow-irreversible)')
         here = self.env.url.split("#")[0].split("?")[0]
@@ -1612,9 +1691,6 @@ class Interpreter:
             self._block(body)
         except Done as d:                                 # the SUB-goal is done, not the task (E32: an
             self.say(f'  [do] "{subgoal}" done: {d}')     # expansion's done ended a run before checkout)
-        except _Replanned as r:                           # E41: a nested do patch planned the sub-goal again
-            self.log.append(f'do "{subgoal}": the rest of its expansion was dropped ({r})')
-            self.say(f'  [do] "{subgoal}": the rest of its expansion was dropped - {r}')
         finally:
             self._do_depth -= 1
         # E36: stored only now, after the body ran with no failed line (a Stop or ask skips this). It used to

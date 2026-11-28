@@ -120,7 +120,8 @@ REPEAT = re.compile(r"^(\s*repeat\s+)(\d+)(\s*:)", re.M)
 # where a program carries the USER's data (a slot) rather than the site's own words
 DATA_POS = [re.compile(r'^\s*(?:type|select)\s+"((?:[^"\\]|\\.)*)"', re.M),          # the value typed / chosen
             re.compile(r'^\s*search\s+"((?:[^"\\]|\\.)*)"', re.M),
-            re.compile(r'^\s*(?:click|open)(?:\s+next)?\s+"((?:[^"\\]|\\.)*)"', re.M),    # a target ...
+            # a target (E41 re-review: of check / uncheck too - the planner writes those for checkboxes now) ...
+            re.compile(r'^\s*(?:click|open|check|uncheck)(?:\s+next)?\s+"((?:[^"\\]|\\.)*)"', re.M),
             re.compile(r'\bnear\s+"((?:[^"\\]|\\.)*)"')]                                  # ... or an anchor
 UI_WORDS = {"log", "login", "logout", "sign", "signin", "signup", "up", "in", "out", "submit", "search", "next", "previous",
             "prev", "back", "add", "to", "cart", "checkout", "check", "ok", "continue", "save", "cancel", "close", "buy",
