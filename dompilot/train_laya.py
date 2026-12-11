@@ -164,6 +164,8 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--format", choices=("short", "full"), default="short",
+                    help="E50: full = the input base Laya reads at runtime (rules text, 1200 chars of page text)")
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     rng = random.Random(args.seed)
@@ -173,8 +175,10 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
 
     model = load_laya(args.laya).to(device)
-    # RESEARCH E29: short input = no rules text, 300 chars of page text (~40% fewer tokens on CPU)
-    model.config.short_format, model.config.page_text_chars = True, 300
+    # RESEARCH E29: short input = no rules text, 300 chars of page text (~40% fewer tokens on CPU).
+    # E50: E49 trained short and did not beat base Laya on unseen steps -> option to keep the full input.
+    if args.format == "short":
+        model.config.short_format, model.config.page_text_chars = True, 300
     model.encoder.embeddings.tok_embeddings.weight.requires_grad_(False)
     if amp:
         model.encoder.gradient_checkpointing_enable()
@@ -229,18 +233,21 @@ def main():
         if score > best:
             best = score
             temp, nll = fit_temperature(lg_gold)
-            save(model, args.laya, out, temp)
+            save(model, args.laya, out, temp, args.format)
             print(f"  saved (val step-command element {score:.4f}); temperature {temp:.2f} (val NLL {nll:.4f})", flush=True)
         (out / "train_log.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
 
 
-def save(model, laya_dir, out, temperature):
+def save(model, laya_dir, out, temperature, fmt="short"):
     from safetensors.torch import save_file
     state = {k: v.detach().to("cpu", torch.float16).contiguous() for k, v in model.state_dict().items()}
     save_file(state, str(out / "model.safetensors"))
     cfg = json.loads((Path(laya_dir) / "config.json").read_text(encoding="utf-8"))
     cfg["temperature"] = [temperature, 1.0, 1.0]
-    cfg["short_format"], cfg["page_text_chars"] = True, 300
+    if fmt == "short":
+        cfg["short_format"], cfg["page_text_chars"] = True, 300
+    else:
+        cfg["short_format"] = False                     # page_text_chars stays the base config's (1200)
     cfg["dompilot_finetune"] = "train_laya.py (RESEARCH H28)"
     (out / "config.json").write_text(json.dumps(cfg, indent=2), encoding="utf-8")
     for sub in ("tokenizer", "encoder"):

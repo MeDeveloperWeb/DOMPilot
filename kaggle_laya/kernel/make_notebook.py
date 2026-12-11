@@ -26,9 +26,9 @@ assert h == '82844f2528b9915f8408146384409ccc99f860f56ba0e37d19d0d5775b098e52', 
 print(DATA, CODE, LAYA)
 !wc -l {DATA}/laya_train.jsonl {DATA}/laya_val.jsonl"""),
     ("markdown", "## 1. Sanity check: memorise 16 examples (loss should fall, train-set accuracy rise)"),
-    ("code", """!cd {CODE} && python train_laya.py --laya {LAYA} --data {DATA} --out /kaggle/working/sanity --limit 16 --epochs 4 --lr 1e-4"""),
-    ("markdown", "## 2. Full fine-tune"),
-    ("code", """!cd {CODE} && python train_laya.py --laya {LAYA} --data {DATA} --out /kaggle/working/laya-dompilot --epochs 3 --lr 2e-5 --batch 4 --accum 4"""),
+    ("code", """!cd {CODE} && python train_laya.py --laya {LAYA} --data {DATA} --out /kaggle/working/sanity --format full --limit 16 --epochs 4 --lr 1e-4"""),
+    ("markdown", "## 2. Full fine-tune (E50: full input format, 2 epochs, lr 1e-5)"),
+    ("code", """!cd {CODE} && python train_laya.py --laya {LAYA} --data {DATA} --out /kaggle/working/laya-dompilot --format full --epochs 2 --lr 1e-5 --batch 4 --accum 4"""),
     ("code", """!rm -rf /kaggle/working/sanity /kaggle/working/laya-browser
 !ls -la /kaggle/working/laya-dompilot && cat /kaggle/working/laya-dompilot/train_log.json"""),
 ]

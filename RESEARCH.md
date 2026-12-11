@@ -634,6 +634,10 @@ Hypotheses for run 5 (E18):
 - **Conclusion:** H49/H28 **not supported**. The fine-tune learned our question format (val 0.83 -> 0.97) and is twice as fast, but on unseen test steps it is no better than base Laya and still below MiniLM v1, and it made one confident wrong action on a live page. The val gain did not transfer: val shares websites with training (threat 2), and the short format drops the page text the base model uses.
 - **Decision:** base Laya (full format) **stays the default**; the fine-tune is kept as `checkpoints/laya_ft_v3` (`--ckpt` switch) for the report's speed/accuracy trade-off. No second training run before the deadline (one week left; the gap to v1 is the cross-website problem, not training length).
 
+### E50 — Second Laya fine-tune: full input format, gentler training (Prakash: "fine tune", 2026-12-12; hypothesis before the result)
+- **Why:** E49 trained in the short format (no rules text, 300 chars of page text) for 3 epochs at lr 2e-5 - val rose but unseen test steps did not (76 vs base 73, p = 0.58), train loss fell to 0.13 (over-fitting the training websites). Two changes: **full format** (what base Laya reads: rules text, 1,200 chars of page text; median 837 tokens) and **2 epochs at lr 1e-5**. Same data. Kaggle kernel version 4; the current models are not touched (`checkpoints/MODEL_SHA256.txt`, read-only).
+- **H50 (before the tests):** vs base Laya on the same 115 paired Mind2Web test steps: element right **>= base (73) and significantly better (McNemar p < 0.05)**; live gates **>= 24/25 + 20/21** with **no confident wrong action**. Speed is expected to equal base (~1.2 s, same input length). Adopt as the default only if both hold.
+
 ---
 
 ## 6. Threats to validity (things that could make our numbers wrong)
