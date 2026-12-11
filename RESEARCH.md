@@ -71,7 +71,7 @@ Splits: **val** = 123 of our train tasks held out by hash (same websites as trai
 | H14 | Fresh live cases (written after freezing, new sites, run once): ≥ 18/21 pass | **Supported: 21/21** (author-written cases, simple pages) | E14 |
 | H27 | laya-browser (as downloaded): (a) better on goals; (b) not better on step commands; (c) ≥ 3× slower | **(b) ✓ worse: 0.635 vs 0.765 element, p = 0.0015 (115 steps, partial) · (c) ✓ 7.5× · (a) not run yet** → adopted anyway (Prakash's call) | E26, E27 |
 | — | Plan language with Laya (after 2 Laya-specific fixes) | **16/16 verified, 1.6 calls/task, 21 s/task** (MiniLM E24: 16/16, 1.38, ~16 s) | E28 |
-| H28 | Fine-tuned on our data, Laya is not significantly worse than v1 on step commands | pending (Kaggle) | — |
+| H28 | Fine-tuned on our data, Laya is not significantly worse than v1 on step commands | **Not supported: 76 vs v1 91/115 (p = 0.004); = base Laya (73, p = 0.58); 2.1x faster; gates 23/25 + 20/21** | E49 |
 | H33/H37/H40 | Site memory + fixes: repeats need ~0 planner calls, success up | **Supported (localhost, E40 vs baseline): verified 91 -> 124/140 (p = 1e-7), calls 2.41 -> 1.51 (p = 2e-6); repeats 2.10 -> 0.14 calls, 14.7 -> 4.8 s** | E33, E37, E40 |
 | H38-public | Public sites: warm <= 0.5 calls where cold succeeded | **Supported (0.43); cold 28/45 (target 30) on pre-E39 code** | E38 |
 | H44 | Page-reading fixes (E41/E42): public cold >= 33/45, forms cold >= 10/18, warm <= 0.3 calls | **Mostly supported: cold 38/45, forms 14/18; warm 0.55 ✗** | E44 |
@@ -624,6 +624,16 @@ Hypotheses for run 5 (E18):
 - **Localhost check (`e48_local`, final code, paired with e46_local):** **129/140 verified** (best so far; cold 31/35, warm 32/35, variants 66/70), 1.66 calls/run (E46 1.53; sign test p = 0.16, not significant); repeats where cold worked: 2.43 -> 0.23 calls, 19.9 -> 5.0 s. The rise is in **cold** runs (2.11 -> 2.57, p = 0.12): in the 14 cold runs with more calls the failed lines are the planner's wording of a fresh program ("Load more products", "State" next to "PIN code", a date typed into a disabled picker) - E48's two changes cannot add calls here (the settle wait only runs on a line that already failed, 3 times in those runs; localhost apps open no pop-unders). Read as planner sampling variance on cold runs (see threat 8). Paired vs the baseline e33_local_v2: **91 -> 129 verified (p = 4.1e-10), 2.41 -> 1.66 calls/run (p = 0.009)**.
 - **Decision:** E48 is the final code of this run. Remaining failures (7 localhost tasks, 12 public tasks) go to the next round: hover-only controls in the extension, date pickers that need a click instead of typing, YouTube filter panels, pop-under-heavy video sites.
 
+### E49 — The Kaggle fine-tune of Laya (H28; hypothesis written before measuring, 2026-12-12)
+- **Setup:** Kaggle GPU run (kernel version 3, dataset version with the E36 `options` fix), 3 epochs on `laya_train.jsonl` (our typed questions from Mind2Web *train*, short input format: no rules text, 300 chars of page text). Checkpoint `checkpoints/laya_ft_v3/laya-dompilot`.
+- **Training log (our val, 861 steps, before -> after):** step command element+op 0.826 -> **0.966**, paraphrased commands 0.702 -> **0.871**, whole goals 0.239 -> 0.323 (val = Mind2Web train websites -> optimistic).
+- **H49 (= H28, before the tests):** (a) on the paired Mind2Web test steps (first 10 Cross-Task tasks, 115 steps, `laya_eval.py`) the fine-tune is **not significantly worse than MiniLM v1** (McNemar p >= 0.05; base Laya was 0.635 vs 0.791, p = 0.0015) and better than base Laya; (b) live gates (`laya_gates.py`) **>= 24/25 + 20/21** (the E43 bar that the base model's short format missed at 19/21); (c) median decision **<= 500 ms** (short format, E43: 398 ms) vs 1,204 ms now. If (a)-(c) hold, the fine-tune replaces base Laya as the default.
+- **Result (a), Mind2Web paired steps (115, `official_test_task_top50_step_first10.jsonl`):** element right **76/115 (fine-tune) vs 73 (base Laya) vs 91 (MiniLM v1)**. vs base: only fine-tune 8, only base 5, McNemar p = 0.58 (no significant gain); **vs v1: only fine-tune 2, only v1 14, p = 0.004 - still significantly worse ✗**.
+- **Result (b), live gates:** **23/25 + 20/21** (base: 24/25 + 20/21) - misses the bar by one dev case ✗. Dev misses: "choose the large pizza size" -> 'Small' (deferred), "add extra cheese" -> a text box (deferred), "enter prakash@example.com as the email" -> **'Full Name' acted at confidence 0.95** (a wrong action, not a hand-back). Fresh 20/21 as before.
+- **Result (c), speed:** median model time **562 ms vs 1,204 ms (2.1x faster)**; the 500 ms target is missed narrowly ~.
+- **Conclusion:** H49/H28 **not supported**. The fine-tune learned our question format (val 0.83 -> 0.97) and is twice as fast, but on unseen test steps it is no better than base Laya and still below MiniLM v1, and it made one confident wrong action on a live page. The val gain did not transfer: val shares websites with training (threat 2), and the short format drops the page text the base model uses.
+- **Decision:** base Laya (full format) **stays the default**; the fine-tune is kept as `checkpoints/laya_ft_v3` (`--ckpt` switch) for the report's speed/accuracy trade-off. No second training run before the deadline (one week left; the gap to v1 is the cross-website problem, not training length).
+
 ---
 
 ## 6. Threats to validity (things that could make our numbers wrong)
@@ -646,7 +656,7 @@ What the evidence says now (Phase 11, E33-E48):
 - **What is left is first visits.** Cold runs still cost ~2 planner calls, mostly the planner's guessed wording on pages it has not seen.
 
 Next, in order:
-1. **Kaggle fine-tune of Laya** on our logged data (H28) - the data pipeline now also logs every verified run's actions (E35).
+1. ~~Kaggle fine-tune of Laya (H28)~~ done (E49): 2.1x faster, not more accurate on unseen steps -> base Laya stays.
 2. **Cold-run cost:** give the planner the page map before it writes (already for known sites) and teach DOMPilot the remaining widget kinds (date pickers that refuse typing, hover-only controls in the extension).
 3. **Stronger evaluation:** repeat each benchmark condition 3x, add tasks written by someone outside the project.
 4. **Later (Prakash):** E2E record/replay on top of site memory.

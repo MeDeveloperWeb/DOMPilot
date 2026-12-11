@@ -304,3 +304,7 @@ Small, working-level decisions. Big ones also go in `HANDOFF.md` §4.
 - Kaggle fine-tune: crashed (KeyError fixed, CPU smoke OK) - Prakash to push dataset version + kernel (agent not allowed to publish to his account).
 - E44-E48 (2026-11-28): public suite 148/180 (E44); integration review E45 (13 cross-group defects fixed); final localhost E46 **128/140, 1.53 calls/run, repeats 0.10 calls / 5.3 s**; E46 public 141/180 (E45 safety cost) -> E48 fixes (settle window, pop-under doubts) and a final public re-run. 749 tests. Report for Prakash: docs/autopilot-report.md.
 - E48 final (2026-11-28): public **153/180 verified, 1.31 calls/run** (vs first public run 112, 2.26: p = 1e-8 / 3e-7); localhost **129/140, 1.66 calls/run** (vs baseline 91, 2.41: p = 4e-10 / 0.009); repeats 0.23 (local) / 0.34 (public) calls. RESEARCH §4 table, threat 8 (single runs, sampling planner) and §7 'Where we are heading' updated. Final code = E48. Next: Kaggle fine-tune push (Prakash), cold-run cost, 3x repeated runs.
+
+### 2026-12-11/12
+- Repo pushed to https://github.com/MeDeveloperWeb/DOMPilot (master). Agent clones and old worktrees moved to the Recycle Bin.
+- E49 Kaggle fine-tune (kernel v3) finished: val step 0.83 -> 0.97, but on the paired Mind2Web test steps 76/115 vs base 73 (p = 0.58) vs MiniLM v1 91 (p = 0.004); live gates 23/25 + 20/21; 562 vs 1,204 ms. Base Laya stays default; fine-tune kept in checkpoints/laya_ft_v3. Last week: final report, slides, demo, viva prep.
