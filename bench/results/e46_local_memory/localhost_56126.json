@@ -1,0 +1,132 @@
+{
+ "host": "localhost:56126",
+ "programs": [
+  {
+   "goal": "message support through the chat widget: name Prakash Kumar, email prakash@test.dev, topic Billing, message 'I was charged twice this month'",
+   "goal_norm": "message support through the chat widget: name prakash kumar, email prakash@test.dev, topic billing, message 'i was charged twice this month'",
+   "program": "open \"Chat with support\"\nclick \"Send us a message\"\ntype \"Prakash Kumar\" into \"Name\"\ntype \"prakash@test.dev\" into \"Email\"\nselect \"Billing\" from \"Topic\"\ntype \"I was charged twice this month\" into \"Message\"\nclick \"Send\"\ndone \"Sent a support message from Prakash Kumar (prakash@test.dev) on the Billing topic: 'I was charged twice this month'.\"",
+   "goal_re": "^message\\ support\\ through\\ the\\ chat\\ widget:\\ name\\ (?P<s0>.+?),\\ email\\ (?P<s1>.+?),\\ topic\\ (?P<s2>.+?),\\ message\\ '(?P<s3>.+?)'$",
+   "program_t": "open \"Chat with support\"\nclick \"Send us a message\"\ntype \"{0}\" into \"Name\"\ntype \"{1}\" into \"Email\"\nselect \"{2}\" from \"Topic\"\ntype \"{3}\" into \"Message\"\nclick \"Send\"\ndone \"Sent a support message from {0} ({1}) on the {2} topic: '{3}'.\"",
+   "kinds": [
+    "text:Prakash Kumar",
+    "text:prakash@test.dev",
+    "text:Billing",
+    "text:I was charged twice this month"
+   ],
+   "wins": 2,
+   "fails": 0,
+   "last": 1795864054.037348,
+   "verified": true
+  },
+  {
+   "goal": "send a Technical issue message from the chat bubble as Aman Verma (aman@test.dev): 'Export to CSV keeps failing'",
+   "goal_norm": "send a technical issue message from the chat bubble as aman verma (aman@test.dev): 'export to csv keeps failing'",
+   "program": "open \"Chat with support\"\nclick \"Send us a message\"\ntype \"Aman Verma\" into \"Name\"\ntype \"aman@test.dev\" into \"Email\"\nselect \"Technical\" from \"Topic\"\ntype \"Export to CSV keeps failing\" into \"Message\"\nclick \"Send\"\ndone \"Sent a support message from Aman Verma (aman@test.dev) on the Technical topic: 'Export to CSV keeps failing'.\"",
+   "goal_re": "^send\\ a\\ (?P<s0>.+?)\\ issue\\ message\\ from\\ the\\ chat\\ bubble\\ as\\ (?P<s1>.+?)\\ \\((?P<s2>.+?)\\):\\ '(?P<s3>.+?)'$",
+   "program_t": "open \"Chat with support\"\nclick \"Send us a message\"\ntype \"{1}\" into \"Name\"\ntype \"{2}\" into \"Email\"\nselect \"{0}\" from \"Topic\"\ntype \"{3}\" into \"Message\"\nclick \"Send\"\ndone \"Sent a support message from {1} ({2}) on the {0} topic: '{3}'.\"",
+   "kinds": [
+    "text:Technical",
+    "text:Aman Verma",
+    "text:aman@test.dev",
+    "text:Export to CSV keeps failing"
+   ],
+   "wins": 1,
+   "fails": 0,
+   "last": 1795864081.423372,
+   "verified": true
+  }
+ ],
+ "pages": {
+  "/helpdesk": {
+   "seen": 2,
+   "labels": {
+    "HelpHub Help Center": 2,
+    "All articles": 2,
+    "FAQ": 2,
+    "System status": 2,
+    "Search for answers": 2,
+    "Search": 2,
+    "Getting started New here? Start with the basics. 4 articles": 2,
+    "Account Passwords, email, security and your profile. 6 artic": 2,
+    "Billing Plans, payments, invoices and refunds. 6 articles": 2,
+    "Integrations Slack, GitHub, Zapier and the API. 4 articles": 2,
+    "Troubleshooting When something does not work. 4 articles": 2,
+    "Welcome to HelpHub": 2,
+    "Changing your plan": 2,
+    "Turning on two-factor authentication": 2,
+    "Exporting your data to CSV": 2,
+    "Can I change my plan later? ▾": 2,
+    "Do you offer student discounts? ▾": 2,
+    "Where can I find my invoices? ▾": 2,
+    "How do I contact a human? ▾": 2,
+    "Is my data backed up? ▾": 2,
+    "Can I use HelpHub offline? ▾": 2,
+    "Chat with support": 2,
+    "Close chat": 1,
+    "Send us a message": 1,
+    "Search our help articles": 1
+   },
+   "example": "http://localhost:56126/helpdesk/",
+   "last": 1795864051.341864
+  }
+ },
+ "decisions": {
+  "/helpdesk|open|chat with support": {
+   "role": "button",
+   "label": "Chat with support",
+   "nth": 0,
+   "wins": 3,
+   "fails": 1,
+   "last": 1795864081.423432
+  },
+  "/helpdesk|click|send us a message": {
+   "role": "button",
+   "label": "Send us a message",
+   "nth": 0,
+   "wins": 3,
+   "fails": 1,
+   "last": 1795864081.4234588
+  },
+  "/helpdesk|type|name": {
+   "role": "input",
+   "label": "Your name",
+   "nth": 0,
+   "wins": 3,
+   "fails": 1,
+   "last": 1795864081.4235175
+  },
+  "/helpdesk|type|email": {
+   "role": "input",
+   "label": "Email",
+   "nth": 0,
+   "wins": 3,
+   "fails": 1,
+   "last": 1795864081.4235635
+  },
+  "/helpdesk|select|topic": {
+   "role": "select",
+   "label": "Topic",
+   "nth": 0,
+   "wins": 3,
+   "fails": 0,
+   "last": 1795864081.4235864
+  },
+  "/helpdesk|type|message": {
+   "role": "input",
+   "label": "Message",
+   "nth": 0,
+   "wins": 3,
+   "fails": 1,
+   "last": 1795864081.4236386
+  },
+  "/helpdesk|click|send": {
+   "role": "button",
+   "label": "Send message",
+   "nth": 0,
+   "wins": 3,
+   "fails": 1,
+   "last": 1795864081.4236608
+  }
+ },
+ "skills": {}
+}

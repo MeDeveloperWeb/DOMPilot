@@ -1,0 +1,42 @@
+35 tasks, mode sequence, local apps on port 60027, memory D:\re-light\minor-project\bench\results\e33_local_v1_memory
+shop-search-open                 cold    PASS | calls 1 |  10.9 s | done: Searched for running shoes and opened Nike Revolution 7
+shop-search-open                 warm    PASS | calls 0 |   4.9 s | done: Searched for running shoes and opened Nike Revolution 7
+shop-search-open                 variant PASS | calls 0 |  11.8 s | done: Searched for backpack and opened Skybags Brat backpack
+shop-search-open                 variant PASS | calls 0 |  11.1 s | done: Searched for headphones and opened Sony WH-CH520
+shop-category                    cold    PASS | calls 1 |   6.7 s | done: Opened the Bags category
+shop-category                    warm    PASS | calls 0 |   3.3 s | done: Opened the Bags category
+shop-category                    variant PASS | calls 1 |   7.7 s | done: Showed the Clothing category
+shop-category                    variant PASS | calls 1 |   7.0 s | finished: program ended without done
+shop-category-sort               cold    FAIL | calls 6 |  62.9 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-category-sort               warm    FAIL | calls 8 |  87.4 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-category-sort               variant FAIL | calls 6 |  64.0 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-category-sort               variant FAIL | calls 5 |  50.1 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-add-variant                 cold    PASS | calls 2 |  13.5 s | done: Added Levi's 511 Slim Fit Jeans, size 32, colour Black, to your cart
+shop-add-variant                 warm    PASS | calls 0 |   3.9 s | done: Added Levi's 511 Slim Fit Jeans, size 32, colour Black, to your cart
+shop-add-variant                 variant PASS | calls 2 |  11.6 s | done: Added Puma Essentials Logo T-shirt, size M, colour Navy, to your cart
+shop-add-variant                 variant PASS | calls 2 |  11.7 s | done: Added Nike Revolution 7 Running Shoes, size UK 9, colour White, to you
+shop-load-more                   cold    PASS | calls 2 |  36.7 s | done: Added Milton Thermosteel Flask 1L to the cart
+shop-load-more                   warm    FAIL | calls 1 |  24.8 s | done: Added Milton Thermosteel Flask 1L to the cart
+shop-load-more                   variant PASS | calls 4 |  51.5 s | done: Added Tommy Hilfiger Leather Wallet to the cart
+shop-load-more                   variant PASS | calls 3 |  34.6 s | done: Added Havells LED Table Lamp to the cart
+shop-coupon-recovery             cold    FAIL | calls 3 |  30.7 s | stopped: stopped before pressing "Apply" a second time on this page (it may sub
+shop-coupon-recovery             warm    FAIL | calls 1 |  20.9 s | done: Tell the user the new cart total shown on the cart page after the coup
+shop-coupon-recovery             variant FAIL | calls 1 |  16.4 s | done: Added JBL Go 3 Portable Speaker to cart and applied coupon (FREESHIP, 
+shop-coupon-recovery             variant FAIL | calls 2 |  27.8 s | done: Added a Milton Thermosteel Flask to the cart and applied coupon FLAT20
+shop-checkout                    cold    FAIL | calls 6 |  74.0 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-checkout                    warm    FAIL | calls 8 |  78.4 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-checkout                    variant FAIL | calls 5 |  41.2 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-checkout                    variant FAIL | calls 6 |  52.5 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+admin-login                      cold    PASS | calls 1 |   9.3 s | done: Logged in as admin@acme.test
+admin-login                      warm    PASS | calls 0 |   5.6 s | done: Logged in as admin@acme.test
+admin-login                      variant PASS | calls 1 |  10.2 s | done: Logged in as support@acme.test
+admin-login                      variant PASS | calls 1 |   9.6 s | done: Logged in as viewer@acme.test
+admin-open-profile               cold    FAIL | calls 4 |  28.5 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+admin-open-profile               warm    FAIL | calls 4 |  26.6 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+admin-open-profile               variant FAIL | calls 4 |  29.0 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+admin-open-profile               variant FAIL | calls 4 |  26.5 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+admin-filter-users               cold    FAIL | calls 4 |  25.5 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+    waiting for resources: free RAM 4.7 GB (need 2.5), CPU 93% (max 75)
+admin-filter-users               warm    FAIL | calls 4 |  27.2 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+admin-filter-users               variant FAIL | calls 4 |  25.4 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+admin-filter-users               variant FAIL | calls 4 |  32.6 s | stopped: stuck: the planner was asked 4 times in a row without any action being

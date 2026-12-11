@@ -1,0 +1,140 @@
+{
+ "host": "localhost:51960",
+ "programs": [
+  {
+   "goal": "message support through the chat widget: name Prakash Kumar, email prakash@test.dev, topic Billing, message 'I was charged twice this month'",
+   "goal_norm": "message support through the chat widget: name prakash kumar, email prakash@test.dev, topic billing, message 'i was charged twice this month'",
+   "program": "open \"Chat with support\"\nclick \"Send us a message\"\ntype \"Prakash Kumar\" into \"Name\"\ntype \"prakash@test.dev\" into \"Email\"\nselect \"Billing\" from \"Topic\"\ntype \"I was charged twice this month\" into \"Message\"\nclick \"Send\"\nif found \"Thanks for your message\":\n    done \"Message sent to support via the chat widget with name Prakash Kumar, email prakash@test.dev, topic Billing, and message 'I was charged twice this month'.\"\nelse:\n    if found \"Start another conversation\":\n        done \"Message sent to support via the chat widget with name Prakash Kumar, email prakash@test.dev, topic Billing, and message 'I was charged twice this month'.\"\n    else:\n        open \"Chat with support\"\n        type \"Prakash Kumar\" into \"Your name\"\n        type \"prakash@test.dev\" into \"Email\"\n        select \"Billing\" from \"Topic\"\n        type \"I was charged twice this month\" into \"Message\"\n        click \"Send message\"\n        done \"Message sent to support via the chat widget with name Prakash Kumar, email prakash@test.dev, topic Billing, and message 'I was charged twice this month'.\"",
+   "goal_re": "^message\\ support\\ through\\ the\\ chat\\ widget:\\ name\\ (?P<s0>.+?),\\ email\\ (?P<s1>.+?),\\ topic\\ (?P<s2>.+?),\\ message\\ '(?P<s3>.+?)'$",
+   "program_t": "open \"Chat with support\"\nclick \"Send us a message\"\ntype \"{0}\" into \"Name\"\ntype \"{1}\" into \"Email\"\nselect \"{2}\" from \"Topic\"\ntype \"{3}\" into \"Message\"\nclick \"Send\"\nif found \"Thanks for your message\":\n    done \"Message sent to support via the chat widget with name {0}, email {1}, topic {2}, and message '{3}'.\"\nelse:\n    if found \"Start another conversation\":\n        done \"Message sent to support via the chat widget with name {0}, email {1}, topic {2}, and message '{3}'.\"\n    else:\n        open \"Chat with support\"\n        type \"{0}\" into \"Your name\"\n        type \"{1}\" into \"Email\"\n        select \"{2}\" from \"Topic\"\n        type \"{3}\" into \"Message\"\n        click \"Send message\"\n        done \"Message sent to support via the chat widget with name {0}, email {1}, topic {2}, and message '{3}'.\"",
+   "kinds": [
+    "text:Prakash Kumar",
+    "text:prakash@test.dev",
+    "text:Billing",
+    "text:I was charged twice this month"
+   ],
+   "wins": 2,
+   "fails": 0,
+   "last": 1795875425.760982,
+   "verified": true
+  },
+  {
+   "goal": "send a Technical issue message from the chat bubble as Aman Verma (aman@test.dev): 'Export to CSV keeps failing'",
+   "goal_norm": "send a technical issue message from the chat bubble as aman verma (aman@test.dev): 'export to csv keeps failing'",
+   "program": "open \"Chat with support\"\nclick \"Send us a message\"\ntype \"Aman Verma\" into \"Name\"\ntype \"aman@test.dev\" into \"Email\"\nselect \"Technical issue\" from \"Topic\"\ntype \"Export to CSV keeps failing\" into \"Message\"\nclick \"Send\"\nif found \"Thanks for your message\":\n    done \"Message sent to support via the chat widget as Aman Verma (aman@test.dev), topic Technical issue, message 'Export to CSV keeps failing'.\"\nelse:\n    if found \"Start another conversation\":\n        done \"Message sent to support via the chat widget as Aman Verma (aman@test.dev), topic Technical issue, message 'Export to CSV keeps failing'.\"\n    else:\n        open \"Chat with support\"\n        type \"Aman Verma\" into \"Your name\"\n        type \"aman@test.dev\" into \"Email\"\n        select \"Technical issue\" from \"Topic\"\n        type \"Export to CSV keeps failing\" into \"Message\"\n        click \"Send message\"\n        done \"Message sent to support via the chat widget as Aman Verma (aman@test.dev), topic Technical issue, message 'Export to CSV keeps failing'.\"",
+   "goal_re": "^send\\ a\\ (?P<s0>.+?)\\ message\\ from\\ the\\ chat\\ bubble\\ as\\ (?P<s1>.+?)\\ \\((?P<s2>.+?)\\):\\ '(?P<s3>.+?)'$",
+   "program_t": "open \"Chat with support\"\nclick \"Send us a message\"\ntype \"{1}\" into \"Name\"\ntype \"{2}\" into \"Email\"\nselect \"{0}\" from \"Topic\"\ntype \"{3}\" into \"Message\"\nclick \"Send\"\nif found \"Thanks for your message\":\n    done \"Message sent to support via the chat widget as {1} ({2}), topic {0}, message '{3}'.\"\nelse:\n    if found \"Start another conversation\":\n        done \"Message sent to support via the chat widget as {1} ({2}), topic {0}, message '{3}'.\"\n    else:\n        open \"Chat with support\"\n        type \"{1}\" into \"Your name\"\n        type \"{2}\" into \"Email\"\n        select \"{0}\" from \"Topic\"\n        type \"{3}\" into \"Message\"\n        click \"Send message\"\n        done \"Message sent to support via the chat widget as {1} ({2}), topic {0}, message '{3}'.\"",
+   "kinds": [
+    "text:Technical issue",
+    "text:Aman Verma",
+    "text:aman@test.dev",
+    "text:Export to CSV keeps failing"
+   ],
+   "wins": 1,
+   "fails": 0,
+   "last": 1795875474.393707,
+   "verified": true
+  }
+ ],
+ "pages": {
+  "/helpdesk": {
+   "seen": 4,
+   "labels": {
+    "HelpHub Help Center": 4,
+    "All articles": 4,
+    "FAQ": 4,
+    "System status": 4,
+    "Search for answers": 4,
+    "Search": 4,
+    "Getting started New here? Start with the basics. 4 articles": 4,
+    "Account Passwords, email, security and your profile. 6 artic": 4,
+    "Billing Plans, payments, invoices and refunds. 6 articles": 4,
+    "Integrations Slack, GitHub, Zapier and the API. 4 articles": 4,
+    "Troubleshooting When something does not work. 4 articles": 4,
+    "Welcome to HelpHub": 4,
+    "Changing your plan": 4,
+    "Turning on two-factor authentication": 4,
+    "Exporting your data to CSV": 4,
+    "Can I change my plan later? ▾": 4,
+    "Do you offer student discounts? ▾": 4,
+    "Where can I find my invoices? ▾": 4,
+    "How do I contact a human? ▾": 4,
+    "Is my data backed up? ▾": 4,
+    "Can I use HelpHub offline? ▾": 4,
+    "Chat with support": 4,
+    "Close chat": 2,
+    "Send us a message": 1,
+    "Search our help articles": 1,
+    "Your name": 1,
+    "Email": 1,
+    "Topic": 1,
+    "Message": 1,
+    "Send message": 1,
+    "Back": 1
+   },
+   "example": "http://localhost:51960/helpdesk/",
+   "last": 1795875467.1638062
+  }
+ },
+ "decisions": {
+  "/helpdesk|open|chat with support": {
+   "role": "button",
+   "label": "Chat with support",
+   "nth": 0,
+   "wins": 3,
+   "fails": 2,
+   "last": 1795875474.393771
+  },
+  "/helpdesk|click|send us a message": {
+   "role": "button",
+   "label": "Send us a message",
+   "nth": 0,
+   "wins": 3,
+   "fails": 1,
+   "last": 1795875474.3937984
+  },
+  "/helpdesk|type|name": {
+   "role": "input",
+   "label": "Your name",
+   "nth": 0,
+   "wins": 3,
+   "fails": 2,
+   "last": 1795875474.3938565
+  },
+  "/helpdesk|type|email": {
+   "role": "input",
+   "label": "Email",
+   "nth": 0,
+   "wins": 3,
+   "fails": 2,
+   "last": 1795875474.393902
+  },
+  "/helpdesk|select|topic": {
+   "role": "select",
+   "label": "Topic",
+   "nth": 0,
+   "wins": 3,
+   "fails": 0,
+   "last": 1795875474.3939264
+  },
+  "/helpdesk|type|message": {
+   "role": "input",
+   "label": "Message",
+   "nth": 0,
+   "wins": 3,
+   "fails": 2,
+   "last": 1795875474.3939772
+  },
+  "/helpdesk|click|send": {
+   "role": "button",
+   "label": "Send message",
+   "nth": 0,
+   "wins": 3,
+   "fails": 1,
+   "last": 1795875474.393999
+  }
+ },
+ "skills": {
+  "localhost:51960|make the support message form visible (click send us a message if it is shown) and type riya singh into the name field": "click \"Chat with support\"\ntype \"Riya Singh\" into \"Name\""
+ }
+}

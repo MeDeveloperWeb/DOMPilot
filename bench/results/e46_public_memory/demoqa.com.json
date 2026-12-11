@@ -1,0 +1,182 @@
+{
+ "host": "demoqa.com",
+ "programs": [
+  {
+   "goal": "fill the student registration form: first name Rahul, last name Singh, email rahul@example.com, gender Male, mobile 9988776655, date of birth 30 November 1999, subject Physics, hobby Sports, address Connaught Place, Delhi, state NCR, city Delhi, and submit it",
+   "goal_norm": "fill the student registration form: first name rahul, last name singh, email rahul@example.com, gender male, mobile 9988776655, date of birth 30 november 1999, subject physics, hobby sports, address connaught place, delhi, state ncr, city delhi, and submit it",
+   "program": "type \"Rahul\" into \"First Name\"\ntype \"Singh\" into \"Last Name\"\ntype \"rahul@example.com\" into \"name@example.com\"\ncheck \"Male\"\ntype \"9988776655\" into \"Mobile Number\"\nclick \"Date of Birth\"\nselect \"1999\" from \"datepicker year select\"\nselect \"November\" from \"datepicker month select\"\nclick \"30\"\ntype \"Physics\" into \"Subjects\"\nclick \"Physics\"\ncheck \"Sports\"\ntype \"Connaught Place, Delhi\" into \"Current Address\"\nselect \"NCR\" from \"Select State\"\nselect \"Delhi\" from \"Select City\"\nclick \"Submit\"\ndone \"Student registration form for Rahul Singh submitted with Physics, Sports, NCR / Delhi, DOB 30 Nov 1999\"",
+   "goal_re": "^fill\\ the\\ student\\ registration\\ form:\\ first\\ name\\ (?P<s0>.+?),\\ last\\ name\\ (?P<s1>.+?),\\ email\\ (?P<s2>.+?),\\ gender\\ (?P<s3>.+?),\\ mobile\\ (?P<s4>.+?),\\ (?P<s5>.+?)\\ (?P<s6>.+?)\\ (?P<s7>.+?)\\ (?P<s8>.+?),\\ subject\\ (?P<s9>.+?),\\ hobby\\ (?P<s10>.+?),\\ address\\ (?P<s11>.+?),\\ state\\ (?P<s12>.+?),\\ city\\ (?P<s13>.+?),\\ and\\ submit\\ it$",
+   "program_t": "type \"{0}\" into \"First Name\"\ntype \"{1}\" into \"Last Name\"\ntype \"{2}\" into \"name@example.com\"\ncheck \"{3}\"\ntype \"{4}\" into \"Mobile Number\"\nclick \"{5}\"\nselect \"{8}\" from \"datepicker year select\"\nselect \"{7}\" from \"datepicker month select\"\nclick \"{6}\"\ntype \"{9}\" into \"Subjects\"\nclick \"{9}\"\ncheck \"{10}\"\ntype \"{11}\" into \"Current Address\"\nselect \"{12}\" from \"Select State\"\nselect \"{13}\" from \"Select City\"\nclick \"Submit\"\ndone \"Student registration form for {0} {1} submitted with {9}, {10}, {12} / {13}, DOB {6} Nov {8}\"",
+   "kinds": [
+    "text:Rahul",
+    "text:Singh",
+    "text:rahul@example.com",
+    "text:Male",
+    "text:9988776655",
+    "text:Date of Birth",
+    "text:30",
+    "text:November",
+    "text:1999",
+    "text:Physics",
+    "text:Sports",
+    "text:Connaught Place, Delhi",
+    "text:NCR",
+    "text:Delhi"
+   ],
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.862011,
+   "verified": true
+  }
+ ],
+ "pages": {
+  "/automation-practice-form": {
+   "seen": 4,
+   "labels": {
+    "Elements": 4,
+    "Forms": 4,
+    "Practice Form": 4,
+    "Alerts, Frame & Windows": 4,
+    "Widgets": 4,
+    "Interactions": 4,
+    "Book Store Application": 4,
+    "First Name": 4,
+    "Last Name": 4,
+    "name@example.com": 4,
+    "Male": 4,
+    "Female": 4,
+    "Other": 4,
+    "Mobile Number": 4,
+    "Date of Birth": 4,
+    "Subjects": 4,
+    "Sports": 4,
+    "Reading": 4,
+    "Music": 4,
+    "Picture": 4,
+    "Current Address": 4,
+    "Select State": 4,
+    "Submit": 4
+   },
+   "example": "https://demoqa.com/automation-practice-form",
+   "last": 1795868803.4937656
+  }
+ },
+ "decisions": {
+  "/automation-practice-form|type|first name": {
+   "role": "input",
+   "label": "First Name",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.862118
+  },
+  "/automation-practice-form|type|last name": {
+   "role": "input",
+   "label": "Last Name",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.8621933
+  },
+  "/automation-practice-form|type|name@example.com": {
+   "role": "input",
+   "label": "name@example.com",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.8622687
+  },
+  "/automation-practice-form|check|male": {
+   "role": "radio",
+   "label": "Male",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.862293
+  },
+  "/automation-practice-form|type|mobile number": {
+   "role": "input",
+   "label": "Mobile Number",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.8623557
+  },
+  "/automation-practice-form|click|date of birth": {
+   "role": "input",
+   "label": "Date of Birth",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.8623796
+  },
+  "/automation-practice-form|select|datepicker year select": {
+   "role": "select",
+   "label": "datepicker year select",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.8624046
+  },
+  "/automation-practice-form|select|datepicker month select": {
+   "role": "select",
+   "label": "datepicker month select",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.8624294
+  },
+  "/automation-practice-form|click|30": {
+   "role": "button",
+   "label": "Choose Tuesday, November 30th, 1999",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.8624501
+  },
+  "/automation-practice-form|type|subjects": {
+   "role": "input",
+   "label": "Subjects",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.862501
+  },
+  "/automation-practice-form|click|physics": {
+   "role": "button",
+   "label": "Physics",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.8625228
+  },
+  "/automation-practice-form|check|sports": {
+   "role": "checkbox",
+   "label": "Sports",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.8625433
+  },
+  "/automation-practice-form|type|current address": {
+   "role": "input",
+   "label": "Current Address",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.8626184
+  },
+  "/automation-practice-form|click|submit": {
+   "role": "button",
+   "label": "Submit",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795868853.8626413
+  }
+ },
+ "skills": {
+  "demoqa.com|set date of birth to 15 august 2003 using the date picker": "click \"Date of Birth\"\nselect \"August\" from \"Month\"\nselect \"2003\" from \"Year\"\nclick \"15\"\ndone \"Date of Birth set to 15 August 2003\"",
+  "demoqa.com|add subject maths in the subjects field and press enter": "type \"Maths\" into \"Subjects\""
+ }
+}

@@ -1,0 +1,194 @@
+45 tasks, mode sequence, local apps on port 64090, memory D:\re-light\minor-project\bench\results\e44_public_memory
+yt-search                        cold    PASS | calls 1 |  15.7 s | done: Searched YouTube for lofi hip hop
+yt-search                        warm    PASS | calls 0 |   8.1 s | done: Searched YouTube for lofi hip hop
+yt-search                        variant PASS | calls 0 |   8.0 s | done: Searched YouTube for python tutorial for beginners
+yt-search                        variant PASS | calls 0 |   7.1 s | done: Searched YouTube for minecraft speedrun
+yt-open-first-video              cold    PASS | calls 1 |  14.0 s | done: Opened the first video from the search results for 3blue1brown essence
+yt-open-first-video              warm    PASS | calls 0 |  10.9 s | done: Opened the first video from the search results for 3blue1brown essence
+yt-open-first-video              variant PASS | calls 0 |  10.6 s | done: Opened the first video from the search results for how to tie a tie
+yt-open-first-video              variant FAIL | calls 0 |  11.1 s | done: Opened the first video from the search results for chess opening traps
+yt-channel-tab                   cold    PASS | calls 1 |  19.6 s | done: Opened the Veritasium channel and went to its Shorts tab
+yt-channel-tab                   warm    PASS | calls 0 |  14.5 s | done: Opened the Veritasium channel and went to its Shorts tab
+yt-channel-tab                   variant PASS | calls 0 |  19.6 s | done: Opened the Kurzgesagt channel and went to its Playlists tab
+yt-channel-tab                   variant PASS | calls 1 |  27.4 s | done: Opened the MKBHD channel and went to its Videos tab
+yt-filter-upload-date            cold    PASS | calls 2 |  20.5 s | done: Showing space news results filtered by upload date: this week
+yt-filter-upload-date            warm    PASS | calls 0 |  11.0 s | done: Showing space news results filtered by upload date: this week
+yt-filter-upload-date            variant PASS | calls 2 |  23.4 s | done: Showing chess openings results filtered by duration: over 20 minutes
+yt-filter-upload-date            variant FAIL | calls 5 |  47.9 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+yt-shorts-next                   cold    PASS | calls 2 |  20.4 s | done: Opened YouTube Shorts and moved to the next short two times
+yt-shorts-next                   warm    PASS | calls 0 |  13.0 s | done: Opened YouTube Shorts and moved to the next short two times
+yt-shorts-next                   variant PASS | calls 0 |  12.6 s | done: Opened YouTube Shorts and moved to the next short two times
+yt-shorts-next                   variant PASS | calls 1 |  14.7 s | done: Opened YouTube Shorts and skipped to the next short once
+yt-open-playlist                 cold    FAIL | calls 7 |  61.9 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+yt-open-playlist                 warm    FAIL | calls 12 | 136.4 s | stopped: LLM call budget (12) used up
+yt-open-playlist                 variant FAIL | calls 8 |  80.7 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+yt-open-playlist                 variant PASS | calls 4 |  40.2 s | done: Showed only playlists for harry potter audiobook and opened the first 
+yt-open-3-videos                 cold    PASS | calls 1 |  23.9 s | done: Opened three different cat videos from the search results, one after a
+yt-open-3-videos                 warm    PASS | calls 0 |  19.0 s | done: Opened three different cat videos from the search results, one after a
+yt-open-3-videos                 variant FAIL | calls 1 |  16.8 s | done: Searched for pasta recipe and opened the first two videos from the res
+yt-open-3-videos                 variant FAIL | calls 1 |  24.6 s | done: Opened four different guitar lesson videos from the search results, on
+ak-search                        cold    PASS | calls 1 |  13.9 s | done: Searched Animekai for One Piece and showed the results.
+ak-search                        warm    PASS | calls 0 |   8.7 s | done: Searched Animekai for One Piece and showed the results.
+ak-search                        variant PASS | calls 0 |   8.6 s | done: Searched Animekai for frieren and showed the results.
+ak-search                        variant PASS | calls 0 |   5.9 s | done: Searched Animekai for blue lock and showed the results.
+ak-open-episode                  cold    PASS | calls 2 |  33.5 s | done: Opened Solo Leveling episode 5
+ak-open-episode                  warm    PASS | calls 0 |  13.5 s | done: Opened Solo Leveling episode 5
+ak-open-episode                  variant PASS | calls 0 |  18.2 s | done: Opened death note episode 12
+ak-open-episode                  variant PASS | calls 0 |  17.1 s | done: Opened jujutsu kaisen episode 7
+ak-season-episode                cold    PASS | calls 1 |  25.9 s | done: Opened Solo Leveling Season 2 Episode 3
+ak-season-episode                warm    PASS | calls 0 |  13.3 s | done: Opened Solo Leveling Season 2 Episode 3
+ak-season-episode                variant FAIL | calls 1 |  24.5 s | done: Opened Blue Lock Season 2 Episode 4
+ak-season-episode                variant PASS | calls 1 |  22.5 s | done: Opened Jujutsu Kaisen Season 2 Episode 10
+yt-playback-speed                cold    PASS | calls 4 |  47.9 s | done: Searched for ted talk, opened the first video, and set the playback sp
+yt-playback-speed                warm    PASS | calls 3 |  47.1 s | done: Searched for ted talk, opened the first video, and set the playback sp
+yt-playback-speed                variant PASS | calls 5 |  50.0 s | done: Searched for ted talk, opened the first video, and set the playback sp
+yt-playback-speed                variant PASS | calls 3 |  35.5 s | done: Searched for ted talk, opened the first video, and set the playback sp
+ak-dub                           cold    FAIL | calls 2 |  33.1 s | done: Playing Solo Leveling episode 2 in English dub
+ak-dub                           warm    FAIL | calls 1 |  20.5 s | done: Solo Leveling episode 2 is playing with the English dub.
+ak-dub                           variant FAIL | calls 1 |  24.4 s | done: Death Note episode 3 is playing with the English dub
+ak-dub                           variant FAIL | calls 1 |  26.7 s | done: Opened Jujutsu Kaisen episode 4 with the English dub so it can be watc
+yt-subtitles-language            cold    PASS | calls 7 |  75.0 s | done: Playing the TED talk How to Make Stress Your Friend with Thai subtitle
+yt-subtitles-language            warm    PASS | calls 4 |  61.8 s | done: Playing the TED talk How to Make Stress Your Friend with Thai subtitle
+yt-subtitles-language            variant PASS | calls 4 |  55.3 s | done: Playing the TED talk How to Make Stress Your Friend with Hindi subtitl
+yt-subtitles-language            variant FAIL | calls 6 |  76.3 s | done: Playing the TED talk How to Make Stress Your Friend with Spanish subti
+ak-episode-range                 cold    PASS | calls 2 |  36.3 s | done: Opened One Piece episode 1050
+ak-episode-range                 warm    PASS | calls 0 |  18.8 s | done: Opened One Piece episode 1050
+ak-episode-range                 variant PASS | calls 0 |  21.2 s | done: Opened naruto shippuden episode 250
+ak-episode-range                 variant PASS | calls 0 |  21.4 s | done: Opened bleach episode 150
+books-category                   cold    PASS | calls 1 |  10.2 s | done: Opened the Mystery category
+books-category                   warm    PASS | calls 0 |   6.5 s | done: Opened the Mystery category
+books-category                   variant PASS | calls 0 |   6.1 s | done: Opened the Poetry category
+books-category                   variant PASS | calls 0 |   6.3 s | done: Opened the Horror category
+sauce-open-product               cold    PASS | calls 1 |   7.8 s | done: Logged in as standard_user and opened the Sauce Labs Bolt T-Shirt
+sauce-open-product               warm    PASS | calls 0 |   4.3 s | done: Logged in as standard_user and opened the Sauce Labs Bolt T-Shirt
+sauce-open-product               variant PASS | calls 0 |   4.4 s | done: Logged in as standard_user and opened the Sauce Labs Onesie
+sauce-open-product               variant PASS | calls 0 |   4.3 s | done: Logged in as standard_user and opened the Sauce Labs Fleece Jacket
+books-pagination                 cold    PASS | calls 1 |  11.9 s | done: Reached page 3 of the book list using the next button
+books-pagination                 warm    PASS | calls 0 |   8.2 s | done: Reached page 3 of the book list using the next button
+books-pagination                 variant FAIL | calls 1 |  19.0 s | done: Reached page 5 of the book list using the next button
+books-pagination                 variant PASS | calls 1 |  10.2 s | done: Reached page 2 of the book list using the next button
+ws-subcategory                   cold    PASS | calls 1 |  11.1 s | done: Opened Computers and then Tablets.
+ws-subcategory                   warm    PASS | calls 0 |   5.8 s | done: Opened Computers and then Tablets.
+ws-subcategory                   variant PASS | calls 0 |   6.3 s | done: Opened Phones and then Touch.
+ws-subcategory                   variant PASS | calls 0 |   6.3 s | done: Opened Computers and then Laptops.
+pst-search                       cold    PASS | calls 1 |  18.0 s | finished: program ended without done
+pst-search                       warm    PASS | calls 0 |  13.2 s | finished: program ended without done
+pst-search                       variant PASS | calls 0 |  13.4 s | finished: program ended without done
+pst-search                       variant PASS | calls 0 |  13.3 s | finished: program ended without done
+sauce-sort                       cold    PASS | calls 1 |   9.4 s | done: Logged in as standard_user and sorted products by price, low to high
+sauce-sort                       warm    PASS | calls 0 |   4.3 s | done: Logged in as standard_user and sorted products by price, low to high
+sauce-sort                       variant PASS | calls 1 |   7.8 s | done: Logged in as standard_user and sorted products by name from Z to A
+sauce-sort                       variant PASS | calls 1 |   7.9 s | done: Logged in as standard_user and sorted products by price, high to low
+demoblaze-category-product       cold    PASS | calls 1 |  11.6 s | done: Opened the Laptops category and the MacBook Pro product page.
+demoblaze-category-product       warm    PASS | calls 0 |   7.6 s | done: Opened the Laptops category and the MacBook Pro product page.
+demoblaze-category-product       variant PASS | calls 0 |   7.3 s | done: Opened the Monitors category and the ASUS Full HD product page.
+demoblaze-category-product       variant PASS | calls 0 |   7.1 s | done: Opened the Phones category and the Nexus 6 product page.
+ws-static-pagination             cold    PASS | calls 1 |  15.5 s | done: Opened the first laptop on page 3 of Computers > Laptops
+ws-static-pagination             warm    PASS | calls 0 |   7.7 s | done: Opened the first laptop on page 3 of Computers > Laptops
+ws-static-pagination             variant PASS | calls 1 |  12.5 s | done: Opened the first tablet on page 2 of Computers > Tablets
+ws-static-pagination             variant FAIL | calls 1 |  11.9 s | done: Opened the first phone on page 2 of Phones > Touch
+books-first-n                    cold    PASS | calls 1 |  18.4 s | done: Opened the first three books in the Horror category, one after another
+books-first-n                    warm    PASS | calls 0 |  12.3 s | done: Opened the first three books in the Horror category, one after another
+books-first-n                    variant PASS | calls 1 |  13.8 s | done: Opened the first two books in the Humor category, one after another.
+books-first-n                    variant PASS | calls 0 |  12.0 s | done: Opened the first three books in the Science Fiction category, one afte
+pst-filter-sort                  cold    PASS | calls 1 |  12.2 s | done: Showed only Hammer products, sorted by price high to low, and opened t
+pst-filter-sort                  warm    PASS | calls 3 |  26.4 s | done: Showed only Hammer products, sorted by price high to low, and opened t
+pst-filter-sort                  variant PASS | calls 3 |  27.1 s | done: Showed only Pliers products, sorted by price low to high, and opened t
+pst-filter-sort                  variant PASS | calls 2 |  19.1 s | done: Showed only Safety Gear products, sorted by price high to low, and ope
+pst-cart-quantity                cold    FAIL | calls 3 |  37.0 s | done: Sledgehammer added to cart with quantity 3 and the cart is open
+pst-cart-quantity                warm    FAIL | calls 4 |  49.1 s | done: Sledgehammer set to quantity 3, added to the cart, and the cart is ope
+pst-cart-quantity                variant FAIL | calls 1 |  32.9 s | done: Combination Pliers added to the cart with quantity 2, and the cart is 
+pst-cart-quantity                variant PASS | calls 2 |  36.8 s | done: Wood Saw added to the cart with quantity 4, and the cart is open
+sauce-checkout-overview          cold    PASS | calls 2 |  24.3 s | done: Checkout overview page reached with Sauce Labs Fleece Jacket and Sauce
+sauce-checkout-overview          warm    PASS | calls 0 |   7.7 s | done: Checkout overview page reached with Sauce Labs Fleece Jacket and Sauce
+sauce-checkout-overview          variant PASS | calls 0 |   9.9 s | done: Checkout overview page reached with Sauce Labs Backpack and Sauce Labs
+sauce-checkout-overview          variant PASS | calls 1 |  19.4 s | done: Checkout overview page reached with Sauce Labs Bolt T-Shirt, Test.allT
+books-deep-page                  cold    PASS | calls 2 |  31.3 s | done: Opened the third book on page 4 of the Nonfiction category
+books-deep-page                  warm    PASS | calls 0 |  15.7 s | done: Opened the third book on page 4 of the Nonfiction category
+books-deep-page                  variant PASS | calls 2 |  34.4 s | done: Opened the second book on page 3 of the Sequential Art category
+books-deep-page                  variant FAIL | calls 1 |  24.5 s | done: Opened the second book on page 3 of the Fantasy category
+dq-radio                         cold    PASS | calls 1 |  10.4 s | finished: program ended without done
+dq-radio                         warm    PASS | calls 0 |   6.9 s | finished: program ended without done
+dq-radio                         variant PASS | calls 0 |   6.6 s | finished: program ended without done
+dq-radio                         variant PASS | calls 1 |  11.9 s | done: Selected Impressive, then changed the selection to Yes
+ti-checkboxes                    cold    PASS | calls 1 |  11.1 s | done: Checkbox 1 is ticked and checkbox 2 is unticked
+ti-checkboxes                    warm    PASS | calls 0 |   6.7 s | done: Checkbox 1 is ticked and checkbox 2 is unticked
+ti-checkboxes                    variant PASS | calls 1 |  10.3 s | done: Both checkboxes are ticked
+ti-checkboxes                    variant PASS | calls 1 |  10.5 s | done: Both checkboxes are unticked
+formy-components-menu            cold    PASS | calls 1 |  10.9 s | done: Opened the Components menu and navigated to Autocomplete
+formy-components-menu            warm    PASS | calls 0 |   6.3 s | done: Opened the Components menu and navigated to Autocomplete
+formy-components-menu            variant PASS | calls 0 |   6.1 s | done: Opened the Components menu and navigated to Datepicker
+formy-components-menu            variant PASS | calls 0 |   6.2 s | done: Opened the Components menu and navigated to Switch Window
+uitp-sample-app                  cold    PASS | calls 2 |  15.4 s | done: Logged in as Prakash
+uitp-sample-app                  warm    PASS | calls 0 |   5.3 s | done: Logged in as Prakash
+uitp-sample-app                  variant PASS | calls 0 |   5.5 s | done: Logged in as Laya
+uitp-sample-app                  variant PASS | calls 2 |  18.1 s | done: Login failed for Prakash: the page shows Invalid username/password
+dq-date-picker                   cold    FAIL | calls 1 |  25.5 s | done: Set the Select Date field to 20 May 2025
+dq-date-picker                   warm    FAIL | calls 1 |  12.0 s | done: Set the Select Date field to 20 May 2025
+dq-date-picker                   variant PASS | calls 1 |  31.6 s | done: Set the Select Date field to 15 August 2003
+dq-date-picker                   variant PASS | calls 1 |  37.5 s | done: Set the Select Date field to 1 January 2030
+dq-autocomplete                  cold    FAIL | calls 2 |  19.9 s | done: Added Red and Green to the multiple color box
+dq-autocomplete                  warm    FAIL | calls 1 |  13.4 s | done: Added Red and Green to the multiple color box
+dq-autocomplete                  variant FAIL | calls 5 |  48.7 s | stopped: LLM wrote an invalid program twice: line 1: not a statement of the pla
+dq-autocomplete                  variant FAIL | calls 1 |  15.7 s | done: Added Purple and White to the multiple color names box
+ti-wait-for-result               cold    PASS | calls 4 |  37.3 s | done: Dynamic Loading Example 2 was started and the text Hello World! appear
+ti-wait-for-result               warm    PASS | calls 1 |  16.9 s | done: Dynamic Loading Example 2 was started and the text Hello World! appear
+ti-wait-for-result               variant PASS | calls 5 |  40.3 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+ti-wait-for-result               variant PASS | calls 3 |  24.4 s | done: Dynamic Controls: clicked Remove and the checkbox was removed.
+ti-hovers                        cold    FAIL | calls 4 |  30.1 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+ti-hovers                        warm    FAIL | calls 4 |  32.5 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+ti-hovers                        variant PASS | calls 3 |  25.5 s | done: Opened the first user's profile by hovering over their picture
+ti-hovers                        variant FAIL | calls 8 |  67.4 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+ti-table-sort                    cold    PASS | calls 2 |  24.8 s | done: Sorted the second table (Example 2) by Due, highest first
+ti-table-sort                    warm    PASS | calls 1 |  15.1 s | done: Sorted the second table (Example 2) by Due, highest first
+ti-table-sort                    variant PASS | calls 1 |  16.0 s | done: Sorted the second table (Example 2) by Last Name, A to Z
+ti-table-sort                    variant PASS | calls 1 |  23.3 s | done: Sorted the first table (Example 1) by First Name, Z to A
+pta-exceptions                   cold    PASS | calls 3 |  30.9 s | done: Added a second row, typed Burger into it, and saved.
+pta-exceptions                   warm    PASS | calls 1 |  15.7 s | done: Added a second row, typed Burger into it, and saved.
+pta-exceptions                   variant PASS | calls 1 |  10.8 s | done: Row 1 now says Pasta and has been saved.
+pta-exceptions                   variant PASS | calls 3 |  24.0 s | done: Added a second row, typed Noodles into it, saved it, and then removed 
+uitp-overlapped                  cold    PASS | calls 1 |   8.6 s | finished: program ended without done
+uitp-overlapped                  warm    PASS | calls 0 |   4.4 s | finished: program ended without done
+uitp-overlapped                  variant PASS | calls 0 |   4.5 s | finished: program ended without done
+uitp-overlapped                  variant PASS | calls 0 |   4.2 s | finished: program ended without done
+ti-tinymce-iframe                cold    PASS | calls 6 |  55.3 s | done: Replaced the editor text with Hello from DOMPilot
+ti-tinymce-iframe                warm    PASS | calls 1 |  17.5 s | done: Replaced the editor text with Hello from DOMPilot
+ti-tinymce-iframe                variant PASS | calls 0 |   7.6 s | done: Replaced the editor text with Prakash was here
+ti-tinymce-iframe                variant PASS | calls 0 |   7.3 s | done: Replaced the editor text with Laya runs on the CPU
+dq-checkbox-tree                 cold    FAIL | calls 4 |  54.3 s | done: Ticked Notes, Angular and Excel File in the checkbox tree
+dq-checkbox-tree                 warm    FAIL | calls 4 |  65.0 s | done: Ticked Notes, Angular and Excel File in the checkbox tree
+dq-checkbox-tree                 variant PASS | calls 2 |  20.1 s | done: Ticked the whole Office folder in the checkbox tree
+dq-checkbox-tree                 variant FAIL | calls 4 |  39.2 s | done: Ticked Commands, React and Word File in the checkbox tree
+dq-web-tables                    cold    PASS | calls 2 |  32.7 s | done: Added a record for Prakash Kumar (prakash@test.com, age 22, salary 500
+dq-web-tables                    warm    PASS | calls 0 |  18.9 s | done: Added a record for Prakash Kumar (prakash@test.com, age 22, salary 500
+dq-web-tables                    variant PASS | calls 1 |  23.2 s | done: Added a record for Asha Verma (asha@test.com, age 30, salary 72000, de
+dq-web-tables                    variant PASS | calls 1 |  22.5 s | done: Added a record for Ravi Shah (ravi@test.com, age 41, salary 98000, dep
+ti-slider                        cold    PASS | calls 4 |  58.7 s | done: Slider set to 3.5
+ti-slider                        warm    PASS | calls 6 |  40.3 s | done: Slider set to 3.5
+ti-slider                        variant PASS | calls 12 |  86.2 s | stopped: LLM call budget (12) used up
+ti-slider                        variant FAIL | calls 12 |  89.9 s | stopped: LLM call budget (12) used up
+pta-table-filter                 cold    PASS | calls 3 |  28.2 s | done: Showing only Java courses at Intermediate or Advanced level with at le
+pta-table-filter                 warm    PASS | calls 1 |  11.9 s | done: Showing only Java courses at Intermediate or Advanced level with at le
+pta-table-filter                 variant PASS | calls 1 |  12.9 s | done: Showing only Beginner courses with at least 10,000 enrollments
+pta-table-filter                 variant PASS | calls 1 |   6.5 s | done: Showing only Python courses
+et-iframe-counter                cold    PASS | calls 1 |  10.7 s | done: Set the amount to 7 in the Increment Number frame and pressed Add Amou
+et-iframe-counter                warm    PASS | calls 0 |   5.5 s | done: Set the amount to 7 in the Increment Number frame and pressed Add Amou
+et-iframe-counter                variant PASS | calls 1 |   9.6 s | done: Set the amount to 3 in the Increment Number frame and pressed Add Amou
+et-iframe-counter                variant PASS | calls 1 |   8.2 s | done: Set the total value to 100 in the Increment Number frame and pressed A
+dq-practice-form                 cold    PASS | calls 3 |  49.9 s | done: Student registration form filled with Prakash Kumar's details and subm
+dq-practice-form                 warm    PASS | calls 0 |  20.5 s | done: Student registration form filled with Prakash Kumar's details and subm
+dq-practice-form                 variant PASS | calls 5 |  60.2 s | done: Student registration form filled with Asha Verma's details and submitt
+dq-practice-form                 variant PASS | calls 3 |  41.6 s | done: Student registration form filled with Rahul Singh's details and submit
+
+| phase | runs | verified | LLM calls / run (mean) | runs with <= 1 call | s / run (median) |
+|---|---|---|---|---|---|
+| cold | 45 | 38/45 | 2.13 | 22/45 | 20 |
+| warm | 45 | 38/45 | 1.07 | 37/45 | 13 |
+| variant | 90 | 72/90 | 1.62 | 65/90 | 17 |
+
+| category (cold) | verified | LLM calls (mean) |
+|---|---|---|
+| forms | 14/18 | 2.50 |
+| shopping | 12/13 | 1.31 |
+| video | 6/7 | 2.71 |
+| youtube | 6/7 | 2.14 |

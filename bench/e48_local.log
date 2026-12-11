@@ -1,0 +1,151 @@
+35 tasks, mode sequence, local apps on port 51960, memory D:\re-light\minor-project\bench\results\e48_local_memory
+shop-search-open                 cold    PASS | calls 1 |  10.1 s | done: Opened the Nike Revolution 7 Running Shoes product page from the runni
+shop-search-open                 warm    PASS | calls 0 |   4.8 s | done: Opened the Nike Revolution 7 Running Shoes product page from the runni
+shop-search-open                 variant PASS | calls 1 |   9.0 s | done: Opened the Skybags Brat Backpack product page from the backpack search
+shop-search-open                 variant PASS | calls 0 |   6.3 s | done: Opened the Sony WH-CH520 product page from the headphones search resul
+shop-category                    cold    PASS | calls 1 |   6.9 s | done: Opened the Bags category
+shop-category                    warm    PASS | calls 0 |   2.7 s | done: Opened the Bags category
+shop-category                    variant PASS | calls 0 |   2.8 s | done: Opened the Clothing category
+shop-category                    variant PASS | calls 1 |   6.7 s | done: Opened the Home & Kitchen category
+shop-category-sort               cold    PASS | calls 1 |   9.6 s | done: Opened the Footwear category, sorted by price high to low, and opened 
+shop-category-sort               warm    PASS | calls 0 |   4.4 s | done: Opened the Footwear category, sorted by price high to low, and opened 
+shop-category-sort               variant PASS | calls 1 |  10.1 s | done: Opened Home & Kitchen, sorted by price low to high, and opened the che
+shop-category-sort               variant PASS | calls 1 |   9.9 s | done: Opened Electronics, sorted by price high to low, and opened the most e
+shop-add-variant                 cold    PASS | calls 2 |  15.1 s | done: Added Levi's 511 Slim Fit Jeans in size 32, colour Black to your cart
+shop-add-variant                 warm    PASS | calls 0 |   4.1 s | done: Added Levi's 511 Slim Fit Jeans in size 32, colour Black to your cart
+shop-add-variant                 variant PASS | calls 1 |   8.8 s | done: Added Puma Essentials Logo T-shirt in size M, colour Navy to your cart
+shop-add-variant                 variant PASS | calls 1 |   7.5 s | done: Added Nike Revolution 7 Running Shoes in size UK 9, colour White to yo
+shop-load-more                   cold    FAIL | calls 6 |  53.8 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-load-more                   warm    PASS | calls 2 |  20.9 s | done: Added the Milton Thermosteel Flask 1L to the cart
+shop-load-more                   variant PASS | calls 2 |  19.2 s | done: Added the Tommy Hilfiger Leather Wallet to the cart
+shop-load-more                   variant PASS | calls 2 |  18.5 s | done: Added the Havells LED Table Lamp to the cart
+shop-coupon-recovery             cold    PASS | calls 5 |  45.9 s | done: Added 2 Prestige Electric Kettles (PKOSS 1.5L) to the cart. WELCOME20 
+shop-coupon-recovery             warm    PASS | calls 0 |   5.9 s | done: Added 2 Prestige Electric Kettles (PKOSS 1.5L) to the cart. WELCOME20 
+shop-coupon-recovery             variant PASS | calls 1 |  16.4 s | done: Added JBL Go 3 Portable Speaker to the cart and applied a coupon: FREE
+shop-coupon-recovery             variant PASS | calls 2 |  28.1 s | done: Added a Milton Thermosteel Flask to the cart and applied coupon FLAT20
+shop-checkout                    cold    PASS | calls 6 |  53.1 s | done: Ordered the Wildcraft Trailblazer 45L Backpack with express delivery a
+shop-checkout                    warm    PASS | calls 0 |   7.5 s | done: Ordered the Wildcraft Trailblazer 45L Backpack with Express delivery a
+shop-checkout                    variant PASS | calls 1 |  15.5 s | done: Ordered the Prestige Electric Kettle PKOSS 1.5L with Standard delivery
+shop-checkout                    variant PASS | calls 1 |  12.9 s | done: Ordered the Skybags Brat Backpack with Express delivery and Cash on de
+admin-login                      cold    PASS | calls 1 |   7.0 s | done: Logged in to Acme Admin with admin@acme.test
+admin-login                      warm    PASS | calls 0 |   3.5 s | done: Logged in to Acme Admin with admin@acme.test
+admin-login                      variant PASS | calls 0 |   3.5 s | done: Logged in to Acme Admin with support@acme.test
+admin-login                      variant PASS | calls 1 |   6.9 s | done: Logged in to Acme Admin with viewer@acme.test
+admin-open-profile               cold    PASS | calls 2 |  19.5 s | done: Logged in as admin@acme.test and opened the profile of Rahul Verma
+admin-open-profile               warm    PASS | calls 0 |   6.1 s | done: Logged in as admin@acme.test and opened the profile of Rahul Verma
+admin-open-profile               variant PASS | calls 1 |   9.7 s | done: Logged in as admin@acme.test and opened the profile of Zoya Khan
+admin-open-profile               variant PASS | calls 1 |   9.6 s | done: Signed in as admin@acme.test and opened the user page of Deepak Joshi
+admin-filter-users               cold    PASS | calls 2 |  20.2 s | done: Logged in as admin@acme.test and showed only the suspended users in th
+admin-filter-users               warm    PASS | calls 0 |   6.4 s | done: Logged in as admin@acme.test and showed only the Suspended Users in th
+admin-filter-users               variant PASS | calls 1 |  14.9 s | done: Logged in as admin@acme.test and showed only the Sales team members wh
+admin-filter-users               variant PASS | calls 1 |  12.5 s | done: Logged in as admin@acme.test and listed the active users of the Design
+admin-invite-user                cold    PASS | calls 1 |  23.5 s | done: Invited Neha Bansal (neha.bansal@acme.test) as an Editor in the Market
+admin-invite-user                warm    PASS | calls 0 |   6.9 s | done: Invited Neha Bansal (neha.bansal@acme.test) as an Editor in the Market
+admin-invite-user                variant PASS | calls 1 |  17.9 s | done: Invited Rohan Kapoor (rohan.kapoor@acme.test) as a Viewer on the Sales
+admin-invite-user                variant PASS | calls 1 |  17.6 s | done: Invited Isha Malik (isha.malik@acme.test) with the Support role in the
+admin-change-role                cold    PASS | calls 3 |  24.5 s | done: Changed Priya Sharma's role to Editor
+admin-change-role                warm    PASS | calls 0 |   7.0 s | done: Changed Priya Sharma's role to Editor
+admin-change-role                variant PASS | calls 2 |  18.1 s | done: Changed Arjun Nair's role to Admin
+admin-change-role                variant PASS | calls 2 |  18.4 s | done: Changed Meera Iyer's role to Viewer
+admin-delete-user                cold    PASS | calls 3 |  25.2 s | done: Logged in as admin@acme.test and deleted the user Karan Malhotra
+admin-delete-user                warm    PASS | calls 0 |   6.6 s | done: Logged in as admin@acme.test and deleted the user Karan Malhotra
+admin-delete-user                variant PASS | calls 2 |  13.5 s | done: Logged in as admin@acme.test and removed the user Sneha Reddy from the
+admin-delete-user                variant PASS | calls 2 |  14.6 s | done: Logged in as admin@acme.test and deleted the user Vikram Singh
+admin-refund-order               cold    PASS | calls 3 |  29.5 s | done: Refunded order ORD-1043 with reason Damaged item
+admin-refund-order               warm    PASS | calls 3 |  27.6 s | done: Refunded order ORD-1043 with reason Damaged item
+admin-refund-order               variant PASS | calls 2 |  14.5 s | done: Issued refund for ORD-1057 with reason: wrong item sent
+admin-refund-order               variant PASS | calls 2 |  19.1 s | done: Refunded order ORD-1061 because the customer changed their mind
+signup-wizard                    cold    PASS | calls 2 |  28.4 s | done: Joinly account created for ananya@test.dev with name Ananya Gupta, cou
+signup-wizard                    warm    PASS | calls 0 |  10.5 s | done: Joinly account created for ananya@test.dev with name Ananya Gupta, cou
+signup-wizard                    variant PASS | calls 3 |  25.8 s | done: Joinly account created for arjun.mehta@test.dev with name Arjun Mehta,
+signup-wizard                    variant PASS | calls 1 |  17.9 s | done: Joinly account created for sara.t@test.dev with name Sara Thomas, coun
+signup-recovery                  cold    PASS | calls 4 |  42.8 s | done: Signed up on Joinly with Pro monthly plan, student profile, country Ne
+signup-recovery                  warm    PASS | calls 0 |  12.6 s | done: Signed up on Joinly with Pro Monthly Plan, Student profile, country Ne
+signup-recovery                  variant PASS | calls 1 |  25.3 s | done: Created the Joinly account for Riya Singh (India, working professional
+signup-recovery                  variant PASS | calls 1 |  23.6 s | done: Created the Joinly account for dev.patel@test.dev (Dev Patel, Canada, 
+settings-toggle                  cold    PASS | calls 1 |   7.7 s | done: Marketing emails are turned off in Notifications settings.
+settings-toggle                  warm    PASS | calls 0 |   3.1 s | done: Marketing emails are turned off in Notifications settings.
+settings-toggle                  variant PASS | calls 1 |   6.6 s | done: SMS login alerts are turned on in Notifications settings.
+settings-toggle                  variant PASS | calls 8 |  54.0 s | done: Online status is turned off, so I no longer show as online
+settings-theme                   cold    PASS | calls 2 |  11.5 s | done: Switched to the dark theme
+settings-theme                   warm    PASS | calls 0 |   3.2 s | done: Switched to the dark theme
+settings-theme                   variant PASS | calls 2 |  11.3 s | done: Switched to the light theme
+settings-theme                   variant PASS | calls 1 |   7.0 s | done: Font size set to large
+settings-profile-save            cold    PASS | calls 1 |   6.9 s | done: Display name changed to Prakash K and bio set to 'CS student at LU', a
+settings-profile-save            warm    PASS | calls 0 |   3.5 s | done: Display name changed to Prakash K and bio set to 'CS student at LU', a
+settings-profile-save            variant PASS | calls 1 |   7.0 s | done: Location set to Delhi, India and website set to https://prakash.dev, a
+settings-profile-save            variant PASS | calls 1 |   6.5 s | done: Bio updated to 'Building DOMPilot for my minor project' and changes sa
+settings-disconnect-app          cold    PASS | calls 2 |  21.8 s | done: Old Portfolio app has been disconnected from your account
+settings-disconnect-app          warm    PASS | calls 0 |   4.1 s | done: Old Portfolio app has been disconnected from your account
+settings-disconnect-app          variant FAIL | calls 1 |   7.3 s | done: Zapier connection removed from connected apps
+settings-disconnect-app          variant PASS | calls 1 |  13.4 s | done: Google Drive has been disconnected from your account
+settings-avatar-hover            cold    FAIL | calls 5 |  40.1 s | ask: The photo dialog only offers preset photos (Mountain, Ocean, Forest, S
+settings-avatar-hover            warm    FAIL | calls 5 |  41.5 s | ask: Nimbus's photo picker only offers preset photos (Mountain, Ocean, Fore
+settings-avatar-hover            variant PASS | calls 1 |  10.4 s | done: Profile photo changed to the Ocean preset
+settings-avatar-hover            variant PASS | calls 1 |   9.5 s | done: Profile picture set to Sunset
+settings-api-token               cold    PASS | calls 3 |  23.1 s | done: API token ci-bot created with read-only access, expiring in 90 days
+settings-api-token               warm    FAIL | calls 3 |  22.2 s | done: API token ci-bot created with read-only access, expiring in 90 days
+settings-api-token               variant FAIL | calls 2 |  18.1 s | done: Created API token deploy-script with Admin access and no expiry.
+settings-api-token               variant FAIL | calls 4 |  30.2 s | done: Revoked the local-dev API token and created a new token named laptop w
+booking-doctor-profile           cold    FAIL | calls 1 |  20.0 s | done: Opened the profile of cardiologist Dr. Suresh Menon
+booking-doctor-profile           warm    FAIL | calls 1 |  21.8 s | done: Opened the profile of cardiologist Dr. Suresh Menon
+booking-doctor-profile           variant PASS | calls 2 |  25.7 s | done: Opened the profile of Dr. Anita Joshi, the ENT specialist
+booking-doctor-profile           variant PASS | calls 1 |  16.6 s | done: Opened the profile of Dr. Kavita Das, pediatrics
+booking-cancel                   cold    PASS | calls 3 |  23.9 s | done: Appointment BK-2117 has been cancelled with the reason: schedule confl
+booking-cancel                   warm    PASS | calls 0 |   5.3 s | done: Appointment BK-2117 has been cancelled with the reason: schedule confl
+booking-cancel                   variant PASS | calls 1 |   9.8 s | done: Appointment BK-2140 has been cancelled with the reason: feeling better
+booking-cancel                   variant PASS | calls 1 |   9.4 s | done: Appointment BK-2155 has been cancelled with the reason: booked by mist
+booking-appointment              cold    PASS | calls 5 |  65.3 s | done: Booked an appointment with Dr. Neha Kapoor on 15 December 2026 at 10:3
+booking-appointment              warm    PASS | calls 1 |  23.3 s | done: Booked an appointment with Dr. Neha Kapoor on 15 December 2026 at 10:3
+booking-appointment              variant PASS | calls 4 |  44.9 s | done: Booked an appointment with Dr. Arjun Rao (orthopedics) on 8 January 20
+booking-appointment              variant PASS | calls 8 | 100.7 s | done: Booked an appointment with Dr. Rohan Bhatt on Tuesday 22 December 2026
+booking-reschedule               cold    PASS | calls 5 |  45.5 s | done: Booking BK-2093 rescheduled to 18 December 2026 at 4:00 PM
+booking-reschedule               warm    PASS | calls 3 |  34.7 s | done: Booking BK-2093 rescheduled to 18 December 2026 at 4:00 PM
+booking-reschedule               variant PASS | calls 7 |  49.9 s | done: Booking BK-2140 moved to Monday, 4 January 2027 at 2:30 PM
+booking-reschedule               variant PASS | calls 5 |  39.3 s | done: Booking BK-2155 rescheduled to 21 December 2026 at 11:30 AM
+tasky-open-card                  cold    PASS | calls 1 |   8.0 s | done: Opened the card Update README
+tasky-open-card                  warm    PASS | calls 0 |   2.7 s | done: Opened the card Update README
+tasky-open-card                  variant PASS | calls 1 |   7.8 s | done: Opened the card Refactor extractor
+tasky-open-card                  variant PASS | calls 1 |   8.3 s | done: Opened the card Collect training data
+tasky-add-card                   cold    PASS | calls 2 |  17.3 s | done: Added the card 'Write project report' to the To do list
+tasky-add-card                   warm    PASS | calls 0 |   3.6 s | done: Added the card 'Write project report' to the To do list
+tasky-add-card                   variant PASS | calls 2 |  12.5 s | done: Added the card 'Record demo video' to In progress
+tasky-add-card                   variant PASS | calls 2 |  11.6 s | done: Added the card 'Prepare slides' to the Review column
+tasky-move-card                  cold    PASS | calls 3 |  16.7 s | done: Fix login bug moved to Done
+tasky-move-card                  warm    PASS | calls 0 |   3.1 s | done: Fix login bug moved to Done
+tasky-move-card                  variant PASS | calls 2 |  11.4 s | done: Design login page moved to In progress
+tasky-move-card                  variant PASS | calls 1 |   7.5 s | done: Refactor extractor moved back to In progress
+tasky-card-details               cold    PASS | calls 4 |  24.7 s | done: Assigned API rate limiting to Riya Singh, added the Backend label, and
+tasky-card-details               warm    PASS | calls 0 |   4.9 s | done: Assigned API rate limiting to Riya Singh, added the Backend label, and
+tasky-card-details               variant PASS | calls 4 |  21.8 s | done: Assigned Design login page to Neha Gupta, added the Bug label, and add
+tasky-card-details               variant PASS | calls 4 |  24.1 s | done: Assigned Collect training data to Aman Verma, added the Research label
+helpdesk-search-article          cold    PASS | calls 1 |   9.2 s | done: Searched the help center for refund and opened 'How do I request a ref
+helpdesk-search-article          warm    PASS | calls 0 |   4.7 s | done: Searched the help center for refund and opened 'How do I request a ref
+helpdesk-search-article          variant PASS | calls 1 |   8.7 s | done: Searched the help center for password and opened the article 'Resettin
+helpdesk-search-article          variant PASS | calls 1 |   8.8 s | done: Searched the help center for slack and opened the article 'Connecting 
+helpdesk-faq                     cold    PASS | calls 1 |   8.3 s | done: Opened the FAQ 'Do you offer student discounts?'
+helpdesk-faq                     warm    PASS | calls 0 |   2.8 s | done: Opened the FAQ 'Do you offer student discounts?'
+helpdesk-faq                     variant PASS | calls 1 |   8.1 s | done: Expanded the FAQ 'Is my data backed up?'
+helpdesk-faq                     variant PASS | calls 1 |   7.3 s | done: Expanded the FAQ 'Can I use HelpHub offline?' so the answer is shown o
+helpdesk-browse-articles         cold    PASS | calls 2 |  16.0 s | done: Opened three different articles from the Account category
+helpdesk-browse-articles         warm    PASS | calls 0 |   5.1 s | done: Opened three different articles from the Account category
+helpdesk-browse-articles         variant PASS | calls 1 |   7.8 s | done: Opened two different articles from the Billing category
+helpdesk-browse-articles         variant PASS | calls 1 |   9.1 s | done: Opened three different articles from the Troubleshooting category
+helpdesk-feedback                cold    FAIL | calls 2 |  17.1 s | done: Opened the article 'Resetting your password' and marked it as not help
+helpdesk-feedback                warm    PASS | calls 2 |  15.9 s | done: Marked 'Resetting your password' as not helpful because the steps are 
+helpdesk-feedback                variant PASS | calls 1 |   9.4 s | done: Marked 'Downloading invoices' as helpful.
+helpdesk-feedback                variant PASS | calls 1 |  10.5 s | done: Marked 'Connecting HelpHub to Slack' as not helpful because it was har
+helpdesk-widget-ticket           cold    PASS | calls 3 |  30.9 s | done: Message sent to support via the chat widget with name Prakash Kumar, e
+helpdesk-widget-ticket           warm    PASS | calls 0 |   5.5 s | done: Message sent to support via the chat widget with name Prakash Kumar, e
+helpdesk-widget-ticket           variant FAIL | calls 3 |  29.9 s | stopped: stopped before pressing "Send message" a second time on this page (it 
+helpdesk-widget-ticket           variant PASS | calls 1 |  14.7 s | done: Message sent to support via the chat widget as Aman Verma (aman@test.d
+
+| phase | runs | verified | LLM calls / run (mean) | runs with <= 1 call | s / run (median) |
+|---|---|---|---|---|---|
+| cold | 35 | 31/35 | 2.57 | 11/35 | 20 |
+| warm | 35 | 32/35 | 0.57 | 29/35 | 6 |
+| variant | 70 | 66/70 | 1.74 | 45/70 | 12 |
+
+| category (cold) | verified | LLM calls (mean) |
+|---|---|---|
+| localhost | 31/35 | 2.57 |

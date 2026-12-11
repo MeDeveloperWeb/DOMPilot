@@ -1,0 +1,153 @@
+35 tasks, mode sequence, local apps on port 52167, memory D:\re-light\minor-project\bench\results\e33_local_v2_memory
+    waiting for resources: free RAM 4.5 GB (need 2.5), CPU 80% (max 75)
+shop-search-open                 cold    PASS | calls 1 |  13.6 s | done: Opened the Nike Revolution 7 running shoes page
+shop-search-open                 warm    PASS | calls 0 |   4.8 s | done: Opened the Nike Revolution 7 running shoes page
+shop-search-open                 variant PASS | calls 0 |   6.4 s | done: Opened the Skybags Brat backpack backpack page
+shop-search-open                 variant PASS | calls 0 |   8.0 s | done: Opened the Sony WH-CH520 headphones page
+shop-category                    cold    PASS | calls 1 |   6.3 s | done: Opened the Bags category
+shop-category                    warm    PASS | calls 0 |   2.9 s | done: Opened the Bags category
+shop-category                    variant PASS | calls 1 |   6.5 s | done: Showed the Clothing category
+shop-category                    variant PASS | calls 1 |   7.0 s | done: Opened the Home & Kitchen category
+    waiting for resources: free RAM 2.2 GB (need 2.5), CPU 48% (max 75)
+shop-category-sort               cold    FAIL | calls 6 |  65.9 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-category-sort               warm    FAIL | calls 8 |  81.3 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-category-sort               variant FAIL | calls 6 |  79.2 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-category-sort               variant FAIL | calls 6 |  74.6 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-add-variant                 cold    PASS | calls 2 |  14.2 s | done: Added Levi's 511 Slim Fit Jeans, size 32, colour Black, to the cart
+shop-add-variant                 warm    PASS | calls 0 |   4.1 s | done: Added Levi's 511 Slim Fit Jeans, size 32, colour Black, to the cart
+shop-add-variant                 variant PASS | calls 2 |  13.8 s | done: Added Puma Essentials Logo T-shirt, size M, colour Navy, to the cart
+shop-add-variant                 variant PASS | calls 4 |  42.3 s | done: Added Nike Revolution 7 Running Shoes, size UK 9, colour White, to the
+shop-load-more                   cold    PASS | calls 2 | 132.6 s | done: Added Milton Thermosteel Flask 1L to the cart
+shop-load-more                   warm    PASS | calls 2 | 138.2 s | done: Added Milton Thermosteel Flask 1L to the cart
+shop-load-more                   variant PASS | calls 2 |  43.3 s | done: Added Tommy Hilfiger Leather Wallet to the cart
+shop-load-more                   variant PASS | calls 3 |  54.8 s | done: Added Havells LED Table Lamp to the cart
+shop-coupon-recovery             cold    FAIL | calls 3 |  50.7 s | done: Two Prestige Electric Kettles are in the cart and a coupon was applied
+shop-coupon-recovery             warm    FAIL | calls 1 |  26.5 s | stopped: stopped before pressing "Apply" a second time on this page (it may sub
+shop-coupon-recovery             variant FAIL | calls 1 |  23.2 s | done: JBL Go 3 added to cart and coupon applied
+shop-coupon-recovery             variant FAIL | calls 1 |  23.8 s | done: Added Milton Thermosteel Flask to cart and applied coupon FLAT200
+shop-checkout                    cold    FAIL | calls 6 |  64.6 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-checkout                    warm    FAIL | calls 5 |  65.8 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-checkout                    variant FAIL | calls 5 |  56.1 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+shop-checkout                    variant FAIL | calls 5 |  52.3 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+admin-login                      cold    PASS | calls 1 |   9.9 s | done: Logged in as admin@acme.test
+admin-login                      warm    PASS | calls 0 |   5.6 s | done: Logged in as admin@acme.test
+admin-login                      variant PASS | calls 1 |   9.4 s | done: Logged in as support@acme.test
+admin-login                      variant PASS | calls 1 |  10.1 s | done: Logged in as viewer@acme.test
+admin-open-profile               cold    PASS | calls 1 |  13.9 s | done: Opened the profile of Rahul Verma
+admin-open-profile               warm    PASS | calls 0 |   6.1 s | done: Opened the profile of Rahul Verma
+admin-open-profile               variant PASS | calls 1 |  11.2 s | done: Opened the profile of Zoya Khan
+admin-open-profile               variant PASS | calls 1 |  11.1 s | done: Opened the user page of Deepak Joshi
+admin-filter-users               cold    FAIL | calls 5 |  47.5 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+admin-filter-users               warm    FAIL | calls 7 |  92.9 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+admin-filter-users               variant FAIL | calls 5 |  66.3 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+admin-filter-users               variant FAIL | calls 5 |  58.2 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+admin-invite-user                cold    FAIL | calls 6 |  75.6 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+admin-invite-user                warm    PASS | calls 3 |  34.2 s | done: Invited Neha Bansal (neha.bansal@acme.test) as Editor in the Marketing
+admin-invite-user                variant PASS | calls 2 |  17.7 s | done: Invited Rohan Kapoor (rohan.kapoor@acme.test) as Viewer on the Sales t
+admin-invite-user                variant PASS | calls 2 |  19.0 s | done: Invited Isha Malik (isha.malik@acme.test) as Support role in the Suppo
+admin-change-role                cold    PASS | calls 3 |  34.2 s | done: Priya Sharma's role is now Editor
+admin-change-role                warm    PASS | calls 0 |   7.2 s | done: Priya Sharma's role is now Editor
+admin-change-role                variant PASS | calls 2 |  17.4 s | done: Arjun Nair is now an Admin
+admin-change-role                variant PASS | calls 2 |  17.5 s | done: Meera Iyer's role is now Viewer
+admin-delete-user                cold    FAIL | calls 1 |  16.5 s | done: Deleted user Karan Malhotra
+admin-delete-user                warm    FAIL | calls 1 |  16.8 s | done: Deleted user Karan Malhotra
+admin-delete-user                variant PASS | calls 2 |  19.4 s | done: Removed Sneha Reddy from the users
+admin-delete-user                variant PASS | calls 1 |  12.1 s | done: Deleted Vikram Singh's account
+admin-refund-order               cold    PASS | calls 3 |  23.8 s | done: Refunded order ORD-1043 with reason Damaged item
+admin-refund-order               warm    PASS | calls 0 |   7.3 s | done: Refunded order ORD-1043 with reason Damaged item
+admin-refund-order               variant PASS | calls 1 |  13.8 s | done: Refunded order ORD-1057 with reason wrong item sent
+admin-refund-order               variant PASS | calls 1 |  15.0 s | done: Refunded order ORD-1061 because the customer changed their mind
+signup-wizard                    cold    FAIL | calls 5 |  41.4 s | done: Joinly account created for ananya@test.dev on the free plan
+signup-wizard                    warm    FAIL | calls 3 |  39.9 s | done: Joinly account created for ananya@test.dev on the Free plan.
+signup-wizard                    variant FAIL | calls 3 |  36.5 s | done: Account created for arjun.mehta@test.dev on the Pro plan, billed yearl
+signup-wizard                    variant FAIL | calls 3 |  35.5 s | done: Created Joinly account for Sara Thomas (sara.t@test.dev) from Australi
+signup-recovery                  cold    FAIL | calls 7 |  76.0 s | done: Signed up Prakash Kumar on Joinly with the Pro monthly plan as a stude
+signup-recovery                  warm    FAIL | calls 5 |  74.3 s | done: Account created with Pro monthly plan
+signup-recovery                  variant FAIL | calls 6 |  77.5 s | done: Account created for Riya Singh on the Team plan, billed yearly.
+signup-recovery                  variant FAIL | calls 3 |  35.9 s | done: Account created for dev.patel@test.dev on the Free plan
+settings-toggle                  cold    PASS | calls 2 |  12.5 s | done: Marketing emails are turned off
+settings-toggle                  warm    PASS | calls 0 |   3.1 s | done: Marketing emails are turned off
+settings-toggle                  variant PASS | calls 2 |  11.0 s | done: SMS login alerts are turned on
+settings-toggle                  variant FAIL | calls 6 |  41.3 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+settings-theme                   cold    PASS | calls 2 |  12.3 s | done: Switched to the dark theme
+settings-theme                   warm    PASS | calls 0 |   4.5 s | done: Switched to the dark theme
+settings-theme                   variant PASS | calls 2 |  11.7 s | done: Switched to the light theme
+settings-theme                   variant PASS | calls 1 |   7.4 s | done: Font size set to large
+settings-profile-save            cold    PASS | calls 1 |   7.1 s | done: Display name set to Prakash K and bio set to 'CS student at LU', chang
+settings-profile-save            warm    PASS | calls 0 |   3.3 s | done: Display name set to Prakash K and bio set to 'CS student at LU', chang
+settings-profile-save            variant PASS | calls 1 |   6.9 s | done: Location set to Delhi, India and website set to https://prakash.dev, c
+settings-profile-save            variant PASS | calls 1 |   6.5 s | done: Bio set to 'Building DOMPilot for my minor project' and changes saved.
+settings-disconnect-app          cold    FAIL | calls 2 |  20.1 s | done: Disconnected the Old Portfolio app from your account
+settings-disconnect-app          warm    FAIL | calls 1 |  11.3 s | done: Disconnected the Old Portfolio app from your account
+settings-disconnect-app          variant FAIL | calls 1 |  14.8 s | done: Zapier has been removed from your connected apps
+settings-disconnect-app          variant FAIL | calls 1 |  10.4 s | done: Google Drive has been disconnected
+settings-avatar-hover            cold    FAIL | calls 7 |  47.3 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+settings-avatar-hover            warm    FAIL | calls 3 |  26.4 s | stopped: stopped before pressing "Save changes" a second time on this page (it 
+settings-avatar-hover            variant FAIL | calls 4 |  29.3 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+settings-avatar-hover            variant FAIL | calls 4 |  27.5 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+settings-api-token               cold    FAIL | calls 7 |  63.7 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+settings-api-token               warm    FAIL | calls 5 |  38.2 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+settings-api-token               variant FAIL | calls 5 |  32.9 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+settings-api-token               variant FAIL | calls 5 |  30.6 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+booking-doctor-profile           cold    FAIL | calls 1 |  21.0 s | done: Opened the profile of cardiologist Dr. Suresh Menon
+booking-doctor-profile           warm    PASS | calls 3 |  26.9 s | done: Opened the profile of cardiologist Dr. Suresh Menon
+booking-doctor-profile           variant FAIL | calls 1 |  19.6 s | done: Opened the profile of ENT specialist Dr. Anita Joshi
+booking-doctor-profile           variant PASS | calls 1 |   8.3 s | done: Opened the profile of pediatrician Dr. Kavita Das
+booking-cancel                   cold    PASS | calls 4 |  32.4 s | done: Appointment BK-2117 has been cancelled (reason: schedule conflict).
+booking-cancel                   warm    PASS | calls 0 |   9.1 s | done: Appointment BK-2117 has been cancelled (reason: schedule conflict).
+booking-cancel                   variant PASS | calls 2 |  19.8 s | done: Appointment BK-2140 has been cancelled (reason: feeling better).
+booking-cancel                   variant PASS | calls 1 |  13.6 s | done: Appointment BK-2155 has been cancelled (reason: booked by mistake).
+booking-appointment              cold    PASS | calls 5 |  50.6 s | done: Appointment booked with Dr. Neha Kapoor on 15 December 2026 at 10:30 A
+booking-appointment              warm    PASS | calls 1 |  26.1 s | done: Appointment booked with Dr. Neha Kapoor on 15 December 2026 at 10:30 A
+booking-appointment              variant PASS | calls 4 |  48.3 s | done: Appointment booked with Dr. Arjun Rao (Orthopedics) on 8 January 2027 
+booking-appointment              variant PASS | calls 7 |  73.7 s | done: Appointment booked with Dr. Rohan Bhatt on 22 December 2026 in the mor
+booking-reschedule               cold    PASS | calls 12 | 115.4 s | stopped: LLM call budget (12) used up
+booking-reschedule               warm    PASS | calls 5 |  47.6 s | done: Booking BK-2093 rescheduled to 18 December 2026 at 4:00 PM
+booking-reschedule               variant FAIL | calls 3 |  28.8 s | done: Booking BK-2140 rescheduled to 4 January 2027 at 2:30 PM
+booking-reschedule               variant FAIL | calls 3 |  30.9 s | done: Booking BK-2155 rescheduled to 21 December 2026 at 11:30 AM
+tasky-open-card                  cold    PASS | calls 1 |   8.2 s | done: Opened the card Update README
+tasky-open-card                  warm    PASS | calls 0 |   2.6 s | done: Opened the card Update README
+tasky-open-card                  variant PASS | calls 1 |   8.1 s | done: Opened the card Refactor extractor
+tasky-open-card                  variant PASS | calls 0 |   4.4 s | done: Opened the card the Collect training data card
+tasky-add-card                   cold    PASS | calls 1 |  13.5 s | done: Added card 'Write project report' to the To do list
+tasky-add-card                   warm    PASS | calls 0 |   7.1 s | done: Added card 'Write project report' to the To do list
+tasky-add-card                   variant PASS | calls 1 |  13.1 s | done: Added card 'Record demo video' to the In progress list
+tasky-add-card                   variant PASS | calls 1 |  12.6 s | done: Added card 'Prepare slides' to the Review column
+tasky-move-card                  cold    PASS | calls 2 |  13.3 s | done: Fix login bug moved to Done
+tasky-move-card                  warm    PASS | calls 0 |   3.1 s | done: Fix login bug moved to Done
+tasky-move-card                  variant PASS | calls 2 |  13.4 s | done: Design login page moved to In progress
+tasky-move-card                  variant PASS | calls 1 |   8.4 s | done: Refactor extractor sent back to In progress
+tasky-card-details               cold    PASS | calls 4 |  29.0 s | done: Opened API rate limiting, assigned it to Riya Singh, added the Backend
+tasky-card-details               warm    PASS | calls 0 |   9.8 s | done: Opened API rate limiting, assigned it to Riya Singh, added the Backend
+tasky-card-details               variant PASS | calls 4 |  30.4 s | done: Opened Design login page, assigned it to Neha Gupta, added the Bug lab
+tasky-card-details               variant PASS | calls 4 |  25.0 s | done: Opened Collect training data, assigned it to Aman Verma, added the Res
+helpdesk-search-article          cold    PASS | calls 1 |   9.2 s | finished: program ended without done
+helpdesk-search-article          warm    PASS | calls 0 |   4.6 s | finished: program ended without done
+helpdesk-search-article          variant PASS | calls 1 |  10.0 s | done: Opened the article Resetting your password
+helpdesk-search-article          variant PASS | calls 1 |   9.8 s | done: Opened the article Connecting HelpHub to Slack
+helpdesk-faq                     cold    PASS | calls 1 |   8.8 s | finished: program ended without done
+helpdesk-faq                     warm    PASS | calls 0 |   2.8 s | finished: program ended without done
+helpdesk-faq                     variant PASS | calls 1 |   8.9 s | finished: program ended without done
+helpdesk-faq                     variant PASS | calls 1 |   9.8 s | done: Showed the answer to 'Can I use HelpHub offline?'
+helpdesk-browse-articles         cold    PASS | calls 1 |  12.3 s | done: Opened three different articles from the Account category
+helpdesk-browse-articles         warm    PASS | calls 0 |   4.9 s | done: Opened three different articles from the Account category
+helpdesk-browse-articles         variant PASS | calls 1 |  11.4 s | done: Read two articles from the Billing category
+helpdesk-browse-articles         variant PASS | calls 1 |   8.7 s | done: Opened three Troubleshooting articles one after another
+helpdesk-feedback                cold    FAIL | calls 2 |  17.1 s | done: Marked 'Resetting your password' as not helpful because the steps are 
+helpdesk-feedback                warm    FAIL | calls 1 |  11.6 s | done: Marked the article 'Resetting your password' as not helpful.
+helpdesk-feedback                variant PASS | calls 1 |  10.3 s | done: Marked the article 'Downloading invoices' as helpful
+helpdesk-feedback                variant PASS | calls 2 |  16.5 s | done: Told HelpHub that 'Connecting HelpHub to Slack' was not helpful becaus
+helpdesk-widget-ticket           cold    PASS | calls 10 |  99.9 s | done: Message sent to support through the chat widget
+helpdesk-widget-ticket           warm    FAIL | calls 4 |  49.4 s | stopped: stuck: the planner was asked 4 times in a row without any action being
+helpdesk-widget-ticket           variant FAIL | calls 2 |  23.2 s | done: Sent the support chat request as Riya Singh (riya@test.dev): 'I cannot
+helpdesk-widget-ticket           variant FAIL | calls 1 |  16.4 s | finished: program ended without done
+
+| phase | runs | verified | LLM calls / run (mean) | runs with <= 1 call | s / run (median) |
+|---|---|---|---|---|---|
+| cold | 35 | 22/35 | 3.40 | 12/35 | 21 |
+| warm | 35 | 23/35 | 1.66 | 23/35 | 10 |
+| variant | 70 | 46/70 | 2.29 | 34/70 | 16 |
+
+| category (cold) | verified | LLM calls (mean) |
+|---|---|---|
+| localhost | 22/35 | 3.40 |

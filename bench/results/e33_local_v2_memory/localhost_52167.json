@@ -1,0 +1,112 @@
+{
+ "host": "localhost:52167",
+ "programs": [
+  {
+   "goal": "message support through the chat widget: name Prakash Kumar, email prakash@test.dev, topic Billing, message 'I was charged twice this month'",
+   "goal_norm": "message support through the chat widget: name prakash kumar, email prakash@test.dev, topic billing, message 'i was charged twice this month'",
+   "program": "click \"Chat with support\"\ndo \"in the support chat, fill in name Prakash Kumar, email prakash@test.dev, choose topic Billing, type the message 'I was charged twice this month', and send it\"\ndone \"Message sent to support through the chat widget\"",
+   "goal_re": "^message\\ support\\ through\\ the\\ chat\\ widget:\\ name\\ prakash\\ kumar,\\ email\\ prakash@test\\.dev,\\ topic\\ billing,\\ message\\ 'i\\ was\\ charged\\ twice\\ this\\ month'$",
+   "program_t": "click \"Chat with support\"\ndo \"in the support chat, fill in name Prakash Kumar, email prakash@test.dev, choose topic Billing, type the message 'I was charged twice this month', and send it\"\ndone \"Message sent to support through the chat widget\"",
+   "kinds": [],
+   "wins": 1,
+   "fails": 1,
+   "last": 1795814232.4073803
+  }
+ ],
+ "pages": {
+  "/helpdesk": {
+   "seen": 4,
+   "labels": {
+    "HelpHub Help Center": 4,
+    "All articles": 4,
+    "FAQ": 4,
+    "System status": 4,
+    "Search for answers": 4,
+    "Search": 4,
+    "Getting started New here? Start with the basics. 4 articles": 4,
+    "Account Passwords, email, security and your profile. 6 artic": 4,
+    "Billing Plans, payments, invoices and refunds. 6 articles": 4,
+    "Integrations Slack, GitHub, Zapier and the API. 4 articles": 4,
+    "Troubleshooting When something does not work. 4 articles": 4,
+    "Welcome to HelpHub": 4,
+    "Changing your plan": 4,
+    "Turning on two-factor authentication": 4,
+    "Exporting your data to CSV": 4,
+    "Can I change my plan later? ▾": 4,
+    "Do you offer student discounts? ▾": 4,
+    "Where can I find my invoices? ▾": 4,
+    "How do I contact a human? ▾": 4,
+    "Is my data backed up? ▾": 4,
+    "Can I use HelpHub offline? ▾": 4,
+    "Chat with support": 4
+   },
+   "example": "http://localhost:52167/helpdesk/",
+   "last": 1795814265.455798
+  }
+ },
+ "decisions": {
+  "/helpdesk|click chat with support": {
+   "role": "button",
+   "label": "Chat with support",
+   "nth": 0,
+   "wins": 3,
+   "fails": 2,
+   "last": 1795814232.4074469
+  },
+  "/helpdesk|type prakash kumar into name": {
+   "role": "input",
+   "label": "Your name",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795814180.9243095
+  },
+  "/helpdesk|type prakash@test.dev into email": {
+   "role": "input",
+   "label": "Email",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795814180.9243186
+  },
+  "/helpdesk|click send us a message": {
+   "role": "button",
+   "label": "Send us a message",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795814180.9242995
+  },
+  "/helpdesk|select billing from topic": {
+   "role": "select",
+   "label": "Topic",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795814180.9243312
+  },
+  "/helpdesk|type i was charged twice this month into message": {
+   "role": "input",
+   "label": "Search for answers",
+   "nth": 0,
+   "wins": 1,
+   "fails": 0,
+   "last": 1795814180.9243603
+  },
+  "/helpdesk|click send message": {
+   "role": "button",
+   "label": "Send message",
+   "nth": 0,
+   "wins": 1,
+   "fails": 1,
+   "last": 1795814257.6339707
+  }
+ },
+ "skills": {
+  "localhost:52167|in the support chat, fill in name prakash kumar, email prakash@test.dev, choose topic billing, type the message 'i was charged twice this month', and send it": "click \"Chat with support\"\nif found \"Send us a message\":\n    click \"Send us a message\"\ntype \"Prakash Kumar\" into \"Name\"\ntype \"prakash@test.dev\" into \"Email\"\nselect \"Billing\" from \"Topic\"\ntype \"I was charged twice this month\" into \"Message\"\nclick \"Send\"\ndone \"Support message sent: Prakash Kumar, Billing, 'I was charged twice this month'\"",
+  "localhost:52167|in the open support chat window, choose billing in the topic dropdown (a form control, not the billing article link on the help page)": "select \"Billing\" from \"Topic\"",
+  "localhost:52167|in the open support chat form (not the help center search box), choose the topic billing from the topic dropdown": "click \"Chat with support\"\nselect \"Billing\" from \"Topic\"",
+  "localhost:52167|in the open support chat form, choose billing as the topic (dropdown or option buttons, not the billing help article link)": "select \"Billing\" from \"Topic\"",
+  "localhost:52167|in the open support chat form, choose billing in the topic dropdown": "select \"Billing\" from \"Topic\""
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "host": "demoqa.com",
+ "programs": [],
+ "pages": {
+  "/automation-practice-form": {
+   "seen": 4,
+   "labels": {
+    "Practice Form": 4,
+    "First Name": 4,
+    "Last Name": 4,
+    "name@example.com": 4,
+    "Male": 4,
+    "Female": 4,
+    "Other": 4,
+    "Mobile Number": 4,
+    "28 Nov 2026": 4,
+    "Sports": 4,
+    "Reading": 4,
+    "Music": 4,
+    "Current Address": 4,
+    "Submit": 4
+   },
+   "example": "https://demoqa.com/automation-practice-form",
+   "last": 1795822439.361945
+  }
+ },
+ "decisions": {},
+ "skills": {}
+}

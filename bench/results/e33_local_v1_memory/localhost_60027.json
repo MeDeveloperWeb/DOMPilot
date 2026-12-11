@@ -1,0 +1,9 @@
+{
+ "host": "localhost:60027",
+ "programs": [],
+ "pages": {},
+ "decisions": {},
+ "skills": {
+  "localhost:60027|log in with email admin@acme.test and password admin@123": "if found \"Email\":\n    type \"admin@acme.test\" into \"Email\"\n    type \"Admin@123\" into \"Password\"\n    click \"Log in\"\nelse:\n    open \"Log in\"\n    type \"admin@acme.test\" into \"Email\"\n    type \"Admin@123\" into \"Password\"\n    click \"Log in\""
+ }
+}

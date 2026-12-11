@@ -1,0 +1,2002 @@
+[
+ {
+  "task": "shop-search-open",
+  "mode": "old",
+  "times": [
+   1.984,
+   0.44
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-search-open",
+  "mode": "new",
+  "times": [
+   1.98,
+   0.563
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-category",
+  "mode": "new",
+  "times": [
+   0.486
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-category",
+  "mode": "old",
+  "times": [
+   0.631
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-category-sort",
+  "mode": "old",
+  "times": [
+   0.591,
+   0.396,
+   0.417,
+   0.421
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-category-sort",
+  "mode": "new",
+  "times": [
+   0.474,
+   0.398,
+   0.404,
+   0.414
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-add-variant",
+  "mode": "new",
+  "times": [
+   1.943,
+   0.548,
+   0.401,
+   0.391,
+   0.385
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-add-variant",
+  "mode": "old",
+  "times": [
+   1.952,
+   0.401,
+   0.384,
+   0.41,
+   0.427
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-load-more",
+  "mode": "old",
+  "times": [
+   0.457
+  ],
+  "late": 0,
+  "error": "Locator.scroll_into_view_if_needed: Element is not attached to the DOM",
+  "passed": false
+ },
+ {
+  "task": "shop-load-more",
+  "mode": "new",
+  "times": [
+   0.827,
+   0.756,
+   0.425
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-coupon-recovery",
+  "mode": "new",
+  "times": [
+   1.95,
+   0.571,
+   0.409,
+   0.429,
+   0.441,
+   0.356,
+   0.4,
+   0.37,
+   0.379
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-coupon-recovery",
+  "mode": "old",
+  "times": [
+   1.993,
+   0.404,
+   0.392,
+   0.401,
+   0.405,
+   0.35,
+   0.392,
+   0.374,
+   0.393
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-checkout",
+  "mode": "old",
+  "times": [
+   1.932,
+   0.403,
+   0.403,
+   0.352,
+   0.371,
+   0.362,
+   0.354,
+   0.368,
+   0.364,
+   0.389,
+   0.395
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-checkout",
+  "mode": "new",
+  "times": [
+   1.978,
+   0.556,
+   0.405,
+   0.361,
+   0.359,
+   0.366,
+   0.358,
+   0.365,
+   0.38,
+   0.387,
+   0.396
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-login",
+  "mode": "new",
+  "times": [
+   0.428,
+   0.375,
+   0.441
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-login",
+  "mode": "old",
+  "times": [
+   0.433,
+   0.36,
+   0.542
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-open-profile",
+  "mode": "old",
+  "times": [
+   0.414,
+   0.372,
+   0.445,
+   0.409,
+   0.42
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-open-profile",
+  "mode": "new",
+  "times": [
+   0.42,
+   0.368,
+   0.445,
+   0.415,
+   0.444
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-filter-users",
+  "mode": "new",
+  "times": [
+   0.425,
+   0.379,
+   0.439,
+   0.412,
+   0.49,
+   0.386,
+   0.401
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-filter-users",
+  "mode": "old",
+  "times": [
+   0.417,
+   0.368,
+   0.559,
+   0.439,
+   0.521,
+   0.425,
+   0.424
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-invite-user",
+  "mode": "old",
+  "times": [
+   0.42,
+   0.376,
+   0.462,
+   0.396,
+   0.366,
+   0.387,
+   0.375,
+   0.403,
+   0.399,
+   0.424
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-invite-user",
+  "mode": "new",
+  "times": [
+   0.515,
+   0.356,
+   0.482,
+   0.417,
+   0.366,
+   0.369,
+   0.374,
+   0.415,
+   0.377,
+   0.41
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-change-role",
+  "mode": "new",
+  "times": [
+   0.483,
+   0.386,
+   0.464,
+   0.575,
+   0.415,
+   0.383,
+   0.427
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-change-role",
+  "mode": "old",
+  "times": [
+   0.422,
+   0.381,
+   0.463,
+   0.366,
+   0.422,
+   0.39,
+   0.4
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-delete-user",
+  "mode": "old",
+  "times": [
+   0.448,
+   0.366,
+   0.453,
+   0.408,
+   0.413,
+   0.433
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-delete-user",
+  "mode": "new",
+  "times": [
+   0.534,
+   0.382,
+   0.488,
+   0.463,
+   0.428,
+   0.435
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-refund-order",
+  "mode": "new",
+  "times": [
+   0.457,
+   0.379,
+   0.484,
+   0.415,
+   0.407,
+   0.44,
+   0.378,
+   0.41
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-refund-order",
+  "mode": "old",
+  "times": [
+   0.462,
+   0.368,
+   0.46,
+   0.4,
+   0.4,
+   0.412,
+   0.354,
+   0.407
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "signup-wizard",
+  "mode": "old",
+  "times": [
+   0.467,
+   0.383,
+   0.413,
+   0.415,
+   0.48,
+   9.953,
+   0.417,
+   0.457,
+   0.402,
+   0.417,
+   0.404,
+   0.413
+  ],
+  "late": 1,
+  "error": null,
+  "passed": false
+ },
+ {
+  "task": "signup-wizard",
+  "mode": "new",
+  "times": [
+   0.436,
+   0.359,
+   0.356,
+   0.796,
+   0.371,
+   9.89,
+   0.513,
+   0.428,
+   0.413,
+   0.393,
+   0.415,
+   1.007
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "signup-recovery",
+  "mode": "new",
+  "times": [
+   0.495,
+   0.384,
+   0.383,
+   0.806,
+   0.392,
+   0.8,
+   0.389,
+   9.917,
+   0.523,
+   0.417,
+   0.405,
+   0.389,
+   0.383,
+   0.989
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "signup-recovery",
+  "mode": "old",
+  "times": [
+   0.438,
+   0.369,
+   0.355,
+   0.398,
+   0.371,
+   0.391,
+   0.447,
+   9.928,
+   0.383,
+   0.43,
+   0.386,
+   0.394,
+   0.401,
+   0.397
+  ],
+  "late": 1,
+  "error": null,
+  "passed": false
+ },
+ {
+  "task": "settings-toggle",
+  "mode": "old",
+  "times": [
+   0.467,
+   0.397
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-toggle",
+  "mode": "new",
+  "times": [
+   0.455,
+   0.384
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-theme",
+  "mode": "new",
+  "times": [
+   0.494,
+   0.425
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-theme",
+  "mode": "old",
+  "times": [
+   0.496,
+   0.401
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-profile-save",
+  "mode": "old",
+  "times": [
+   0.442,
+   0.366,
+   0.415
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-profile-save",
+  "mode": "new",
+  "times": [
+   0.45,
+   0.372,
+   0.4
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-disconnect-app",
+  "mode": "new",
+  "times": [
+   0.467,
+   0.404,
+   0.369,
+   0.389
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-disconnect-app",
+  "mode": "old",
+  "times": [
+   0.449,
+   0.39,
+   0.353,
+   0.416
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-avatar-hover",
+  "mode": "old",
+  "times": [
+   0.452,
+   0.412
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-avatar-hover",
+  "mode": "new",
+  "times": [
+   0.477,
+   0.409
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-api-token",
+  "mode": "new",
+  "times": [
+   0.466,
+   0.399,
+   0.355,
+   0.368,
+   0.379,
+   0.401
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-api-token",
+  "mode": "old",
+  "times": [
+   0.467,
+   0.419,
+   0.374,
+   0.353,
+   0.369,
+   0.421
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-doctor-profile",
+  "mode": "old",
+  "times": [
+   0.541,
+   0.397,
+   0.417
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-doctor-profile",
+  "mode": "new",
+  "times": [
+   0.587,
+   0.415,
+   0.419
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-cancel",
+  "mode": "new",
+  "times": [
+   0.482,
+   0.404,
+   0.375,
+   0.414,
+   0.406,
+   0.408,
+   0.414
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-cancel",
+  "mode": "old",
+  "times": [
+   0.465,
+   0.364,
+   0.37,
+   0.413,
+   0.442,
+   0.439,
+   0.423
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-appointment",
+  "mode": "old",
+  "times": [
+   0.495,
+   0.491,
+   0.398,
+   0.39,
+   0.402,
+   0.372,
+   0.373,
+   0.358,
+   0.393
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-appointment",
+  "mode": "new",
+  "times": [
+   0.576,
+   0.462,
+   0.411,
+   0.438,
+   0.425,
+   0.412,
+   0.383,
+   0.381,
+   0.402
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-reschedule",
+  "mode": "new",
+  "times": [
+   0.483,
+   0.362,
+   0.368,
+   0.416,
+   0.415,
+   0.407,
+   0.402,
+   0.415,
+   0.399
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-reschedule",
+  "mode": "old",
+  "times": [
+   0.526,
+   0.398,
+   0.401,
+   0.415,
+   0.442,
+   0.399,
+   0.414,
+   0.403,
+   0.417
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-open-card",
+  "mode": "old",
+  "times": [
+   0.519
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-open-card",
+  "mode": "new",
+  "times": [
+   0.485
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-add-card",
+  "mode": "new",
+  "times": [
+   0.473,
+   0.36,
+   0.426
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-add-card",
+  "mode": "old",
+  "times": [
+   0.454,
+   0.358,
+   0.401
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-move-card",
+  "mode": "old",
+  "times": [
+   0.495,
+   0.367,
+   0.386
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-move-card",
+  "mode": "new",
+  "times": [
+   0.497,
+   0.372,
+   0.426
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-card-details",
+  "mode": "new",
+  "times": [
+   0.547,
+   0.414,
+   0.412,
+   0.415,
+   0.38,
+   0.425
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-card-details",
+  "mode": "old",
+  "times": [
+   0.546,
+   0.417,
+   0.441,
+   0.435,
+   0.41,
+   0.457
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-search-article",
+  "mode": "old",
+  "times": [
+   2.08,
+   0.444
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-search-article",
+  "mode": "new",
+  "times": [
+   2.004,
+   0.408
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-faq",
+  "mode": "new",
+  "times": [
+   0.473
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-faq",
+  "mode": "old",
+  "times": [
+   0.513
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-browse-articles",
+  "mode": "old",
+  "times": [
+   0.512,
+   0.411,
+   0.413,
+   0.445
+  ],
+  "late": 2,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-browse-articles",
+  "mode": "new",
+  "times": [
+   0.555,
+   0.444,
+   0.454,
+   0.416
+  ],
+  "late": 2,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-feedback",
+  "mode": "new",
+  "times": [
+   1.992,
+   0.403,
+   0.402,
+   0.411,
+   0.422
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-feedback",
+  "mode": "old",
+  "times": [
+   1.972,
+   0.434,
+   0.45,
+   0.442,
+   0.462
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-widget-ticket",
+  "mode": "old",
+  "times": [
+   0.54,
+   0.575,
+   0.437,
+   0.409,
+   0.391,
+   0.416,
+   0.465
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-widget-ticket",
+  "mode": "new",
+  "times": [
+   0.512,
+   0.481,
+   0.368,
+   0.372,
+   0.386,
+   0.392,
+   0.41
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-search-open",
+  "mode": "new",
+  "times": [
+   1.958,
+   0.561
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-search-open",
+  "mode": "old",
+  "times": [
+   2.0,
+   0.416
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-category",
+  "mode": "old",
+  "times": [
+   0.475
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-category",
+  "mode": "new",
+  "times": [
+   0.507
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-category-sort",
+  "mode": "new",
+  "times": [
+   0.536,
+   0.428,
+   0.45,
+   0.451
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-category-sort",
+  "mode": "old",
+  "times": [
+   0.52,
+   0.421,
+   0.473,
+   0.489
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-add-variant",
+  "mode": "old",
+  "times": [
+   2.059,
+   0.46,
+   0.439,
+   0.42,
+   0.399
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-add-variant",
+  "mode": "new",
+  "times": [
+   2.002,
+   0.552,
+   0.383,
+   0.404,
+   0.445
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-load-more",
+  "mode": "new",
+  "times": [
+   0.875,
+   0.791,
+   0.447
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-load-more",
+  "mode": "old",
+  "times": [
+   0.466
+  ],
+  "late": 0,
+  "error": "Locator.scroll_into_view_if_needed: Element is not attached to the DOM",
+  "passed": false
+ },
+ {
+  "task": "shop-coupon-recovery",
+  "mode": "old",
+  "times": [
+   1.951,
+   0.415,
+   0.37,
+   0.415,
+   0.428,
+   0.349,
+   0.396,
+   0.378,
+   0.397
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-coupon-recovery",
+  "mode": "new",
+  "times": [
+   1.941,
+   0.556,
+   0.422,
+   0.41,
+   0.434,
+   0.386,
+   0.41,
+   0.412,
+   0.421
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-checkout",
+  "mode": "new",
+  "times": [
+   2.001,
+   0.572,
+   0.425,
+   0.38,
+   0.379,
+   0.376,
+   0.362,
+   0.369,
+   0.373,
+   0.392,
+   0.412
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "shop-checkout",
+  "mode": "old",
+  "times": [
+   1.941,
+   0.424,
+   0.439,
+   0.377,
+   0.386,
+   0.381,
+   0.391,
+   0.366,
+   0.37,
+   0.41,
+   0.408
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-login",
+  "mode": "old",
+  "times": [
+   0.459,
+   0.376,
+   0.459
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-login",
+  "mode": "new",
+  "times": [
+   0.427,
+   0.377,
+   0.463
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-open-profile",
+  "mode": "new",
+  "times": [
+   0.428,
+   0.36,
+   0.466,
+   0.41,
+   0.401
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-open-profile",
+  "mode": "old",
+  "times": [
+   0.468,
+   0.395,
+   0.486,
+   0.438,
+   0.449
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-filter-users",
+  "mode": "old",
+  "times": [
+   0.503,
+   0.393,
+   0.5,
+   0.426,
+   0.427,
+   0.439,
+   0.424
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-filter-users",
+  "mode": "new",
+  "times": [
+   0.457,
+   0.376,
+   0.45,
+   0.411,
+   0.409,
+   0.401,
+   0.393
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-invite-user",
+  "mode": "new",
+  "times": [
+   0.431,
+   0.354,
+   0.459,
+   0.409,
+   0.376,
+   0.379,
+   0.368,
+   0.406,
+   0.425,
+   0.426
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-invite-user",
+  "mode": "old",
+  "times": [
+   0.486,
+   0.374,
+   0.446,
+   0.413,
+   0.373,
+   0.379,
+   0.367,
+   0.388,
+   0.396,
+   0.409
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-change-role",
+  "mode": "old",
+  "times": [
+   0.408,
+   0.359,
+   0.447,
+   0.363,
+   0.4,
+   0.369,
+   0.419
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-change-role",
+  "mode": "new",
+  "times": [
+   0.474,
+   0.392,
+   0.495,
+   0.609,
+   0.44,
+   0.381,
+   0.403
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-delete-user",
+  "mode": "new",
+  "times": [
+   0.474,
+   0.377,
+   0.462,
+   0.421,
+   0.409,
+   0.411
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-delete-user",
+  "mode": "old",
+  "times": [
+   0.423,
+   0.376,
+   0.489,
+   0.387,
+   0.407,
+   0.429
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-refund-order",
+  "mode": "old",
+  "times": [
+   0.457,
+   0.385,
+   0.491,
+   0.441,
+   0.439,
+   0.462,
+   0.399,
+   0.401
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "admin-refund-order",
+  "mode": "new",
+  "times": [
+   0.442,
+   0.393,
+   0.465,
+   0.428,
+   0.409,
+   0.439,
+   0.359,
+   0.4
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "signup-wizard",
+  "mode": "new",
+  "times": [
+   0.439,
+   0.356,
+   0.367,
+   0.794,
+   0.369,
+   9.909,
+   0.506,
+   0.42,
+   0.397,
+   0.396,
+   0.385,
+   0.997
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "signup-wizard",
+  "mode": "old",
+  "times": [
+   0.423,
+   0.383,
+   0.372,
+   0.416,
+   0.452,
+   9.909,
+   0.417,
+   0.447,
+   0.395,
+   0.408,
+   0.402,
+   0.416
+  ],
+  "late": 1,
+  "error": null,
+  "passed": false
+ },
+ {
+  "task": "signup-recovery",
+  "mode": "old",
+  "times": [
+   0.462,
+   0.405,
+   0.367,
+   0.427,
+   0.394,
+   0.414,
+   0.45,
+   9.932,
+   0.407,
+   0.446,
+   0.412,
+   0.404,
+   0.434,
+   0.468
+  ],
+  "late": 1,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "signup-recovery",
+  "mode": "new",
+  "times": [
+   0.533,
+   0.408,
+   0.429,
+   0.881,
+   0.446,
+   0.824,
+   0.397,
+   9.945,
+   0.551,
+   0.472,
+   0.428,
+   0.424,
+   0.397,
+   1.038
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-toggle",
+  "mode": "new",
+  "times": [
+   0.601,
+   0.421
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-toggle",
+  "mode": "old",
+  "times": [
+   0.528,
+   0.427
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-theme",
+  "mode": "old",
+  "times": [
+   0.499,
+   0.411
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-theme",
+  "mode": "new",
+  "times": [
+   0.47,
+   0.402
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-profile-save",
+  "mode": "new",
+  "times": [
+   0.429,
+   0.357,
+   0.397
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-profile-save",
+  "mode": "old",
+  "times": [
+   0.434,
+   0.369,
+   0.397
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-disconnect-app",
+  "mode": "old",
+  "times": [
+   0.487,
+   0.401,
+   0.378,
+   0.397
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-disconnect-app",
+  "mode": "new",
+  "times": [
+   0.513,
+   0.429,
+   0.374,
+   0.406
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-avatar-hover",
+  "mode": "new",
+  "times": [
+   0.423,
+   0.412
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-avatar-hover",
+  "mode": "old",
+  "times": [
+   0.436,
+   0.4
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-api-token",
+  "mode": "old",
+  "times": [
+   0.453,
+   0.384,
+   0.369,
+   0.347,
+   0.355,
+   0.396
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "settings-api-token",
+  "mode": "new",
+  "times": [
+   0.475,
+   0.399,
+   0.369,
+   0.385,
+   0.397,
+   0.452
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-doctor-profile",
+  "mode": "new",
+  "times": [
+   0.59,
+   0.408,
+   0.436
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-doctor-profile",
+  "mode": "old",
+  "times": [
+   0.571,
+   0.42,
+   0.43
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-cancel",
+  "mode": "old",
+  "times": [
+   0.515,
+   0.407,
+   0.409,
+   0.444,
+   0.438,
+   0.429,
+   0.427
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-cancel",
+  "mode": "new",
+  "times": [
+   0.539,
+   0.393,
+   0.404,
+   0.451,
+   0.448,
+   0.424,
+   0.415
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-appointment",
+  "mode": "new",
+  "times": [
+   0.618,
+   0.474,
+   0.416,
+   0.445,
+   0.432,
+   0.428,
+   0.426,
+   0.411,
+   0.458
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-appointment",
+  "mode": "old",
+  "times": [
+   0.473,
+   0.485,
+   0.426,
+   0.43,
+   0.4,
+   0.4,
+   0.382,
+   0.411,
+   0.432
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-reschedule",
+  "mode": "old",
+  "times": [
+   0.496,
+   0.379,
+   0.367,
+   0.417,
+   0.428,
+   0.408,
+   0.399,
+   0.388,
+   0.381
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "booking-reschedule",
+  "mode": "new",
+  "times": [
+   0.459,
+   0.37,
+   0.354,
+   0.417,
+   0.413,
+   0.401,
+   0.404,
+   0.396,
+   0.416
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-open-card",
+  "mode": "new",
+  "times": [
+   0.573
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-open-card",
+  "mode": "old",
+  "times": [
+   0.54
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-add-card",
+  "mode": "old",
+  "times": [
+   0.526,
+   0.396,
+   0.443
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-add-card",
+  "mode": "new",
+  "times": [
+   0.502,
+   0.393,
+   0.459
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-move-card",
+  "mode": "new",
+  "times": [
+   0.55,
+   0.41,
+   0.432
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-move-card",
+  "mode": "old",
+  "times": [
+   0.574,
+   0.401,
+   0.442
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-card-details",
+  "mode": "old",
+  "times": [
+   0.572,
+   0.429,
+   0.435,
+   0.403,
+   0.41,
+   0.446
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "tasky-card-details",
+  "mode": "new",
+  "times": [
+   0.63,
+   0.457,
+   0.448,
+   0.431,
+   0.361,
+   0.433
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-search-article",
+  "mode": "new",
+  "times": [
+   2.071,
+   0.441
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-search-article",
+  "mode": "old",
+  "times": [
+   2.047,
+   0.432
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-faq",
+  "mode": "old",
+  "times": [
+   0.503
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-faq",
+  "mode": "new",
+  "times": [
+   0.56
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-browse-articles",
+  "mode": "new",
+  "times": [
+   0.655,
+   0.46,
+   0.404,
+   0.468
+  ],
+  "late": 2,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-browse-articles",
+  "mode": "old",
+  "times": [
+   0.606,
+   0.499,
+   0.496,
+   0.494
+  ],
+  "late": 2,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-feedback",
+  "mode": "old",
+  "times": [
+   2.008,
+   0.509,
+   0.496,
+   0.443,
+   0.461
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-feedback",
+  "mode": "new",
+  "times": [
+   1.97,
+   0.44,
+   0.441,
+   0.424,
+   0.421
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-widget-ticket",
+  "mode": "new",
+  "times": [
+   0.47,
+   0.551,
+   0.434,
+   0.434,
+   0.401,
+   0.435,
+   0.475
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ },
+ {
+  "task": "helpdesk-widget-ticket",
+  "mode": "old",
+  "times": [
+   0.496,
+   0.531,
+   0.431,
+   0.429,
+   0.443,
+   0.435,
+   0.5
+  ],
+  "late": 0,
+  "error": null,
+  "passed": true
+ }
+]
