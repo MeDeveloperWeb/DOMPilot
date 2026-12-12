@@ -88,14 +88,39 @@ planner is called again only on the dashed path, when DOMPilot defers or an acti
 \section{Reading the page}\label{sec:design-reading}
 
 DOMPilot never looks at pixels. The \emph{collector}, a JavaScript program (\texttt{dompilot/collect.js}),
-turns the live page into a numbered list of its visible interactive elements, one line per element:
+turns the live page into a numbered list of its visible interactive elements, one line per element.
+Figure~\ref{fig:design-shop} shows a real page of our benchmark shop with the numbers the collector gave its
+elements, and part of the list DOMPilot reads for it:
 
-\begin{lstlisting}
-[0] link   "Home"
-[1] input  "Where from?"
-[2] input  "Where to?"
-[3] button "Search"
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/shop_elements.png}
+
+\smallskip
+\begin{minipage}{0.47\textwidth}
+\begin{lstlisting}[frame=none,aboveskip=0pt,belowskip=0pt]
+[0] link   "Kartly"
+[1] input  "Search for products, brands and more"
+[2] button "Search"
+[3] link   "Cart"
+[9] link   "Bags"
 \end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}{0.5\textwidth}
+\begin{lstlisting}[frame=none,aboveskip=0pt,belowskip=0pt]
+[15] link   "Nike Revolution 7 Running Shoes"
+[16] link   "boAt Airdopes 141 Wireless Earbuds"
+[17] button "Add to cart"
+[19] link   "Prestige Electric Kettle PKOSS 1.5L"
+[20] button "Add to cart"   ... 36 elements in all
+\end{lstlisting}
+\end{minipage}
+\caption{What DOMPilot sees. Top: the home page of the local benchmark shop with the index the collector gave
+each interactive element (green). Bottom: some of the corresponding lines of the element list. Elements 17 and 20
+are icon-only cart buttons named by their \texttt{aria-label} (``Add to cart''); they are exact duplicates, so a
+command must say which one (\texttt{near} the product's title).}
+\label{fig:design-shop}
+\end{figure}
 
 Each line gives an index, a \emph{role} (\texttt{link}, \texttt{button}, \texttt{input}, \texttt{select},
 \texttt{checkbox} or \texttt{radio}) and a \emph{label}. This is the same text format as the training data built

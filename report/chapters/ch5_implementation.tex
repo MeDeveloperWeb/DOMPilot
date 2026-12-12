@@ -209,7 +209,42 @@ needs screenshots or CSS selectors.
 The site memory still learns in this mode. When the agent closes a session with \texttt{goal\_achieved=true}, the
 steps that worked are stored as a verified program for that site; the agent's own check of the page counts as the
 verification. The next time the same goal, or one of the same shape with different values, is opened on that site,
-the reply contains the stored program so the agent can replay it.
+the reply contains the stored program so the agent can replay it (Figure~\ref{fig:impl-mcp-seq}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % lifelines
+  \node[plan, minimum width=3.4cm] (A) at (0,0)   {AI agent (MCP client)\sub{the planner}};
+  \node[model, minimum width=3.4cm] (D) at (6,0)  {DOMPilot MCP server\sub{Laya + site memory, CPU}};
+  \node[exec, minimum width=3.4cm] (B) at (11.2,0) {Browser\sub{Playwright Chromium}};
+  \foreach \n in {A,D,B} \draw[black!35, dashed] (\n.south) -- ++(0,-9.6);
+  % first session
+  \draw[arr] (0,-1.2) -- node[lbl, above] {\texttt{open(url, goal)}} (6,-1.2);
+  \draw[arr] (6,-1.45) -- node[lbl, above] {load page} (11.2,-1.45);
+  \draw[arr] (6,-1.95) -- node[lbl, above] {page: title, text, 36 numbered elements} (0,-1.95);
+  \draw[arr] (0,-2.75) -- node[lbl, above] {\texttt{act}: type ``running shoes'', click Search (2 steps)} (6,-2.75);
+  \draw[arr] (6,-3.0) -- node[lbl, above] {type, click} (11.2,-3.0);
+  \draw[arr] (6,-3.5) -- node[lbl, above] {ok: what was done + new page (3.8 s)} (0,-3.5);
+  \draw[arr] (0,-4.3) -- node[lbl, above] {\texttt{act(click Nike Revolution 7)}} (6,-4.3);
+  \draw[arr] (6,-4.55) -- node[lbl, above] {click} (11.2,-4.55);
+  \draw[arr] (6,-5.05) -- node[lbl, above] {ok + product page (3.4 s)} (0,-5.05);
+  \draw[arr] (0,-5.85) -- node[lbl, above] {\texttt{close(goal\_achieved=true)}} (6,-5.85);
+  \node[data, minimum width=2.4cm, font=\footnotesize] at (8.2,-6.1) {learn program};
+  % later
+  \draw[black!40, decorate, decoration={zigzag, amplitude=1.5pt, segment length=6pt}] (-1.7,-6.85) -- (12.9,-6.85);
+  \node[lbl, fill=white] at (5.6,-6.85) {later: the same goal on the same site};
+  \draw[arr] (0,-7.65) -- node[lbl, above] {\texttt{open(url, same goal)}} (6,-7.65);
+  \draw[arr] (6,-8.15) -- node[lbl, above] {page + \texttt{remembered\_program} (3 lines)} (0,-8.15);
+  \draw[arr] (0,-8.95) -- node[lbl, above] {\texttt{act(<remembered program>)}} (6,-8.95);
+  \draw[arr] (6,-9.2) -- node[lbl, above] {type, click, click} (11.2,-9.2);
+  \draw[arr] (6,-9.7) -- node[lbl, above] {ok, all three steps from memory (1.9 s)} (0,-9.7);
+\end{tikzpicture}
+\caption{A DOMPilot MCP session as measured in Experiment E52 (\texttt{bench/mcp\_e2e.py}, local shop). The calling
+agent plans every step; DOMPilot grounds and acts with no LLM of its own. After the agent confirms the goal, the
+steps are learned, and the next session with the same goal gets them back and replays them in one call.}
+\label{fig:impl-mcp-seq}
+\end{figure}
 
 \subsection{The tools}
 

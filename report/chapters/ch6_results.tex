@@ -147,7 +147,7 @@ An executor that acts alone must know when it is unsure. DOMPilot multiplies the
 probabilities and fits two numbers with Platt scaling \cite{platt} on val, so that a confidence of 0.8 means
 ``right about 80\% of the time''. The threshold $\tau$ is the lowest confidence at which the 95\% Wilson upper
 bound \cite{wilson} of the error on kept steps stays under 5\%. Calibration was fitted on val only and checked
-on the test splits, which it never saw (Experiment E5; the literature expects calibration to transfer poorly
+on the test splits, which it never saw (Figure~\ref{fig:res-coverage}; Experiment E5; the literature expects calibration to transfer poorly
 out of domain \cite{guo2017,desai2020}).
 
 \begin{table}[htbp]
@@ -167,6 +167,35 @@ Cross-Domain test & 0.068 & 0.022 & 72.0\% & 97.0\% \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=25cm, y=31.25cm]
+  \begin{scope}[shift={(-0.6,-0.84)}]
+  \draw[black!60] (0.6,0.84) -- (1.0,0.84); \draw[black!60] (0.6,0.84) -- (0.6,1.0);
+  \foreach \v/\t in {0.6/60,0.7/70,0.8/80,0.9/90,1.0/100} {\draw[black!60] (\v,0.84) -- ++(0,-0.004); \node[below, font=\footnotesize] at (\v,0.836) {\t\%};}
+  \foreach \v/\t in {0.85/85,0.90/90,0.95/95,1.00/100} {\draw[black!15] (0.6,\v) -- (1.0,\v); \node[left, font=\footnotesize] at (0.6,\v) {\t\%};}
+  \node[font=\footnotesize] at (0.8,0.815) {steps DOMPilot acts on alone (coverage)};
+  \node[rotate=90, font=\footnotesize] at (0.555,0.92) {accuracy on those steps};
+  % validation curve (fit set): three error targets
+  \draw[dPlan, line width=0.9pt] (0.653,0.966) -- (0.790,0.920) -- (1.0,0.851);
+  \foreach \c/\a in {0.653/0.966, 0.790/0.920, 1.0/0.851} \fill[dPlan] (\c,\a) circle (1.4pt);
+  \node[font=\scriptsize, text=dPlan, anchor=north east] at (0.78,0.918) {validation (3 thresholds)};
+  % Cross-Domain test: act on everything vs threshold
+  \draw[dModel, line width=0.9pt, dashed] (0.720,0.970) -- (1.0,0.877);
+  \fill[dModel] (1.0,0.877) circle (1.4pt);
+  % test splits at the chosen threshold
+  \foreach \c/\a/\n/\s in {0.700/0.977/Cross-Task/above left, 0.628/0.960/Cross-Website/below, 0.720/0.970/Cross-Domain/above right} {
+    \fill[dModel] (\c,\a) circle (1.6pt); \node[font=\scriptsize, text=dModel, \s] at (\c,\a) {\n};}
+  \node[font=\scriptsize, text=dModel, anchor=west, align=left] at (1.008,0.877) {Cross-Domain,\\act on all};
+  \node[font=\scriptsize, text=dPlan, anchor=west, align=left] at (1.008,0.851) {validation,\\act on all};
+  \end{scope}
+\end{tikzpicture}
+\caption{Acting only when confident (DOMPilot v1, step commands, Experiment E5). Lowering the threshold lets the
+model act on more steps at lower accuracy (validation curve). At the chosen threshold ($\tau = 0.782$) it acts
+alone on 63--72\% of test steps at 96--98\% accuracy; acting on every step would give about 88\% on Cross-Domain.}
+\label{fig:res-coverage}
+\end{figure}
 
 Table~\ref{tab:res-calib} supports hypothesis H6: after Platt scaling the confidence is honest on all three
 unseen splits, and DOMPilot can act alone on about two thirds of steps at 96--98\% accuracy, handing the rest
@@ -189,7 +218,7 @@ deployed gates use the raw score: act only if it is at least 0, and treat \textt
 Experiment E13 measured decision time cleanly (one process, warm model, nothing else on the CPU) on the 25
 dev-suite commands. DOMPilot ran its normal runtime path; the comparison was an LLM (Claude Haiku 5.5 through
 the \texttt{claude -p} command-line tool) given the same command and numbered element list. This was a
-measurement, not a hypothesis test. Table~\ref{tab:res-speed} also lists the Laya measurements made after the
+measurement, not a hypothesis test. Table~\ref{tab:res-speed} and Figure~\ref{fig:res-speed} also show the Laya measurements made after the
 switch to Laya (mmBERT-base, 322M parameters \cite{laya,mmbert}).
 
 \begin{table}[htbp]
@@ -213,6 +242,28 @@ Laya, short input (E43) & not adopted & 24/25 + 19/21 & 398 ms \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1.6cm, y=1cm]
+  % log10(ms): 1 (10 ms) .. 4 (10 s)
+  \foreach \d/\l in {1/10\,ms, 2/100\,ms, 3/1\,s, 4/10\,s} {\draw[black!15] (\d,0.3) -- (\d,-4.4); \node[font=\footnotesize] at (\d,-4.75) {\l};}
+  \node[font=\footnotesize] at (2.5,-5.25) {time per decision (log scale)};
+  \foreach \y/\v/\lab/\col/\txt in {
+      0/1.763/{DOMPilot v1 (MiniLM, 22.7M) --- E13}/cModel/58\,ms,
+      -1/2.750/{Laya v3, short format (322M) --- E49}/cModel/0.56\,s,
+      -2/3.081/{Laya base, full format (322M) --- E43}/cModel/1.2\,s,
+      -3/3.146/{LLM model call (Claude Haiku) --- E13}/cSlow/1.4\,s,
+      -4/3.568/{LLM through the CLI, round trip --- E13}/cSlow/3.7\,s} {
+    \fill[\col, draw=black!50] (1,\y-0.3) rectangle (\v,\y+0.3);
+    \node[font=\footnotesize, anchor=west] at (\v,\y) {\txt};
+    \node[font=\footnotesize, anchor=east] at (0.95,\y) {\lab};
+  }
+\end{tikzpicture}
+\caption{Time for one decision on the laptop CPU (median). DOMPilot's models in green, the LLM choosing the element
+from the same list in red. Measurements come from different experiments and days (E13 on a quiet machine).}
+\label{fig:res-speed}
+\end{figure}
 
 At equal accuracy on these pages, DOMPilot v1 decides about 24 times faster than the bare LLM call (and about
 64 times faster than the command-line round trip), on a CPU and without a network. Its time grows with page size:

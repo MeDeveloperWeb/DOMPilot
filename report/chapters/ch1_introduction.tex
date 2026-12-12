@@ -121,5 +121,35 @@ Chapter~\ref{ch:impl} describes the implementation, including the Chrome extensi
 Chapter~\ref{ch:results} reports the experiments and results, Chapter~\ref{ch:discussion} discusses limitations and
 threats to validity, and Chapter~\ref{ch:conclusion} concludes and outlines future work.
 
+Figure~\ref{fig:intro-timeline} shows how the work unfolded.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[line width=1pt, black!60] (0,0) -- (14.6,0);
+  \foreach \x/\d/\t/\e/\pos/\sty in {
+      0.3/{Oct}/{Synopsis, DOM extractor}/{}/above/grey,
+      2.1/{9--10 Nov}/{Data, MiniLM training}/{E1--E4}/below/data,
+      3.9/{11--12 Nov}/{Evaluation, calibration,\\ runtime, planner}/{E5--E12}/above/model,
+      5.7/{13--14 Nov}/{Latency, plan language}/{E13--E25}/below/plan,
+      7.5/{26 Nov}/{Laya as executor}/{E26--E31}/above/model,
+      9.3/{27 Nov}/{MCP test runner}/{E32}/below/exec,
+      11.1/{27--28 Nov}/{Site memory,\\ hard benchmark}/{E33--E48}/above/data,
+      12.9/{11--12 Dec}/{Fine-tunes,\\ MCP for any agent}/{E49--E52}/below/plan}{
+    \fill[black!60] (\x,0) circle (2.2pt);
+    \ifthenelse{\equal{\pos}{above}}
+      {\node[\sty, font=\footnotesize, text width=2.05cm, minimum height=0.8cm, inner sep=2pt] at (\x,1.15) {\t\sub{\e}};
+       \draw[black!40] (\x,0) -- (\x,0.6);
+       \node[font=\scriptsize, text=black!70] at (\x,-0.3) {\d};}
+      {\node[\sty, font=\footnotesize, text width=2.05cm, minimum height=0.8cm, inner sep=2pt] at (\x,-1.25) {\t\sub{\e}};
+       \draw[black!40] (\x,0) -- (\x,-0.7);
+       \node[font=\scriptsize, text=black!70] at (\x,0.3) {\d};}
+  }
+\end{tikzpicture}
+\caption{Project timeline, 2026 (not to scale). Each box names the main work of a period and the experiments of the
+research notebook that belong to it.}
+\label{fig:intro-timeline}
+\end{figure}
+
 Throughout the project every experiment was recorded in a research notebook with its hypothesis written
 \emph{before} the result; experiments are referred to by their notebook number (for example, Experiment E24).
