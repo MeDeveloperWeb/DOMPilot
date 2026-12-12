@@ -50,7 +50,7 @@ or form value), never by the planner saying ``done''.
 \textbf{Hard benchmark, localhost (35 tasks).} Seven small web apps that behave like real React or Vue
 projects: a shop, an admin panel behind a login, a four-step signup wizard, a settings page (including a
 shadow-DOM component), a clinic booking app with a calendar, a kanban board and a help centre with a chat
-widget in a cross-origin iframe. The tasks are 10 easy, 14 medium and 11 hard (6--17 reference steps), and
+widget in a cross-origin iframe. The tasks are 10 easy, 14 medium and 11 hard (hard ones have 6--17 reference steps), and
 include component-library dropdowns, hover-only buttons, identical labels in every row, modal dialogs and
 error-text branches. Each task has two variants of the same kind with different values (70 variants). Every
 task check was validated: it fails on the untouched start page and passes after the reference solution
@@ -85,7 +85,7 @@ synthetic step commands; they show the runtime setting and are \emph{not} offici
 \begin{table}[htbp]
 \centering
 \caption{Mind2Web official test splits, protocol P1 (percent, macro). Published rows from the Mind2Web paper;
-DOMPilot rows from Experiment E6. ``--'' = not reported.}
+DOMPilot rows from Experiment E6. ``--'' = not listed in our sources.}
 \label{tab:res-m2w}
 \small
 \begin{tabularx}{\textwidth}{@{}lXrrrr@{}}
@@ -120,8 +120,7 @@ Split & System (parameters) & Element & Op.\ F1 & Step SR & Task SR \\
 so the fair comparison is the MindAct row. On goals DOMPilot reaches about 62\% (Cross-Task), 84\%
 (Cross-Website) and 74\% (Cross-Domain) of MindAct's step success, with a second stage about ten times smaller,
 and it beats the ranker's own top-1 choice on element accuracy on all three splits (most on Cross-Website:
-30.1 vs 21.6). It does not beat MindAct. Goal-level task success is below 2\% for every system without a
-planner. With step commands, the same candidates give 70--77\% step success. This gap between goals (0.23--0.25)
+30.1 vs 21.6). It does not beat MindAct. DOMPilot's goal-level task success is below 2\% on every split. With step commands, the same candidates give 70--77\% step success. This gap between goals (0.23--0.25)
 and step commands (0.70--0.77) is the evidence for hypothesis H7: the model grounds a step much better than it
 plans from a whole goal, so a planner/executor split is the right design.
 
@@ -312,7 +311,7 @@ system was brought back to full success with Laya.
 \toprule
 Measure & MiniLM v1 & Laya & Test / experiment \\
 \midrule
-Mind2Web step commands, element right (115 paired steps) & 91 & 73 & McNemar $p = 0.0015$ (E26, E49) \\
+Mind2Web step commands, element right (115 paired steps) & 88 & 73 & McNemar $p = 0.0015$ (E26, E49) \\
 Median time per step, 50 candidates & 1.2 s & 9.2 s & 7.5$\times$ (E26) \\
 Live dev suite / fresh suite & 24/25, 21/21 & 24/25, 20/21 & E29 \\
 Absent targets detectable by raw score & yes (AUROC 0.954) & no & E16, E27 \\
@@ -322,13 +321,13 @@ Absent targets detectable by raw score & yes (AUROC 0.954) & no & E16, E27 \\
 16 tasks, Laya + two guards (E28 run 3) & -- & 16/16 & 1.6 calls, 21 s / task \\
 16 tasks, Laya + ``plan once'' prompt (E30) & -- & 16/16 & 1.1 calls, 18 s / task \\
 16 tasks, Laya + exact-label path (E34) & -- & 16/16 & 1.2 calls, 17 s / task \\
-16 tasks, Laya, final code (E46, E47) & -- & 16/16 & 1.5 calls, 18 s / task \\
+16 tasks, Laya, final code before the E47 fix (E46) & -- & 16/16 & 1.5 calls, 18 s / task \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \textbf{The executor alone.} Both parts of H27 that were tested were supported. On the same 115 Mind2Web step
-commands, Laya as downloaded chose the right element on 73 against v1's 91 (Laya-only right 3, v1-only right
+commands, Laya as downloaded chose the right element on 73 against v1's 88 (Laya-only right 3, v1-only right
 18; $p = 0.0015$), and it was 7.5$\times$ slower (Experiment E26). Laya was trained to plan from whole goals, not
 to follow one command. On live pages it also could not tell ``absent'': its raw score was about 14--15 for absent
 targets as well (Experiment E27). The goal-level part of the hypothesis (H27a) was not run. The decision to adopt
@@ -342,7 +341,7 @@ picks (Laya tended to ``advance the goal'' instead of finding the named element)
 the whole task to \texttt{done} and not to report just to look at a page, brought this to 1.1 calls per task
 (Experiment E30). This change is about the planner, not the model, so it is not a MiniLM--Laya comparison. Each of
 these rows is a single run; differences of a few tenths of a call are within run-to-run noise (E22 and E24 differed
-by 0.6 calls on the same code). On the final code the 16 tasks stayed at 16/16 (Experiment E46); one task paid
+by 0.6 calls on nearly the same code). On the final code the 16 tasks stayed at 16/16 (Experiment E46); one task paid
 4 extra patch calls in that run, which the fix of Experiment E47 removed.
 
 \section{Site Memory and the Hard Benchmark}\label{sec:res-memory}
@@ -431,7 +430,9 @@ replayed: where the cold run had worked, warm runs needed 0.23 planner calls on 
 and took 5.0\,s and 10.4\,s against about 18--20\,s. On public sites 32 of 45 warm runs needed no planner call at
 all. Variants sit in between (1.74 and 1.36 calls): a variant with the same shape fills the stored template, but
 a goal worded differently still needs the planner, after which the new wording is learned too. H33 was therefore
-supported for repeats where the cold run worked, but the variant targets (at most 0.5 calls in H33, at most 0.8 in
+only partly supported: repeats became almost free, but its pre-set mark of 0 planner calls in at least 90\% of
+warm runs was met in E40 (29 of 31 where the cold run worked) and missed in the final runs (87\% locally and 82\%
+on public sites where the cold run worked, E48); the variant targets (at most 0.5 calls in H33, at most 0.8 in
 H38) were not reached (Experiment E40: 1.56; E48: 1.74 on localhost).
 
 \subsection{Baseline against final}
@@ -593,14 +594,15 @@ Chapter~\ref{ch:models}). Each hypothesis was written before the test, with a ru
 \toprule
 Model & Val step & Element right & $p$ vs base & $p$ vs v1 & Live gates & Median time \\
 \midrule
-MiniLM v1 & -- & 91/115 & -- & -- & -- & -- \\
-Laya base (as downloaded) & -- & 73/115 & -- & 0.0015 & 24/25 + 20/21 & 1,801 ms \\
+MiniLM v1 & -- & 88/115 & -- & -- & -- & -- \\
+Laya base (as downloaded) & -- & 73/115 & -- & 0.0015 & 24/25 + 20/21 & 1,204 / 1,801 ms$^{*}$ \\
 v3: short input, 3 epochs (E49) & 0.966 & 76/115 & 0.58 & 0.004 & 23/25 + 20/21 & 562 ms \\
 v4: full input, lr $10^{-5}$ (E50) & 0.961 & 79/115 & 0.15 & 0.02 & 25/25 + 20/21 & 1,805 ms \\
 v5: from v4, all three forms (E51) & \multicolumn{6}{c}{pending} \\
 % TODO E51: fill the v5 row (val step, element right /115, p vs base, p vs v1, live gates, median time)
 \bottomrule
 \end{tabularx}
+{\footnotesize $^{*}$ Base Laya measured on two days: 1,204\,ms in E43 (quiet machine, the comparison for v3's 562\,ms) and 1,801\,ms alongside v4 in E50.\par}
 \end{table}
 
 The first fine-tune (v3, Experiment E49) learned our question format (val 0.826 $\rightarrow$ 0.966) and was
@@ -629,7 +631,7 @@ Table~\ref{tab:res-hyp} lists the hypotheses that bear on the final system, each
 \# & Hypothesis (short form) & Verdict & Exp. \\
 \midrule
 H6 & Platt scaling makes confidence honest; the fit transfers to unseen splits & Supported (test ECE 0.022--0.032) & E5 \\
-H7 & The model grounds steps far better than it plans from goals & Supported (0.70--0.79 vs 0.24--0.25) & E6 \\
+H7 & The model grounds steps far better than it plans from goals & Supported (0.70--0.77 vs 0.23--0.25 on test) & E6 \\
 H8 & Word-overlap shortlist keeps the target in its top 50 ($\geq 95\%$ steps) & Supported for steps (0.990); not for goals & E8 \\
 H12 & DOMPilot follows real planner commands ($\geq 80\%$) & Supported (0.908) & E12 \\
 H15 & One sentence to done: $\geq 8/10$ verified, $\geq 80\%$ actions alone & Supported (10/10, 84\%, no wrong action) & E15 \\

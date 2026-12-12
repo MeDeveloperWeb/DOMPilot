@@ -14,7 +14,7 @@ remember what worked.
 Most of these steps are simple. Once a person has decided to ``add the blue lamp to the cart'', finding the right
 ``Add to cart'' button is a fast, almost automatic act. Psychology calls this kind of quick, intuitive decision
 ``System~1'' thinking and slow, deliberate reasoning ``System~2'' \cite{kahneman}. Commercial work such as TypeSafe
-AI's Jev \cite{jev} has shown that a System-1 model which returns typed decisions instead of free text is much
+AI's Jev \cite{jev} claims, in a blog post, that a System-1 model which returns typed decisions instead of free text is much
 faster for this kind of work, but such models are closed and general-purpose.
 
 This project builds \textbf{DOMPilot}: our own small System-1 model and runtime made only for the browser
@@ -78,7 +78,8 @@ the remaining cost was (Chapter~\ref{ch:results}).
   \item Build and train a small model that predicts the operation, the target element and the text to type.
   \item Return typed decisions with calibrated confidence scores instead of generated text.
   \item Connect the model to an LLM planner in a planner--executor loop.
-  \item Measure accuracy and speed against an LLM deciding the same steps.
+  \item Measure accuracy and speed against a screenshot-based agent. (In the event, speed and accuracy were
+        compared against an LLM choosing the element from the same text list; a screenshot agent was not timed.)
   \item \emph{(added)} Let the planner write a whole task as a short program once, and call it again only when a
         step fails.
   \item \emph{(added)} Make the system learn each website: replay verified programs and remembered element choices.
@@ -98,7 +99,7 @@ the remaining cost was (Chapter~\ref{ch:results}).
         automatically, and guards stop false ``done'' claims and irreversible clicks.
   \item \textbf{A site memory} that turns verified runs into parameterised programs and remembered element
         decisions, so repeated and similar goals need almost no LLM calls.
-  \item \textbf{A hard benchmark} of 80 tasks (seven local web applications and 45 public-website tasks) run on a first
+  \item \textbf{A hard benchmark} of 80 tasks (35 on seven local web applications and 45 on public websites) run on a first
         visit, a repeat and two variants, checked by the final page state, with paired statistics.
   \item \textbf{An MCP server} through which any AI agent can use DOMPilot as its browser hands, with no second LLM.
 \end{itemize}
@@ -107,8 +108,8 @@ the remaining cost was (Chapter~\ref{ch:results}).
 
 DOMPilot reads the page as text (the DOM), not as an image; elements with no text at all, such as bare icons, are
 out of its reach. Training was done on free Kaggle GPU time and everything else on a laptop CPU, which bounded the
-model sizes we could train and the number of repeated benchmark runs. The system acts in a fresh browser profile
-that is not signed in to any account, and it does not press irreversible controls (buy, pay, delete, send) unless
+model sizes we could train and the number of repeated benchmark runs. The research harness and the MCP server act in a fresh browser profile
+that is not signed in to any account (the Chrome extension acts in the user's own browser), and DOMPilot does not press irreversible controls (buy, pay, delete, send) unless
 explicitly allowed. These limits are discussed with the results in Chapter~\ref{ch:discussion}.
 
 \section{Organisation of the Report}\label{sec:intro-org}

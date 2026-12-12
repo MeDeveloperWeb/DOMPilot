@@ -8,7 +8,7 @@ what could make our numbers look better or worse than they really are.
 \paragraph{A small model is enough for the ``hands''.} Given a clear step command, a 22.7M-parameter encoder chooses
 the right element about three times in four on unseen Mind2Web websites, and is right 95\% of the time when the
 planner's command itself is right (Experiment E12). Its errors are concentrated where the page is genuinely
-ambiguous --- identical labels such as six ``Add to cart'' buttons (Experiment E4) --- and the calibrated
+ambiguous --- identical labels such as two ``Walgreens'' links (Experiment E4) --- and the calibrated
 confidence turns most of those into a hand-back instead of a wrong click (Experiments E5, E15).
 
 \paragraph{The cost of an agent is the planner, not the executor.} Once DOMPilot decided in tens of milliseconds
@@ -50,7 +50,8 @@ developed parts were combined (Experiment E45). Most were safety cases the bench
         Playwright runs and through MCP, but scripts in the Chrome extension cannot trigger \texttt{:hover}.
   \item \textbf{Date pickers and other widgets.} Some calendar widgets refuse typed dates and need a sequence of
         clicks; several of the remaining benchmark failures are of this kind.
-  \item \textbf{No signed-in accounts.} For safety, DOMPilot runs in a fresh browser profile and does not press
+  \item \textbf{No signed-in accounts.} For safety, the harness and the MCP server use a fresh browser profile (the extension acts in the
+        user's own tab), and DOMPilot does not press
         irreversible controls unless allowed; real shopping or e-mail tasks on personal accounts were not tested.
   \item \textbf{Speed of Laya on CPU.} Laya decides in about 1.2--1.8\,s on the laptop, against about 60\,ms for
         MiniLM; the exact-label fast path and the memory skip the model for many actions, but a first visit to a
@@ -65,13 +66,15 @@ developed parts were combined (Experiment E45). Most were safety cases the bench
         which suggests the templates are not far from real use.
   \item \textbf{Validation shares websites with training.} Validation tasks come from the training websites, so
         validation scores are optimistic --- the fine-tunes illustrate this clearly (Experiment E49). Every decision
-        was made on validation data and the official test splits were run once on frozen models.
+        was made on validation data and the official test splits were run once in full on the frozen v1; a
+        115-step Cross-Task subset was later reused to compare Laya variants, so those numbers are not untouched
+        test results.
   \item \textbf{The authors wrote the test cases.} The live suites, the benchmark applications and their reference
         solutions were written within the project. A second, ``fresh'' live suite written after freezing the model
         (Experiment E14) reduces this bias but does not remove it; tasks written by outside users would be a stronger
         test.
   \item \textbf{Single runs with a sampling planner.} Each benchmark condition ran once, and the LLM planner writes a
-        different program on every first visit: identical code gave 2.11 and 2.57 planner calls per cold run in two
+        different program on every first visit: code differing only in changes that cannot affect those runs gave 2.11 and 2.57 planner calls per cold run in two
         runs ($p = 0.12$). We therefore claim only differences that are significant in paired tests over 140--180
         runs.
   \item \textbf{Public websites change.} YouTube, shops and practice sites change their pages over time, and one run

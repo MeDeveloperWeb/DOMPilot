@@ -164,12 +164,14 @@ CSV file.
 \section{The Chrome extension and the local server}\label{sec:impl-ext}
 
 The extension lets a user try DOMPilot on any tab of their own browser. It is a Manifest V3 extension with a side
-panel and three permissions (\texttt{sidePanel}, \texttt{scripting}, \texttt{tabs}). The panel offers three modes:
+panel, three permissions (\texttt{sidePanel}, \texttt{scripting}, \texttt{tabs}) and host access to all URLs
+(\texttt{<all\_urls>}), which it needs to read and act on any page the user opens. The panel offers three modes:
 \emph{Plan} (the text is a goal; the LLM writes a program once and DOMPilot runs it), \emph{Step} (the LLM writes
 the next command before every action) and \emph{One command} (DOMPilot alone, no LLM, one action).
 
 The work is split between the panel and \texttt{server.py}. The panel reads the page, sends it to the server,
-performs the action the server returns, and repeats, with at most 10 actions and 20 requests per run. The server
+performs the action the server returns, and repeats, with at most 10 actions and 20 requests per run in Step mode (Plan mode uses the
+interpreter's limits of 30 actions and 12 planner calls). The server
 only \emph{decides}: it holds the model and the interpreter and answers \texttt{/health}, \texttt{/step},
 \texttt{/plan/start} and \texttt{/plan/next}. For safety it listens on 127.0.0.1 only and answers only requests whose
 origin is a browser extension, so an ordinary website cannot make it plan or act.
@@ -278,15 +280,15 @@ Experiment E52).
 
 \begin{lstlisting}[caption={An MCP session on the local shop application (Experiment E52).},
 label={lst:impl-mcp-session}]
-dompilot_open  url=http://localhost:8765/shop/
+dompilot_open  url=http://localhost:<port>/shop/
                goal="search for running shoes and open the Nike Revolution 7"
-  -> title "Kartly - Online Shopping", 60 elements ...
+  -> title "Kartly - Online Shopping", 36 elements ...
 dompilot_act   type "running shoes" into "Search"
                click "Search"
   -> ok: input "Search for products, brands and more"; button "Search"   (3.8 s)
 dompilot_act   click Nike Revolution 7
   -> ok: link "Nike Revolution 7 Running Shoes"                            (3.4 s)
-dompilot_close goal_achieved=true          -> learned, 3 steps remembered
+dompilot_close goal_achieved=true          -> learned (the program is stored for this site)
 
 (later, same goal)
 dompilot_open  ... goal="search for running shoes and open the Nike Revolution 7"
@@ -332,7 +334,7 @@ bit-identical outputs to the old one.
 process with \texttt{DOMPILOT\_MCP\_FAKE=1}. In this mode the server answers every tool with canned results, without a
 browser or model, so the tests check the protocol itself: the tool list and its schemas, a pass only when
 \texttt{expect\_text} is on the page, bad input returned as a tool error instead of a crash, a slow run that is
-collected later, and a step-by-step session (8 protocol tests, Experiment E52). One test makes the server print
+collected later, and a step-by-step session (7 protocol tests, Experiment E52). One test makes the server print
 noise from a library and directly on the output stream, and checks that none of it reaches the protocol.
 
 \textbf{Adversarial review.} Unit tests only cover the cases their author thought of. We therefore added review
@@ -355,7 +357,7 @@ McNemar test \cite{mcnemar} on verified success, a sign test on LLM calls, and m
 the local suite was validated before use: doing nothing must fail its check, the reference solution must pass it, and
 no page may throw a JavaScript error (35 of 35 tasks passed).
 
-\textbf{Checkpoints and traces.} From the autopilot phase (Experiment E32 onwards) the project is kept in a git
+\textbf{Checkpoints and traces.} From the autopilot phase (Experiment E33 onwards) the project is kept in a git
 repository. A checkpoint commit is made after each verified step, and commit messages name the experiment (for
 example ``(E52)''), so later results can be traced to a version of the code and any change can be rolled back. In addition, every program or test run through the MCP
 server leaves a trace for review: \texttt{runs/<id>/trace.json} (the program, the log, every page read with its

@@ -28,8 +28,8 @@ Section~\ref{sec:intro-objectives} were met as follows.
         with no second LLM; the site memory keeps learning across sessions.
 \end{enumerate}
 
-The executor used in the final system is Laya (322M parameters), chosen for its broader training as a browser
-policy; it is slower than our MiniLM model and, on unseen Mind2Web websites, not more accurate. Our fine-tunes made
+The executor used in the final system is Laya (322M parameters), adopted by the student's decision rather than
+as the result of a test; it is slower than our MiniLM model and, on unseen Mind2Web websites, not more accurate. Our fine-tunes made
 it either twice as fast or slightly more accurate, but not significantly better than the base model on 115 paired
 test steps. % TODO E51: update with the v5 result and the default-model decision
 The largest practical gains of the project came from three ideas around the model rather than from the model
@@ -40,7 +40,8 @@ itself: \emph{plan once}, \emph{defer when unsure}, and \emph{remember what was 
 \begin{itemize}
   \item \textbf{Generalising to unseen websites.} Train the executor on data from many more websites than Mind2Web's
         training set --- for example the runs that the site memory logs as training data from real use --- and add
-        hard look-alike negatives (calendar cells, lists of years) where the fine-tuned model became weaker.
+        hard look-alike negatives, such as calendar cells and lists of years, where the fine-tuned v4 lost steps that
+        base Laya got right (Experiment E50).
   \item \textbf{Cheaper first visits.} Give the planner a map of a site's pages before it writes the first program,
         and teach DOMPilot the remaining widget kinds (date pickers that refuse typed dates, hover-only controls in
         the extension).

@@ -5,7 +5,7 @@ This chapter describes the two models that make DOMPilot's decisions: DOMPilot v
 \section{Training Data from Mind2Web}\label{sec:models-data}
 
 \subsection{Splits}
-All training data comes from Mind2Web~\cite{mind2web}, in which every step of a real task records the page, the correct element and the operation (CLICK, TYPE or SELECT, with a value for the last two). We train on its train split (1,009 tasks). The three official test splits, Cross-Task (252 tasks), Cross-Website (177) and Cross-Domain (912), were never used for training or decisions; they were run once on the frozen v1 (Experiment E6). For development, 10\% of the train tasks, chosen by a hash of the task identifier, form our validation set (\emph{val}, 123 tasks); the other 886 tasks are for training, and no task is in both. Of 7,775 train steps, 413 were skipped because Mind2Web's cleaning had removed the correct element and 261 because that element had no text at all (mostly bare icons). This leaves 6,240 training examples and 861 val steps.
+All training data comes from Mind2Web~\cite{mind2web}, in which every step of a real task records the page, the correct element and the operation (CLICK, TYPE or SELECT, with a value for the last two). We train on its train split (1,009 tasks). The three official test splits, Cross-Task (252 tasks), Cross-Website (177) and Cross-Domain (912), were never used for training. They were run once in full on the frozen v1 (Experiment E6); later, a 115-step subset of the Cross-Task split was reused to compare Laya and its variants with v1 (Experiments E26, E43, E49--E51), so that subset informed model decisions. For development, 10\% of the train tasks, chosen by a hash of the task identifier, form our validation set (\emph{val}, 123 tasks); the other 886 tasks are for training, and no task is in both. Of 7,775 train steps, 413 were skipped because Mind2Web's cleaning had removed the correct element and 261 because that element had no text at all (mostly bare icons). This leaves 6,240 training examples and 861 val steps.
 
 \subsection{Example format}
 Each step becomes an instruction, a list of elements and the answer (target index, operation, value). Elements are written exactly as the live extractor writes them, one line per element in the form \texttt{[i] role "label"}:
@@ -110,7 +110,7 @@ Run & Change from the previous run & Epochs & Validation result & Live dev \\
 \end{tabularx}
 \end{table}
 
-Run 1 learned (E1), but when told to ``click sign in'' it typed ``sign'' into the username box: it had seen only goals. Run 2 added step commands (E2); its remaining errors were mostly unanswerable commands, whose wording differed from the visible label. Run 3 fixed the data, not the model (E3), and the live score rose from 21 to 24 of 25. Run 4 added hard negatives (E4): on the same 956 val steps it was right where run 3 was not on 23 steps, and the reverse on 11 (McNemar~\cite{mcnemar} $p = 0.058$, not significant). Being at least as good everywhere and 25/25 live, run 4 was frozen as \textbf{DOMPilot v1}.
+Run 1 learned (E1), but when told to ``click sign in'' it typed ``sign'' into the username box: it had seen only goals. Run 2 added step commands (E2); its remaining errors were mostly unanswerable commands, whose wording differed from the visible label. Run 3 fixed the data, not the model (E3), and the live score rose from 21 to 24 of 25. Run 4 added hard negatives (E4): on the same 956 val steps it was right where run 3 was not on 23 steps, and the reverse on 11 (McNemar~\cite{mcnemar} $p = 0.058$, not significant). Better on step commands, tied on goals (0.241 against 0.245, $p = 1.00$) and 25/25 live, run 4 was frozen as \textbf{DOMPilot v1}.
 
 Run 4's errors shaped the rest of the system: 83 of 122 wrong elements on step commands (68\%) had \emph{exactly the same label} as the right one, such as two ``Walgreens'' links, and wrong answers had a mean confidence of 0.49 against 0.85 for right ones. A model that is unsure exactly when it is wrong can hand those steps to the planner, if its confidence can be trusted.
 
@@ -131,7 +131,7 @@ where $\sigma(z) = 1/(1+e^{-z})$. Since $\hat{c}$ increases with $c$, the order 
 The runtime acts only if $\hat{c} \ge \tau$, otherwise it defers to the planner (selective classification~\cite{geifman2017}). $\tau$ is the lowest threshold for which the one-sided 95\% Wilson upper bound~\cite{wilson} on the error of the kept steps is at most 5\%. The bound, unlike the observed error, does not reward a threshold that keeps only a few lucky steps.
 
 \subsection{Results}
-Platt scaling cut the ECE by a factor of three to four on every split, and the fit transferred to unseen tasks, websites and domains (Table~\ref{tab:models-calib}, Experiment E5). The threshold fitted on val, $\tau = 0.782$, kept 63--72\% of test steps at 96.0--97.7\% accuracy: DOMPilot v1 can act alone on about two-thirds of steps and hand the rest to the planner.
+Platt scaling cut the ECE by a factor of 2.5 to 3.6 on every split (to 0.022--0.037), and the fit transferred to unseen tasks, websites and domains (Table~\ref{tab:models-calib}, Experiment E5). The threshold fitted on val, $\tau = 0.782$, kept 63--72\% of test steps at 96.0--97.7\% accuracy: DOMPilot v1 can act alone on about two-thirds of steps and hand the rest to the planner.
 
 \begin{table}[t]
 \centering
@@ -191,7 +191,7 @@ If Laya is weak because it never saw one-step commands, training on DOMPilot's d
 \toprule
 Model & Training & Mind2Web (/115) & Live dev / fresh & ms / decision \\
 \midrule
-DOMPilot v1 (MiniLM) & Mind2Web goals + step commands, 4 epochs & 91$^{a}$ & 24/25 / 21/21 & 58$^{b}$ \\
+DOMPilot v1 (MiniLM) & Mind2Web goals + step commands, 4 epochs & 88$^{a}$ & 24/25$^{d}$ / 21/21 & 58$^{b}$ \\
 Laya (base) & as downloaded & 73 & 24/25 / 20/21 & 1\,204 / 1\,801$^{c}$ \\
 Laya v3 (E49) & short format, 3 epochs, lr $2\times10^{-5}$ & 76 ($p = 0.58$) & 23/25 / 20/21 & 562 \\
 Laya v4 (E50) & full format, 2 epochs (best: 1), lr $10^{-5}$ & 79 ($p = 0.15$) & 25/25 / 20/21 & 1\,805 \\
@@ -201,11 +201,11 @@ Laya v5 (E51) & all three forms per step, from v4, 1 epoch, lr $10^{-5}$ & pendi
 \end{tabularx}
 
 \smallskip
-{\footnotesize $^{a}$ Count from E49; E26's first count on these steps was 0.765 (88). Both are significantly above base Laya. $^{b}$ Clean single-process measurement on 25 live commands (E13). $^{c}$ Measured alongside v3 (E49) and, on a busier machine, alongside v4 (E50).\par}
+{\footnotesize $^{a}$ Steps right, counted per step (E26); evaluation logs also report 0.791, a per-task average. v1 is significantly above base Laya (88 vs 73, McNemar $p = 0.0015$). $^{b}$ Clean single-process measurement on 25 live commands (E13). $^{c}$ Measured in E43 on a quiet machine and alongside v4 in E50 on a busier one. $^{d}$ On the later suite and code of E29; when frozen, v1 scored 25/25 (E4, Table~\ref{tab:models-runs}).\par}
 \end{table}
 
 \subsection{v3: short format (Experiment E49)}
-The first fine-tune used the short input format, for speed, with 3 epochs at $2\times10^{-5}$. On val it learned our questions well (step commands 0.826 $\to$ 0.966, paraphrases 0.702 $\to$ 0.871). The hypothesis written before testing, that it would no longer be significantly worse than v1, was not supported: on the unseen test steps it was right on 76 of 115 against 73 for base Laya ($p = 0.58$) and 91 for v1 ($p = 0.004$). It missed the live bar by one case, with one confident wrong action (an email typed into ``Full Name'' at confidence 0.95), though it was $2.1\times$ faster. The val gain did not transfer because val shares websites with training.
+The first fine-tune used the short input format, for speed, with 3 epochs at $2\times10^{-5}$. On val it learned our questions well (step commands 0.826 $\to$ 0.966, paraphrases 0.702 $\to$ 0.871). The hypothesis written before testing, that it would no longer be significantly worse than v1, was not supported: on the unseen test steps it was right on 76 of 115 against 73 for base Laya ($p = 0.58$) and 88 for v1 ($p = 0.004$). It missed the live bar by one case, with one confident wrong action (an email typed into ``Full Name'' at confidence 0.95), though it was $2.1\times$ faster. The val gain did not transfer, probably because val shares websites with training and because the short format drops most of the page text the base model reads; neither reason was tested separately.
 
 \subsection{v4: full format, gentler training (Experiment E50)}
 The second fine-tune kept the full format that base Laya reads (median 837 tokens per question) and trained more gently: 2 epochs at $10^{-5}$, about 31 minutes per epoch, best after the first. It was better than or equal to base Laya on every measure: 79 against 73 Mind2Web steps (9 against 3 discordant), 25/25 and 20/21 live against 24/25 and 20/21, and the same speed. Its one live miss is base Laya's email case, but at confidence 0.47 instead of 0.95, low enough to be handed back under its own threshold. However, the Mind2Web gain is \emph{not} significant ($p = 0.15$) and v4 is still below v1 ($p = 0.02$), so under the rule fixed in advance it was not adopted; base Laya stays the default for now.

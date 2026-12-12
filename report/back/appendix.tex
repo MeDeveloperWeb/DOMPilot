@@ -53,7 +53,8 @@ planner as a repair (a \emph{patch}) --- two planner calls in total, verified by
 CLICK link "Levi's 511 Slim Fit Jeans"   [DOMPilot 1.00]
 CLICK button "32"                        [DOMPilot 1.00]
 [settle] nothing fits right after the last action: waiting 1000 ms, reading again
-! check "Black": DOMPilot is unsure (no element on the page shares a word with the command)
+! check "Black": DOMPilot is unsure (no element on the page shares a word with the command,
+                 confidence 0.00)
 [LLM patch] click "Colour: Black"
 CLICK button "Colour: Black"             [DOMPilot 1.00]
 CLICK button "Add to cart"               [DOMPilot 1.00]
@@ -90,6 +91,7 @@ python -m venv .venv
 .venv\Scripts\python bench\report.py e33_local_v2 mylocal     # paired McNemar + sign test
 
 # Laya on the live suites and on paired Mind2Web steps
+# (the Mind2Web test split is password-protected: download it separately, it is not in the repository)
 .venv\Scripts\python dompilot\laya_gates.py
 .venv\Scripts\python dompilot\laya_eval.py --splits test_task --kinds step --limit-tasks 10
 

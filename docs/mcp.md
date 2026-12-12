@@ -52,14 +52,14 @@ The model loads in the background when the server starts (first call waits for i
 ## 3. A session, as the agent sees it
 
 ```
-dompilot_open  url=http://localhost:8765/shop/  goal="search for running shoes and open the Nike Revolution 7"
-  -> title "Kartly - Online Shopping", 60 elements ...
+dompilot_open  url=http://localhost:<port>/shop/  goal="search for running shoes and open the Nike Revolution 7"
+  -> title "Kartly - Online Shopping", 36 elements ...
 dompilot_act   type "running shoes" into "Search"
                click "Search"
   -> ok: input "Search for products, brands and more"; button "Search"   (3.8 s)
 dompilot_act   click Nike Revolution 7
   -> ok: link "Nike Revolution 7 Running Shoes"                            (3.4 s)
-dompilot_close goal_achieved=true          -> learned, 3 steps remembered
+dompilot_close goal_achieved=true          -> learned (the program is stored for this site)
 
 (later, same goal)
 dompilot_open  ... goal="search for running shoes and open the Nike Revolution 7"

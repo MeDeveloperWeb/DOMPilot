@@ -4,7 +4,7 @@ This chapter describes DOMPilot as a whole system: what each part does, how the 
 why each design choice was made. The decision models themselves (their inputs, heads, training and calibration)
 are the subject of Chapter~4, the code is described in Chapter~5, and the full measurements are in Chapter~6.
 Here we use only the experimental results that decided a design question, and we cite the experiment
-(E1--E52 in the project's research notebook) each time.
+(E1--E52 in the project's research notebook; E42 is recorded within E44) each time.
 
 %=====================================================================================================
 \section{Overview and design goals}\label{sec:design-overview}
@@ -20,7 +20,8 @@ Four design goals guided every later choice:
   \item \textbf{Fast on a laptop CPU.} No screenshots and no text generation: the page is read as a short text
         list and the model scores its elements in one forward pass. DOMPilot v1 (MiniLM, 22.7M parameters)
         decides in 58\,ms (median) against 1.4\,s for the LLM's own model call, at equal accuracy on 25 live
-        commands (Experiment E13).
+        commands (Experiment E13). Laya, the final system's larger executor, takes about 1.2--1.8\,s per decision
+        on the laptop (E43, E50); the fast paths of Section~\ref{sec:design-decision} skip the model for many actions.
   \item \textbf{Few planner calls.} The planner should write the plan for the whole task once, and be asked
         again only when something fails.
   \item \textbf{Never a wrong irreversible action.} When unsure, hand the decision back instead of guessing.
@@ -189,7 +190,7 @@ gates decide between acting and handing the step back to the planner with a reas
 Real pages are large (median about 474 candidate elements per Mind2Web step, up to 3,362; E7), and scoring every
 element costs time and accuracy. A free word-overlap \emph{shortlist} keeps the elements sharing the most words
 with the command, rarer words counting more. For step commands it kept the right element among the top 50 on
-99.0\% of validation steps (E8), and 98.3\% of the elements a real LLM planner meant (E12). For goals it kept
+99.0\% of validation steps (and among the top 20 on 95.9\%; E8), and 98.3\% of the elements a real LLM planner meant (E12). For goals it kept
 only 45.6\%, one reason the system sends step commands rather than goals to the model. If no element shares a
 word with the command, the whole page is scored instead. With Laya the list is cut to 30 elements per question,
 because with 50 labels its input budget cut the command itself to about 18 tokens (E29).
@@ -213,7 +214,7 @@ never used for fitting (E5). Because a softmax always picks something, v1 also n
 it does not act when the commanded element is simply absent (E16).
 
 On live pages the deferral rule did what it was designed for. In the first runtime test it acted on 9 of 9
-clear commands and refused the ambiguous one, explaining that ``6 elements are named "Add to cart" and the
+clear commands and refused the ambiguous one, explaining that ``6 elements are named `Add to cart' and the
 command doesn't say which one'' (E9). In ten one-sentence tasks, every deferral was a real ambiguity, and no
 wrong action was executed (E15).
 
@@ -239,7 +240,7 @@ does every action. The final comparison on the same code verified 32 of 32 runs 
 against 5.75 for the step loop (4.2$\times$ fewer) and 2.2$\times$ less time; 11 of 16 tasks needed exactly
 one call (E24). A later change to the planner's instructions --- write the whole task to \texttt{done}, name
 elements on unseen pages by the words you expect, and do not \texttt{report} just to look --- brought the Laya
-system to 1.1 calls per task with 16 of 16 verified (E30). A guess that works costs nothing; a guess that fails
+system to 1.1 calls per task with 16 of 16 verified (E30; 1.5 on the final code, E46). A guess that works costs nothing; a guess that fails
 calls the planner back automatically.
 
 \subsection{Statements}
@@ -285,8 +286,8 @@ Statement & What happens \\
 Two statements carry most of the design's weight. Duplicate labels were the main error type in every
 experiment: 68\% of v1's wrong elements on step commands had exactly the same label as the right one (E4).
 The \texttt{near} form lets the planner say which copy it means, and the runtime takes the copy closest to the
-anchor in the page; where the planner foresaw the duplicates it cut LLM calls by 50--65\% with no wrong click
-(E19). The anchor may also be plain text, such as a product name that is not a link (E32). \texttt{open next
+anchor in the page; where the planner foresaw the duplicates it cut LLM calls by about 36--67\% on those tasks with no wrong click
+(E19; $-32$\% overall, $p \approx 0.07$, not significant). The anchor may also be plain text, such as a product name that is not a link (E32). \texttt{open next
 result} needs no item name, so the planner can plan past a result page it has not seen; it made all three
 result-list tasks one-call tasks (E21). Both are structural rules that needed no training. The example in
 Listing~\ref{lst:design-poetry} is taken from the language specification.
@@ -405,7 +406,8 @@ line through DOMPilot, and any line that fails is patched by the planner, after 
 
 Every stored item counts its wins and fails, and an item that fails as often as it wins is no longer used.
 Items have a trust level. A \emph{verified} item comes from a run whose end state was checked (a benchmark
-check, or the \texttt{expect\_text} of an MCP test). A \emph{candidate} comes from a run that only ended in
+check, the \texttt{expect\_text} of an MCP test, or an MCP session closed with \texttt{goal\_achieved}, where the
+calling agent's own judgement is trusted). A \emph{candidate} comes from a run that only ended in
 \texttt{done} with nothing to check it, as in the extension; it is recalled only after two wins with no fail, or
 when no verified item fits. A remembered click on a commit- or create-like control needs two wins before it is
 reused, because a wrong remembered commit is worse than a slow right one (E36).
@@ -430,8 +432,8 @@ Chapter~5 describes their implementation.
 \paragraph{Python and Playwright harness.} The research harness opens a page in headless Chromium through
 Playwright \cite{playwright}, runs the planner (Claude Haiku through the Claude Code command line, with no tools)
 and the interpreter, and checks the final page against the task's own end-state condition. All benchmarks use
-this path, and only this path sees whether a run really succeeded, which is what lets the memory learn verified
-programs.
+this path; with its task checks it is, together with the MCP test tools, a path where an independent check
+tells the memory which programs are verified.
 
 \paragraph{Chrome extension and local server.} For interactive use, a Manifest V3 side-panel extension reads the
 page with the same collector (in every frame) and performs actions with DOM events, using the full pointer and
@@ -475,29 +477,29 @@ measured what that switch cost rather than deciding it.
 Decision & Alternative rejected & Evidence \\
 \midrule
 Read the page as a numbered text list of interactive elements
-  & Screenshots and a vision model
-  & Equal accuracy to an LLM choosing the element, 58\,ms vs 1.4\,s per decision (E13) \\
+  & An LLM choosing every element (screenshots were not measured)
+  & Equal accuracy to an LLM choosing the element from the same list, 58\,ms vs 1.4\,s per decision with v1 (E13) \\
 Planner sends one step command at a time to a small executor
   & One model acting from the whole goal
-  & Official test step success 0.70--0.77 on step commands vs 0.23--0.25 on goals (E6); executor follows real planner commands 91\% of the time (E12) \\
+  & Test-split step success 0.70--0.77 with synthetic step commands (not an official metric) vs 0.23--0.25 on goals (E6); executor follows real planner commands 91\% of the time (E12) \\
 Act only above a calibrated confidence, else hand back
   & Always act on the top-scoring element
   & 96--98\% accuracy on the 63--72\% of steps kept, on unseen test splits (E5); no wrong action in 10 tasks (E15) \\
 LLM writes a program once; called again only when a line fails
   & LLM called before every action (step loop)
-  & 1.38 vs 5.75 LLM calls per task (4.2$\times$), 2.2$\times$ faster, 32/32 verified (E24); 1.1 calls with ``plan once'' (E30) \\
+  & 1.38 vs 5.75 LLM calls per task (4.2$\times$), 2.2$\times$ faster, 32/32 verified (E24); 1.1 calls with ``plan once'' (E30), 1.5 on the final code (E46) \\
 Own line grammar, parsed by our code, never executed
   & LLM writes Python or JavaScript to run
   & Safety (LLM output is untrusted); obvious slips read leniently, 387 replies replayed with no change in meaning (E36) \\
 Structural rules for duplicates and result lists (\texttt{near}, \texttt{open next result})
   & Retrain the model with sub-goals and ``done''/``none'' answers (v1.5)
-  & $-$32\% LLM calls with \texttt{near} (E19); result-list tasks in one call (E21); v1.5 lost 2.1 points, \pvalue{0.032}, not adopted (E18) \\
+  & $-$32\% LLM calls with \texttt{near} ($p \approx 0.07$, n.s.; E19); result-list tasks in one call (E21); v1.5 lost 2.1 points, \pvalue{0.032}, not adopted (E18) \\
 Remember verified programs as templates per site
   & Plan every run from scratch
   & Repeats 2.43 $\to$ 0.23 calls and 19.9 $\to$ 5.0\,s on localhost (E48) \\
 Laya (mmBERT-base, 322M) as the executor
   & DOMPilot v1 (MiniLM, 22.7M), kept as baseline
-  & Student's decision; cost measured: $-$13 points on step commands, \pvalue{0.0015} (E26), slower per decision (E27); 16/16 tasks at 1.1 calls (E30) \\
+  & Student's decision; cost measured: $-$13 points on step commands, \pvalue{0.0015} (E26), slower per decision (E27); 16/16 tasks at 1.1--1.5 calls (E30, E46) \\
 \bottomrule
 \end{tabularx}
 \end{table}
