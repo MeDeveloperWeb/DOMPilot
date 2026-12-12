@@ -1,0 +1,96 @@
+% generated from bench/*/tasks.json and bench/results/e48_*.json - do not edit by hand
+{\footnotesize\setstretch{1.0}
+\begin{longtable}{@{}p{4.2cm}p{1.3cm}p{7.0cm}ccc@{}}
+\caption{Localhost benchmark: 35 tasks on seven web applications, with the final run's result (Experiment E48): first visit (C), repeat (W) and the two variants (V).}\label{tab:app-local}\\
+\toprule Task & Category & Goal (first visit) & C & W & V \\ \midrule \endfirsthead
+\toprule Task & Category & Goal (first visit) & C & W & V \\ \midrule \endhead
+\bottomrule \endfoot
+\texttt{shop-\allowbreak{}search-\allowbreak{}open} & localhost & search for running shoes and open the Nike Revolution 7 & \checkmark & \checkmark & 2/2 \\
+\texttt{shop-\allowbreak{}category} & localhost & open the Bags category & \checkmark & \checkmark & 2/2 \\
+\texttt{shop-\allowbreak{}category-\allowbreak{}sort} & localhost & open the Footwear category, sort by price high to low and open the most expensive one & \checkmark & \checkmark & 2/2 \\
+\texttt{shop-\allowbreak{}add-\allowbreak{}variant} & localhost & add Levi's 511 Slim Fit Jeans in size 32, colour Black to my cart & \checkmark & \checkmark & 2/2 \\
+\texttt{shop-\allowbreak{}load-\allowbreak{}more} & localhost & on the home page keep loading more products until you find the Milton Thermosteel Flask 1L, then add it to the cart & $\times$ & \checkmark & 2/2 \\
+\texttt{shop-\allowbreak{}coupon-\allowbreak{}recovery} & localhost & add 2 Prestige electric kettles to my cart, then apply coupon WELCOME20 and if it doesn't work use FLAT200. tell me the new total & \checkmark & \checkmark & 2/2 \\
+\texttt{shop-\allowbreak{}checkout} & localhost & buy the Wildcraft Trailblazer 45L backpack with express delivery and cash on delivery. ship to Prakash Kumar, 12 MG Road, Lucknow, Uttar Pradesh 226001, phone 9876543210 & \checkmark & \checkmark & 2/2 \\
+\texttt{admin-\allowbreak{}login} & localhost & log in with admin@acme.test and password Admin@123 & \checkmark & \checkmark & 2/2 \\
+\texttt{admin-\allowbreak{}open-\allowbreak{}profile} & localhost & log in as admin@acme.test / Admin@123 and open the profile of the user Rahul Verma & \checkmark & \checkmark & 2/2 \\
+\texttt{admin-\allowbreak{}filter-\allowbreak{}users} & localhost & log in as admin@acme.test with password Admin@123 and show only the suspended users in the Engineering team & \checkmark & \checkmark & 2/2 \\
+\texttt{admin-\allowbreak{}invite-\allowbreak{}user} & localhost & log in as admin@acme.test (password Admin@123) and invite Neha Bansal, neha.bansal@acme.test, as an Editor in the Marketing team & \checkmark & \checkmark & 2/2 \\
+\texttt{admin-\allowbreak{}change-\allowbreak{}role} & localhost & log in as admin@acme.test / Admin@123 and change Priya Sharma's role to Editor & \checkmark & \checkmark & 2/2 \\
+\texttt{admin-\allowbreak{}delete-\allowbreak{}user} & localhost & log in as admin@acme.test with password Admin@123 and delete the user Karan Malhotra & \checkmark & \checkmark & 2/2 \\
+\texttt{admin-\allowbreak{}refund-\allowbreak{}order} & localhost & log in as admin@acme.test / Admin@123 and refund order ORD-1043 with the reason Damaged item & \checkmark & \checkmark & 2/2 \\
+\texttt{signup-\allowbreak{}wizard} & localhost & create a Joinly account: email ananya@test.dev, password Sunrise@2026, name Ananya Gupta, country India, I'm a student, free plan & \checkmark & \checkmark & 2/2 \\
+\texttt{signup-\allowbreak{}recovery} & localhost & sign up with prakash@test.dev, password Lucknow@2026, name Prakash Kumar, country Nepal, student, Pro plan monthly. if that email is already registered use prakash.k@test.dev instead & \checkmark & \checkmark & 2/2 \\
+\texttt{settings-\allowbreak{}toggle} & localhost & turn off marketing emails & \checkmark & \checkmark & 2/2 \\
+\texttt{settings-\allowbreak{}theme} & localhost & switch to the dark theme & \checkmark & \checkmark & 2/2 \\
+\texttt{settings-\allowbreak{}profile-\allowbreak{}save} & localhost & change my display name to Prakash K and my bio to 'CS student at LU', then save & \checkmark & \checkmark & 2/2 \\
+\texttt{settings-\allowbreak{}disconnect-\allowbreak{}app} & localhost & disconnect the Old Portfolio app from my account & \checkmark & \checkmark & 1/2 \\
+\texttt{settings-\allowbreak{}avatar-\allowbreak{}hover} & localhost & remove my profile photo & $\times$ & $\times$ & 2/2 \\
+\texttt{settings-\allowbreak{}api-\allowbreak{}token} & localhost & create an API token named ci-bot with read only access that expires in 90 days & \checkmark & $\times$ & 0/2 \\
+\texttt{booking-\allowbreak{}doctor-\allowbreak{}profile} & localhost & find the cardiologist Dr. Suresh Menon and open his profile & $\times$ & $\times$ & 2/2 \\
+\texttt{booking-\allowbreak{}cancel} & localhost & cancel my appointment BK-2117 (mobile 9123456780), the reason is a schedule conflict & \checkmark & \checkmark & 2/2 \\
+\texttt{booking-\allowbreak{}appointment} & localhost & book an appointment with Dr. Neha Kapoor on 15 December 2026 at 10:30 AM for Prakash Kumar, phone 9876543210, reason: skin rash & \checkmark & \checkmark & 2/2 \\
+\texttt{booking-\allowbreak{}reschedule} & localhost & reschedule my booking BK-2093 (mobile 9876501234) to 18 December 2026 at 4:00 PM & \checkmark & \checkmark & 2/2 \\
+\texttt{tasky-\allowbreak{}open-\allowbreak{}card} & localhost & open the card Update README & \checkmark & \checkmark & 2/2 \\
+\texttt{tasky-\allowbreak{}add-\allowbreak{}card} & localhost & add a card 'Write project report' to the To do list & \checkmark & \checkmark & 2/2 \\
+\texttt{tasky-\allowbreak{}move-\allowbreak{}card} & localhost & move Fix login bug to Done & \checkmark & \checkmark & 2/2 \\
+\texttt{tasky-\allowbreak{}card-\allowbreak{}details} & localhost & open API rate limiting, assign it to Riya Singh, add the Backend label and add a checklist item 'Write tests' & \checkmark & \checkmark & 2/2 \\
+\texttt{helpdesk-\allowbreak{}search-\allowbreak{}article} & localhost & search the help center for refund and open 'How do I request a refund?' & \checkmark & \checkmark & 2/2 \\
+\texttt{helpdesk-\allowbreak{}faq} & localhost & open the FAQ 'Do you offer student discounts?' & \checkmark & \checkmark & 2/2 \\
+\texttt{helpdesk-\allowbreak{}browse-\allowbreak{}articles} & localhost & open three different articles from the Account category & \checkmark & \checkmark & 2/2 \\
+\texttt{helpdesk-\allowbreak{}feedback} & localhost & open the article 'Resetting your password' and mark it as not helpful because the steps are outdated & $\times$ & \checkmark & 2/2 \\
+\texttt{helpdesk-\allowbreak{}widget-\allowbreak{}ticket} & localhost & message support through the chat widget: name Prakash Kumar, email prakash@test.dev, topic Billing, message 'I was charged twice this month' & \checkmark & \checkmark & 1/2 \\
+\end{longtable}}
+
+{\footnotesize\setstretch{1.0}
+\begin{longtable}{@{}p{4.2cm}p{1.3cm}p{7.0cm}ccc@{}}
+\caption{Public-website benchmark: 45 tasks, with the final run's result (Experiment E48): first visit (C), repeat (W) and the two variants (V).}\label{tab:app-public}\\
+\toprule Task & Category & Goal (first visit) & C & W & V \\ \midrule \endfirsthead
+\toprule Task & Category & Goal (first visit) & C & W & V \\ \midrule \endhead
+\bottomrule \endfoot
+\texttt{yt-\allowbreak{}search} & youtube & search YouTube for lofi hip hop & \checkmark & \checkmark & 2/2 \\
+\texttt{yt-\allowbreak{}open-\allowbreak{}first-\allowbreak{}video} & youtube & search for 3blue1brown essence of linear algebra and open the first video & \checkmark & $\times$ & 1/2 \\
+\texttt{yt-\allowbreak{}channel-\allowbreak{}tab} & youtube & open the Veritasium channel and go to its Shorts tab & \checkmark & \checkmark & 2/2 \\
+\texttt{yt-\allowbreak{}filter-\allowbreak{}upload-\allowbreak{}date} & youtube & search for space news and filter the results by upload date: this week & \checkmark & \checkmark & 1/2 \\
+\texttt{yt-\allowbreak{}shorts-\allowbreak{}next} & youtube & open YouTube Shorts and go to the next short two times & $\times$ & $\times$ & 2/2 \\
+\texttt{yt-\allowbreak{}open-\allowbreak{}playlist} & youtube & search for lofi playlist, show only playlists, and open the first playlist & $\times$ & \checkmark & 1/2 \\
+\texttt{yt-\allowbreak{}open-\allowbreak{}3-\allowbreak{}videos} & youtube & search for cat videos and open three different videos from the results, one after another & \checkmark & \checkmark & 0/2 \\
+\texttt{ak-\allowbreak{}search} & video & search animekai for one piece & \checkmark & \checkmark & 2/2 \\
+\texttt{ak-\allowbreak{}open-\allowbreak{}episode} & video & open solo leveling episode 5 & \checkmark & \checkmark & 2/2 \\
+\texttt{ak-\allowbreak{}season-\allowbreak{}episode} & video & open solo leveling season 2 episode 3 & \checkmark & \checkmark & 2/2 \\
+\texttt{yt-\allowbreak{}playback-\allowbreak{}speed} & video & search for ted talk, open the first video and set the playback speed to 1.5 & \checkmark & \checkmark & 2/2 \\
+\texttt{ak-\allowbreak{}dub} & video & watch solo leveling episode 2 in English dub & $\times$ & $\times$ & 0/2 \\
+\texttt{yt-\allowbreak{}subtitles-\allowbreak{}language} & video & play the TED talk How to Make Stress Your Friend with Thai subtitles & \checkmark & \checkmark & 2/2 \\
+\texttt{ak-\allowbreak{}episode-\allowbreak{}range} & video & open one piece episode 1050 & \checkmark & \checkmark & 2/2 \\
+\texttt{books-\allowbreak{}category} & shopping & open the Mystery category & \checkmark & \checkmark & 2/2 \\
+\texttt{sauce-\allowbreak{}open-\allowbreak{}product} & shopping & log in as standard\_user with password secret\_sauce and open the Sauce Labs Bolt T-Shirt & \checkmark & \checkmark & 2/2 \\
+\texttt{books-\allowbreak{}pagination} & shopping & go to page 3 of the book list using the next button & \checkmark & \checkmark & 2/2 \\
+\texttt{ws-\allowbreak{}subcategory} & shopping & open Computers and then Tablets & \checkmark & \checkmark & 2/2 \\
+\texttt{pst-\allowbreak{}search} & shopping & search the shop for pliers & \checkmark & \checkmark & 2/2 \\
+\texttt{sauce-\allowbreak{}sort} & shopping & log in as standard\_user with password secret\_sauce and sort the products by price, low to high & \checkmark & \checkmark & 2/2 \\
+\texttt{demoblaze-\allowbreak{}category-\allowbreak{}product} & shopping & open the Laptops category and open the MacBook Pro & \checkmark & \checkmark & 2/2 \\
+\texttt{ws-\allowbreak{}static-\allowbreak{}pagination} & shopping & open Computers, then Laptops, go to page 3 and open the first laptop there & \checkmark & \checkmark & 1/2 \\
+\texttt{books-\allowbreak{}first-\allowbreak{}n} & shopping & open the first three books in the Horror category, one after another & \checkmark & \checkmark & 2/2 \\
+\texttt{pst-\allowbreak{}filter-\allowbreak{}sort} & shopping & show only Hammer products, sort them by price from high to low and open the most expensive one & \checkmark & \checkmark & 1/2 \\
+\texttt{pst-\allowbreak{}cart-\allowbreak{}quantity} & shopping & find the Sledgehammer, set the quantity to 3, add it to the cart and open the cart & $\times$ & $\times$ & 0/2 \\
+\texttt{sauce-\allowbreak{}checkout-\allowbreak{}overview} & shopping & log in as standard\_user with password secret\_sauce, add the Sauce Labs Fleece Jacket and the Sauce Labs Bike Light to the cart, check out with first name Prakash, last name Kumar and zip 226001, and stop on the overview page & \checkmark & \checkmark & 2/2 \\
+\texttt{books-\allowbreak{}deep-\allowbreak{}page} & shopping & open the Nonfiction category, go to page 4 of it and open the third book on that page & \checkmark & \checkmark & 1/2 \\
+\texttt{dq-\allowbreak{}radio} & forms & select the Impressive radio button & \checkmark & \checkmark & 2/2 \\
+\texttt{ti-\allowbreak{}checkboxes} & forms & tick checkbox 1 and untick checkbox 2 & \checkmark & \checkmark & 2/2 \\
+\texttt{formy-\allowbreak{}components-\allowbreak{}menu} & forms & open the Components menu and go to Autocomplete & \checkmark & \checkmark & 2/2 \\
+\texttt{uitp-\allowbreak{}sample-\allowbreak{}app} & forms & log in with user name Prakash and password pwd & \checkmark & \checkmark & 2/2 \\
+\texttt{dq-\allowbreak{}date-\allowbreak{}picker} & forms & set the Select Date field to 20 May 2025 & \checkmark & \checkmark & 2/2 \\
+\texttt{dq-\allowbreak{}autocomplete} & forms & in the multiple colour box, add Red and Green & $\times$ & $\times$ & 0/2 \\
+\texttt{ti-\allowbreak{}wait-\allowbreak{}for-\allowbreak{}result} & forms & open Dynamic Loading, then example 2, click Start and wait until the text appears & \checkmark & \checkmark & 2/2 \\
+\texttt{ti-\allowbreak{}hovers} & forms & hover over the second user's picture and open their profile & $\times$ & $\times$ & 1/2 \\
+\texttt{ti-\allowbreak{}table-\allowbreak{}sort} & forms & sort the second table by Due, highest first & \checkmark & \checkmark & 2/2 \\
+\texttt{pta-\allowbreak{}exceptions} & forms & add a second row, type Burger into it and save it & \checkmark & \checkmark & 2/2 \\
+\texttt{uitp-\allowbreak{}overlapped} & forms & type Prakash into the Name field & \checkmark & \checkmark & 2/2 \\
+\texttt{ti-\allowbreak{}tinymce-\allowbreak{}iframe} & forms & replace the text in the editor with Hello from DOMPilot & \checkmark & \checkmark & 2/2 \\
+\texttt{dq-\allowbreak{}checkbox-\allowbreak{}tree} & forms & in the checkbox tree, tick Notes, Angular and Excel File & \checkmark & \checkmark & 2/2 \\
+\texttt{dq-\allowbreak{}web-\allowbreak{}tables} & forms & add a new record with first name Prakash, last name Kumar, email prakash@test.com, age 22, salary 50000, department QA, then search the table for Prakash & \checkmark & \checkmark & 2/2 \\
+\texttt{ti-\allowbreak{}slider} & forms & set the slider to 3.5 & \checkmark & \checkmark & 2/2 \\
+\texttt{pta-\allowbreak{}table-\allowbreak{}filter} & forms & show only Java courses at Intermediate or Advanced level with at least 5,000 enrollments & \checkmark & \checkmark & 2/2 \\
+\texttt{et-\allowbreak{}iframe-\allowbreak{}counter} & forms & in the Increment Number frame, set the amount to 7 and press Add Amount three times & \checkmark & \checkmark & 2/2 \\
+\texttt{dq-\allowbreak{}practice-\allowbreak{}form} & forms & fill the student registration form: first name Prakash, last name Kumar, email prakash@example.com, gender Male, mobile 9876543210, date of birth 15 August 2003, subject Maths, hobby Reading, address Hazratganj, Lucknow, state Uttar Pradesh, city Lucknow, and submit it & \checkmark & \checkmark & 2/2 \\
+\end{longtable}}

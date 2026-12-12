@@ -1,0 +1,53 @@
+\chapter{Conclusion and Future Work}\label{ch:conclusion}
+
+\section{Conclusion}\label{sec:concl}
+
+This project set out to replace the slowest part of a browser agent --- a large model deciding every click ---
+with a small, local decision model, and to let the large model think only when it has to. The objectives of
+Section~\ref{sec:intro-objectives} were met as follows.
+
+\begin{enumerate}
+  \item \textbf{Page representation.} A numbered list of interactive elements, \texttt{[i] role "label"}, read from
+        the DOM (including frames, shadow DOM, custom widgets and dialogs) is enough for the model to act on, with no
+        screenshot.
+  \item \textbf{A small model for element, operation and value.} DOMPilot v1 (22.7M parameters) reaches 70--77\% step
+        success on step commands over the official Mind2Web test splits, on a CPU, in about 60\,ms per decision.
+  \item \textbf{Typed decisions with honest confidence.} After Platt scaling, the confidence transfers to unseen
+        tasks and websites: the model acts alone on about two thirds of steps at 96--98\% accuracy and hands the rest
+        to the planner.
+  \item \textbf{Planner--executor loop.} With an LLM planner, ten end-to-end tasks on practice websites were all
+        verified with no wrong action; every hand-back was a genuine ambiguity.
+  \item \textbf{Speed.} At equal accuracy on the same live commands, DOMPilot v1 decided about 24 times faster than
+        the LLM call it replaces. (A screenshot-based agent was not timed.)
+  \item \textbf{Plan once.} With the plan language the planner writes the whole task once: 1.38 LLM calls per task,
+        4.2 times fewer than asking it at every step, with every task verified.
+  \item \textbf{Learning each website.} With the site memory, a repeated goal needs 0.23 (local) or 0.34 (public)
+        planner calls on average instead of about two, and verified runs rose from 91 to 129 of 140 local runs and
+        from 112 to 153 of 180 public runs, both statistically significant.
+  \item \textbf{A standard tool for any agent.} Through the MCP server, any AI agent can plan while DOMPilot acts,
+        with no second LLM; the site memory keeps learning across sessions.
+\end{enumerate}
+
+The executor used in the final system is Laya (322M parameters), chosen for its broader training as a browser
+policy; it is slower than our MiniLM model and, on unseen Mind2Web websites, not more accurate. Our fine-tunes made
+it either twice as fast or slightly more accurate, but not significantly better than the base model on 115 paired
+test steps. % TODO E51: update with the v5 result and the default-model decision
+The largest practical gains of the project came from three ideas around the model rather than from the model
+itself: \emph{plan once}, \emph{defer when unsure}, and \emph{remember what was verified}.
+
+\section{Future Work}\label{sec:future}
+
+\begin{itemize}
+  \item \textbf{Generalising to unseen websites.} Train the executor on data from many more websites than Mind2Web's
+        training set --- for example the runs that the site memory logs as training data from real use --- and add
+        hard look-alike negatives (calendar cells, lists of years) where the fine-tuned model became weaker.
+  \item \textbf{Cheaper first visits.} Give the planner a map of a site's pages before it writes the first program,
+        and teach DOMPilot the remaining widget kinds (date pickers that refuse typed dates, hover-only controls in
+        the extension).
+  \item \textbf{Stronger evaluation.} Repeat each benchmark condition several times, add tasks written by outside
+        users, and freeze snapshots of public websites so results can be compared over time.
+  \item \textbf{Record and replay for testing.} Combine the site memory with end-to-end test recording, so that a
+        test written once in plain words is replayed without any LLM and repaired only when the application changes.
+  \item \textbf{Packaging.} Publish the MCP server as an installable package so that other developers can add
+        DOMPilot to their agents with one command.
+\end{itemize}

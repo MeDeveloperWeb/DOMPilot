@@ -18,3 +18,10 @@ videos/**/*.mp4
 videos/**/review/
 kaggle_laya/v4_weights/
 kaggle_laya/dataset/data_v5/
+report/*.aux
+report/*.log
+report/*.toc
+report/*.lof
+report/*.lot
+report/*.out
+report/_partial*

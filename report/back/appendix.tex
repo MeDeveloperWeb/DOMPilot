@@ -1,0 +1,103 @@
+\chapter{Plan Language Reference}\label{app:language}
+
+The planner (or, through MCP, the calling AI agent) writes one statement per line; text is written in double
+quotes; blocks end with a colon and are indented. DOMPilot runs every line itself and asks the planner again only
+when a line fails.
+
+{\small
+\begin{longtable}{@{}p{6.4cm}p{8.4cm}@{}}
+\caption{Statements of the plan language (from \texttt{dompilot/plan\_lang.py}).}\label{tab:app-language}\\
+\toprule Statement & Meaning \\ \midrule \endfirsthead
+\toprule Statement & Meaning \\ \midrule \endhead
+\bottomrule \endfoot
+\texttt{search "<query>"} & Find the site's search box, type the query and press Enter. \\
+\texttt{click "<what>"}, \texttt{open "<what>"} & Click the element that best matches the description. \\
+\texttt{click "<what>" near "<anchor>"} & When several elements share a label (e.g.\ many ``Add to cart''), use the
+  copy closest to the anchor (e.g.\ the product's title). \\
+\texttt{type "<text>" into "<field>"} & Type into a field. \\
+\texttt{select "<option>" from "<field>"} & Choose an option of a native or custom dropdown. \\
+\texttt{click next "<item>"}, \texttt{open next "<item>"} & Go through a list: each call takes the next unused item
+  of the same list, in page order (used inside \texttt{repeat}). \\
+\texttt{open next result} & The next unopened item of the page's main result list (search results, products,
+  videos) --- no name needed. \\
+\texttt{check "<label>"}, \texttt{uncheck "<label>"} & Tick or untick a checkbox, radio button or switch, only if
+  it is not already in that state; \texttt{near} works here too. \\
+\texttt{do "<sub-goal>"} & A small multi-step goal on a page not seen yet; expanded by the planner when reached. \\
+\texttt{if found "<label>":} \ldots\ \texttt{else:} \ldots & Branch on whether the page shows that element. \\
+\texttt{if text "<words>":} \ldots\ \texttt{else:} \ldots & Branch on whether the page's text contains the words. \\
+\texttt{repeat <N>:} & Run the indented block $N$ times (1--20). \\
+\texttt{go back} & Browser back. \\
+\texttt{report "<message>"} & Stop and show the planner the page; the planner writes the next lines. \\
+\texttt{ask "<message>"} & Stop and tell the user something only they can do (sign in, solve a CAPTCHA, choose). \\
+\texttt{done "<message>"} & The task is finished (checked by the false-``done'' guards first). \\
+\texttt{pick <number> "<what>"} & Only when repairing a failed line: act on element number $N$ of the list shown. \\
+\end{longtable}
+}
+
+\noindent A real example from the final local benchmark run (Experiment E48, task \texttt{shop-add-variant},
+first visit): the goal was ``add Levi's 511 Slim Fit Jeans in size 32, colour Black to my cart''. The planner wrote
+this program once:
+
+\begin{lstlisting}
+open "Levi's 511 Slim Fit Jeans"
+check "32"
+check "Black"
+click "Add to cart"
+done "Added Levi's 511 Slim Fit Jeans in size 32, colour Black to your cart"
+\end{lstlisting}
+
+\noindent and the run log shows DOMPilot doing every action, and the one line it could not do going back to the
+planner as a repair (a \emph{patch}) --- two planner calls in total, verified by the cart's contents:
+
+\begin{lstlisting}
+CLICK link "Levi's 511 Slim Fit Jeans"   [DOMPilot 1.00]
+CLICK button "32"                        [DOMPilot 1.00]
+[settle] nothing fits right after the last action: waiting 1000 ms, reading again
+! check "Black": DOMPilot is unsure (no element on the page shares a word with the command)
+[LLM patch] click "Colour: Black"
+CLICK button "Colour: Black"             [DOMPilot 1.00]
+CLICK button "Add to cart"               [DOMPilot 1.00]
+\end{lstlisting}
+
+\chapter{Benchmark Tasks}\label{app:tasks}
+
+Every task has a first-visit goal, two variants of the same kind with other values, a reference solution written
+and verified when the benchmark was built, and a check on the final page state (URL, visible text or stored values).
+The tables list the first-visit goals and the result of the final runs (Experiment E48):
+\checkmark\ = verified, $\times$ = not verified, and the number of verified variants.
+
+\input{back/appendix_tasks}
+
+\chapter{Reproducing the Results}\label{app:reproduce}
+
+All commands run from the project folder on Windows with the project's virtual environment.
+
+\begin{lstlisting}
+# set up
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python -m playwright install chromium
+
+# tests (751)
+.venv\Scripts\python -m pytest tests -q
+
+# one task from a sentence (the LLM planner writes the program once)
+.venv\Scripts\python dompilot\plan_run.py https://books.toscrape.com "open the Travel category"
+
+# the hard benchmark: first visit, repeat and variants, checked by end state
+.venv\Scripts\python bench\run.py --suite local  --mode sequence --tag mylocal
+.venv\Scripts\python bench\run.py --suite public --mode sequence --tag mypublic
+.venv\Scripts\python bench\report.py e33_local_v2 mylocal     # paired McNemar + sign test
+
+# Laya on the live suites and on paired Mind2Web steps
+.venv\Scripts\python dompilot\laya_gates.py
+.venv\Scripts\python dompilot\laya_eval.py --splits test_task --kinds step --limit-tasks 10
+
+# DOMPilot as an MCP server (any AI agent; see docs/mcp.md)
+claude mcp add dompilot -- <project>\.venv\Scripts\python.exe <project>\dompilot\mcp_server.py
+.venv\Scripts\python bench\mcp_e2e.py                           # the E52 end-to-end check
+\end{lstlisting}
+
+\noindent The source code, the research notebook (\texttt{RESEARCH.md}) with every experiment's hypothesis and
+result, the benchmark logs and result files are in the project repository:
+\url{https://github.com/MeDeveloperWeb/DOMPilot}.

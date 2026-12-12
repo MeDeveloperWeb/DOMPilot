@@ -1,0 +1,662 @@
+\chapter{Experiments and Results}\label{ch:results}
+
+This chapter reports what we measured and what came out. Every number is taken from the project's research
+notebook and is tagged with the experiment that produced it (for example, ``Experiment E24''). For every
+experiment that tested a hypothesis, the hypothesis and its pass mark were written down \emph{before} the
+result was known; we report the result against that pass mark, including the cases where the hypothesis
+failed. Section~\ref{sec:res-method} describes the test sets and the statistics. Sections
+\ref{sec:res-m2w}--\ref{sec:res-speed} measure the executor model on its own. Sections
+\ref{sec:res-plan}--\ref{sec:res-mcp} measure the whole system, from the plan language to site memory and the
+MCP interface. Section~\ref{sec:res-ft} covers the fine-tuned Laya models, and Section~\ref{sec:res-hyp}
+collects all hypotheses with their verdicts.
+
+\section{Experimental Method}\label{sec:res-method}
+
+\subsection{Evaluation protocols}
+
+The same model can score very differently depending on how many candidate elements it must choose from and
+what kind of instruction it receives. We therefore fixed four protocols and always say which one a number
+comes from.
+
+\begin{description}[leftmargin=1.2em]
+  \item[P0 (own validation).] The right element plus 40 sampled negatives. Used only for training curves;
+  it changes with the data, so P0 numbers are not compared across runs.
+  \item[P1 (official top-50).] The candidates are the 50 elements ranked highest by the MindAct DeBERTa ranker,
+  scored with the exact rules of Mind2Web's own scoring code \cite{mind2web,deberta}. A step counts as a
+  failure if the right element was removed by Mind2Web's cleaning or is not in the top 50. Step success means
+  the element is right \emph{and} the action F1 (token-set F1 of ``operation value'') is 1. Scores are averaged
+  per task first (macro). This is the number that can be compared with published systems.
+  \item[P2 (whole page).] Every labelled candidate on the page (median about 500), with no ranker, as in the
+  live agent.
+  \item[P3 (live suite).] Real pages opened in a browser, with step commands. The \textbf{dev suite} has 25
+  commands on 9 sites; it was used while fixing the system, so it is optimistic. The \textbf{fresh suite} has
+  21 commands on 7 pages, written after the model was frozen and run once (Experiment E14).
+\end{description}
+
+Each protocol can be run with two kinds of instruction: the task \emph{goal} (``book a flight from Delhi to
+Mumbai''; the official Mind2Web setting) or a \emph{step command} (``type Delhi into From''; what a planner
+sends at run time). The validation split (``val'') is 123 of our training tasks held out by hash; it shares
+websites with training, so it is easier than the test splits. The three official test splits
+(Cross-Task 252 tasks, Cross-Website 177, Cross-Domain 912) were run once, on the frozen model.
+
+\subsection{Task suites for the whole system}
+
+\textbf{Practice tasks (16).} Ten single-pass tasks on eight practice sites (login and logout, add to cart,
+forms, dropdowns, site search; Experiment E15) and six tasks with loops (the first three Poetry books, three
+products to the cart, add exactly five elements, page 3 of a quote site, two Travel books, three different
+cat videos on YouTube; Experiment E17). Each run is judged by a check on the final page (address, page text
+or form value), never by the planner saying ``done''.
+
+\textbf{Hard benchmark, localhost (35 tasks).} Seven small web apps that behave like real React or Vue
+projects: a shop, an admin panel behind a login, a four-step signup wizard, a settings page (including a
+shadow-DOM component), a clinic booking app with a calendar, a kanban board and a help centre with a chat
+widget in a cross-origin iframe. The tasks are 10 easy, 14 medium and 11 hard (6--17 reference steps), and
+include component-library dropdowns, hover-only buttons, identical labels in every row, modal dialogs and
+error-text branches. Each task has two variants of the same kind with different values (70 variants). Every
+task check was validated: it fails on the untouched start page and passes after the reference solution
+(210 reference runs, 0 failures).
+
+\textbf{Hard benchmark, public sites (45 tasks).} Real websites in four categories: YouTube (7), video and
+anime sites (7), shopping (13) and forms (18), with 12 easy, 17 medium and 16 hard tasks, each with two variants
+(90 variants). The reference solutions passed 403 of 405 validation runs, and no check passed on the
+untouched start page (135/135). Nothing is bought and only demo accounts are used.
+
+Each benchmark task is run as a \emph{learning sequence} with site memory switched on: a \textbf{cold} run
+(empty memory, first visit), a \textbf{warm} run (the same goal again) and two \textbf{variant} runs (same kind of
+goal, new values). One full pass is 140 runs on localhost and 180 runs on public sites.
+
+\subsection{Statistics}
+
+Most comparisons are \emph{paired}: the same steps, tasks or runs are measured under two conditions. For yes/no
+outcomes (step right, run verified) we use the exact McNemar test \cite{mcnemar}, which looks only at the
+pairs where the two conditions disagree and asks whether one side wins more often than chance (a binomial test
+with probability one half). For counts such as LLM calls per run we use the sign test: for each pair we note
+which condition needed fewer calls, drop ties and again test against one half. We claim a difference only when
+$p < 0.05$. Most runs were done once per condition (no repeated seeds), so differences of one or two tasks,
+or a few tenths of a call, are treated as noise.
+
+\section{Mind2Web Official Test}\label{sec:res-m2w}
+
+Experiment E6 ran the frozen DOMPilot v1 (MiniLM, 22.7M parameters \cite{minilm}) once on the three official
+test splits under protocol P1. Table~\ref{tab:res-m2w} shows our results next to the published systems from
+the Mind2Web paper \cite{mind2web}. The goal rows are the official setting. The step-command rows use our own
+synthetic step commands; they show the runtime setting and are \emph{not} official numbers.
+
+\begin{table}[htbp]
+\centering
+\caption{Mind2Web official test splits, protocol P1 (percent, macro). Published rows from the Mind2Web paper;
+DOMPilot rows from Experiment E6. ``--'' = not reported.}
+\label{tab:res-m2w}
+\small
+\begin{tabularx}{\textwidth}{@{}lXrrrr@{}}
+\toprule
+Split & System (parameters) & Element & Op.\ F1 & Step SR & Task SR \\
+\midrule
+\multirow{5}{*}{Cross-Task}
+ & DeBERTa ranker, top-1 (86M) & 26.8 & -- & -- & -- \\
+ & Flan-T5-base \cite{flant5}, generates element (220M) & 20.2 & 52.0 & 17.5 & -- \\
+ & MindAct: ranker + Flan-T5-base ($\approx$306M) & 43.6 & 76.8 & 41.0 & -- \\
+ & DOMPilot v1, goal (22.7M + ranker) & 28.6 & 68.6 & 25.4 & 1.6 \\
+ & DOMPilot v1, step command & 77.6 & 85.6 & 77.3 & 25.8 \\
+\midrule
+\multirow{5}{*}{Cross-Website}
+ & DeBERTa ranker, top-1 & 21.6 & -- & -- & -- \\
+ & Flan-T5-base & 13.9 & 44.7 & 11.0 & -- \\
+ & MindAct & 32.1 & 67.6 & 29.5 & -- \\
+ & DOMPilot v1, goal & 30.1 & 64.8 & 24.9 & 0.0 \\
+ & DOMPilot v1, step command & 71.0 & 82.4 & 70.3 & 19.2 \\
+\midrule
+\multirow{5}{*}{Cross-Domain}
+ & DeBERTa ranker, top-1 & 24.5 & -- & -- & -- \\
+ & Flan-T5-base & 14.2 & 44.7 & 11.9 & -- \\
+ & MindAct & 33.9 & 67.3 & 31.6 & -- \\
+ & DOMPilot v1, goal & 26.2 & 63.5 & 23.4 & 1.2 \\
+ & DOMPilot v1, step command & 73.6 & 81.9 & 73.3 & 25.0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Reading the table honestly.} Under P1, DOMPilot is a \emph{second stage} that re-ranks MindAct's top 50,
+so the fair comparison is the MindAct row. On goals DOMPilot reaches about 62\% (Cross-Task), 84\%
+(Cross-Website) and 74\% (Cross-Domain) of MindAct's step success, with a second stage about ten times smaller,
+and it beats the ranker's own top-1 choice on element accuracy on all three splits (most on Cross-Website:
+30.1 vs 21.6). It does not beat MindAct. Goal-level task success is below 2\% for every system without a
+planner. With step commands, the same candidates give 70--77\% step success. This gap between goals (0.23--0.25)
+and step commands (0.70--0.77) is the evidence for hypothesis H7: the model grounds a step much better than it
+plans from a whole goal, so a planner/executor split is the right design.
+
+Two caveats limit these numbers. First, about 10\% of Cross-Task steps cannot be won by any text-only model
+(targets removed by Mind2Web's cleaning, or bare icons with no text), and in P1 another 5--10\% are lost because
+the ranker left the target out of its top 50; all count as failures, as in the official protocol. Second,
+when two candidates have the same label, P1 breaks the tie by the ranker's order, which helps DOMPilot.
+
+\subsection{From the benchmark to the runtime setting}
+
+Three experiments moved the measurement closer to real use. Without the ranker (P2, whole page, 30 tasks), step
+success for step commands fell from 0.762 to 0.682 (McNemar $p < 0.001$), but the right element was still in the
+model's top 5 for 92\% of steps (Experiment E7). A free word-overlap shortlist kept the right element in its top
+50 for 99.0\% of step commands but only 45.6\% of goals (Experiment E8, hypothesis H8 supported for steps).
+Shortlist plus model reached 0.699 against 0.792 with the ranker (Experiment E10, H10 refuted); 85\% of the gap
+were exact ties between identical labels, not targets lost by the shortlist (8 steps). Finally, on 120 step
+commands written by a real LLM planner, DOMPilot picked the element the planner meant 90.8\% of the time, and
+when the planner's choice was right DOMPilot was right on 95.3\% of steps (Experiment E12). The remaining
+offline errors came from the planner choosing a different path than Mind2Web's single gold path.
+
+\section{Confidence and Deferral}\label{sec:res-conf}
+
+An executor that acts alone must know when it is unsure. DOMPilot multiplies the element and operation
+probabilities and fits two numbers with Platt scaling \cite{platt} on val, so that a confidence of 0.8 means
+``right about 80\% of the time''. The threshold $\tau$ is the lowest confidence at which the 95\% Wilson upper
+bound \cite{wilson} of the error on kept steps stays under 5\%. Calibration was fitted on val only and checked
+on the test splits, which it never saw (Experiment E5; the literature expects calibration to transfer poorly
+out of domain \cite{guo2017,desai2020}).
+
+\begin{table}[htbp]
+\centering
+\caption{Calibration and the defer threshold, DOMPilot v1, step commands, P1 (Experiment E5). ECE = expected
+calibration error (lower is better).}
+\label{tab:res-calib}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Set & Raw ECE & Platt ECE & Steps kept at $\tau = 0.782$ & Accuracy on kept steps \\
+\midrule
+Val (fitting set) & 0.091 & 0.037 & 65.3\% & 96.6\% \\
+Cross-Task test & 0.090 & 0.032 & 70.0\% & 97.7\% \\
+Cross-Website test & 0.100 & 0.028 & 62.8\% & 96.0\% \\
+Cross-Domain test & 0.068 & 0.022 & 72.0\% & 97.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:res-calib} supports hypothesis H6: after Platt scaling the confidence is honest on all three
+unseen splits, and DOMPilot can act alone on about two thirds of steps at 96--98\% accuracy, handing the rest
+back to the planner (selective prediction in the sense of \cite{geifman2017}).
+
+On live pages this behaviour held. On three practice sites, clear commands were executed and a command with six
+identical ``Add to cart'' buttons was handed back with the reason (Experiment E9). In ten one-sentence tasks
+with end-state checks, 27 of 32 actions (84\%) were done by DOMPilot alone, every hand-back was a real ambiguity,
+and no wrong action was executed (Experiment E15, H15 supported: 10/10 tasks verified). In the final plan
+language runs, DOMPilot did 96\% of all actions (Experiment E24).
+
+Confidence is \emph{not} a good test of absence. When the commanded element was removed from the page, the
+calibrated confidence still passed $\tau$ on 37.2\% of steps, although its AUROC (0.872) met the written pass
+mark of H16. The raw score of the best element separated present from absent much better (AUROC 0.954), so the
+deployed gates use the raw score: act only if it is at least 0, and treat \texttt{if found} as ``yes'' only at
+3 or more (Experiment E16). A learned ``none'' answer (v1.5) was tried and was no better (Experiment E18).
+
+\section{Speed}\label{sec:res-speed}
+
+Experiment E13 measured decision time cleanly (one process, warm model, nothing else on the CPU) on the 25
+dev-suite commands. DOMPilot ran its normal runtime path; the comparison was an LLM (Claude Haiku 5.5 through
+the \texttt{claude -p} command-line tool) given the same command and numbered element list. This was a
+measurement, not a hypothesis test. Table~\ref{tab:res-speed} also lists the Laya measurements made after the
+switch to Laya (mmBERT-base, 322M parameters \cite{laya,mmbert}).
+
+\begin{table}[htbp]
+\centering
+\caption{Decision time and live accuracy on a laptop CPU. Live suites = dev 25 / fresh 21 commands.}
+\label{tab:res-speed}
+\small
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Executor (experiment) & Setting & Live right & Median time \\
+\midrule
+DOMPilot v1, MiniLM (E13) & runtime path & 25/25 dev & 58 ms \\
+LLM, Claude Haiku 5.5 (E13) & bare model call & 25/25 dev & 1.4 s \\
+LLM, Claude Haiku 5.5 (E13) & with CLI round trip & 25/25 dev & 3.7 s \\
+\midrule
+Laya as downloaded (E27) & first live run & 22/25 + 20/21 & 1.8 s \\
+Laya (E29) & $\leq 30$ elements, 300 chars of page text & 24/25 + 20/21 & 1.6 s \\
+Laya (E43) & after the E36 loader and cache work & 24/25 + 20/21 & 1,204 ms \\
+Laya, int8 encoder (E43) & not adopted & 25/25 + 20/21 & 1,032 ms \\
+Laya, short input (E43) & not adopted & 24/25 + 19/21 & 398 ms \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At equal accuracy on these pages, DOMPilot v1 decides about 24 times faster than the bare LLM call (and about
+64 times faster than the command-line round trip), on a CPU and without a network. Its time grows with page size:
+24--66\,ms for 3--14 elements and 127--250\,ms for 32--197 elements. We did \textbf{not} measure a
+screenshot-based agent, so no claim is made against one. Dynamic int8 quantization of v1 kept its accuracy but
+was slower on the small pages of live use (0.82$\times$ the speed; Experiment E20, H20 not supported).
+
+Laya is much slower than v1. On the same 50 Mind2Web candidates it took 9.2\,s per step against 1.2\,s for v1
+(7.5$\times$, Experiment E26). Experiment E29 found part of the reason: with 45 or more options, Laya's token budget
+cut the command itself to about 18 tokens, so the runtime now gives Laya at most 30 elements per question. The
+engineering work of Experiment E36 cut Laya's loading time from 40.9\,s to 4.8\,s and its memory after loading
+from 2.77\,GB to 1.08\,GB with bit-identical outputs. The two faster switches of Experiment E43 were left off:
+int8 gave only 1.17$\times$ and scored 70 against 73 of 115 paired Mind2Web steps (McNemar $p = 0.61$), and the
+short input format was three times faster but failed the fresh gate (19/21).
+
+In a whole task, the model is not the bottleneck: in the step-by-step loop the planner took about 97\% of the
+wall time (Experiment E15). The exact-label fast path, which acts without the model when the command names
+exactly one element's full label, handled 32 of 56 actions on the 16 practice tasks and cut total wall time by
+15\% (Experiment E34). End-to-end speed therefore depends on calling the planner less often, which is the subject
+of the next section.
+
+\section{From the Step Loop to the Plan Language}\label{sec:res-plan}
+
+In the first design the planner LLM was called before every action (the \emph{step loop}). The plan language
+(Chapter~\ref{ch:design}) lets the LLM write a short program once; DOMPilot runs it line by line and calls the
+LLM again only when a line fails (a \emph{patch}). Experiment E17 compared three modes on the 16 practice tasks:
+the step loop, the plan language, and a \emph{pure LLM} agent that picks every element itself. Hypothesis H17
+predicted the same success with at least 5$\times$ fewer LLM calls. Table~\ref{tab:res-plan} shows how the plan
+language developed until the final comparison (Experiment E24).
+
+\begin{table}[htbp]
+\centering
+\caption{The 16 practice tasks: verified tasks, LLM calls and wall time per task (planner: Claude Haiku 5.5;
+executor: DOMPilot v1).}
+\label{tab:res-plan}
+\small
+\begin{tabularx}{\textwidth}{@{}lXrrr@{}}
+\toprule
+Experiment & Mode & Verified & LLM calls / task & Wall s / task \\
+\midrule
+E17 & step loop & 16/16 & 6.1 & 48 \\
+E17 & pure LLM agent & 15/16 & 5.1 & 35 \\
+E17 & plan language (first version) & 16/16 & 2.2 & 26 \\
+E22 & plan language + \texttt{near} + \texttt{open next result} (2 runs) & 32/32 & 1.95 & 19--22 \\
+\midrule
+E24 & step loop (same code as below) & 16/16 & 5.75 & 34 \\
+E24 & pure LLM agent (same code) & 15/16 & 5.81 & 35 \\
+E24 & \textbf{plan language, run 1} & \textbf{16/16} & \textbf{1.38} & \textbf{16} \\
+E24 & \textbf{plan language, run 2} & \textbf{16/16} & \textbf{1.38} & \textbf{15} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{E17.} The first plan language had the same success as the step loop with 2.8$\times$ fewer calls and
+1.8$\times$ less time (sign test over tasks $p \approx 0.0001$). H17 was only partly supported: the 5$\times$
+target was missed because most tasks are short, and the LLM had to \texttt{report} whenever it could not see the
+next page. A surprise was that the step loop was the slowest mode: every DOMPilot hand-back cost an extra planner
+call.
+
+\textbf{E19 and E21: two language features.} \texttt{click "X" near "anchor"} chooses one of several identical
+elements by its closeness to an anchor. On three tasks with duplicates it cut LLM calls from 3.44 to 2.33 per run
+with the same success and no wrong click (Experiment E19b); the overall sign test gave $p \approx 0.07$, so the
+effect is supported only on the two tasks where the planner foresaw the duplicates. \texttt{open next result}
+finds the page's main result list from its structure, so the LLM can plan past a results page it has not seen.
+All three result-list tasks became one-call tasks, with 9/9 runs verified (Experiments E21 and E21b,
+H21 supported).
+
+\textbf{E22 and E23: two misses.} With these features the plan language needed 1.95 calls per task, above the
+1.5 target of H22 (not met), mostly because the LLM ended form tasks with a verification report. The fix we tried,
+a text check \texttt{if text}, made things worse (2.67 against 2.00 calls; H23 refuted): the LLM guessed the
+confirmation text of a page it had never seen, the check failed, and the LLM re-submitted a form four or more
+times. The lesson was a safety one: a check on guessed evidence can repeat real actions. \texttt{if text} was
+removed from the default prompt, and reports now include the page's visible text.
+
+\textbf{E24: the final comparison.} On the same code for all three modes, the plan language verified 32 of 32
+runs at 1.38 LLM calls per task: 4.2$\times$ fewer calls and 2.2$\times$ less time than the step loop. It used
+fewer calls than the step loop on 16/16 tasks and fewer than the pure LLM agent on 16/16 tasks (sign tests,
+$p = 3\times10^{-5}$ each). Eleven of 16 tasks took exactly one LLM call in both runs, including every loop task
+(the step loop needed 3--14 calls on these). Hypothesis H24 was supported, and this answers research question Q6:
+the LLM can think once per task in most cases while DOMPilot does the acting.
+
+\section{Laya as the Executor}\label{sec:res-laya}
+
+On 2026-11-26 the student decided to use Laya instead of MiniLM v1 as DOMPilot's executor model (Chapter~\ref{ch:models}).
+Before measuring, we wrote hypothesis H27: Laya would \emph{not} be better than v1 on step commands (H27b) and would
+be at least 3$\times$ slower (H27c). Table~\ref{tab:res-laya} shows the cost of the switch and how the whole
+system was brought back to full success with Laya.
+
+\begin{table}[htbp]
+\centering
+\caption{Laya (mmBERT-base, 322M) against DOMPilot v1 (MiniLM, 22.7M). Top: the executor alone. Bottom: the
+16 practice tasks end to end (planner: Claude Haiku 5.5).}
+\label{tab:res-laya}
+\small
+\begin{tabularx}{\textwidth}{@{}Xp{2.3cm}p{2.3cm}p{3.6cm}@{}}
+\toprule
+Measure & MiniLM v1 & Laya & Test / experiment \\
+\midrule
+Mind2Web step commands, element right (115 paired steps) & 91 & 73 & McNemar $p = 0.0015$ (E26, E49) \\
+Median time per step, 50 candidates & 1.2 s & 9.2 s & 7.5$\times$ (E26) \\
+Live dev suite / fresh suite & 24/25, 21/21 & 24/25, 20/21 & E29 \\
+Absent targets detectable by raw score & yes (AUROC 0.954) & no & E16, E27 \\
+\midrule
+16 tasks, MiniLM v1 (E24) & 16/16 & -- & 1.38 calls, $\sim$16 s / task \\
+16 tasks, Laya as switched (E28 run 1) & -- & 14/16 & 2.0 calls, 25 s / task \\
+16 tasks, Laya + two guards (E28 run 3) & -- & 16/16 & 1.6 calls, 21 s / task \\
+16 tasks, Laya + ``plan once'' prompt (E30) & -- & 16/16 & 1.1 calls, 18 s / task \\
+16 tasks, Laya + exact-label path (E34) & -- & 16/16 & 1.2 calls, 17 s / task \\
+16 tasks, Laya, final code (E46, E47) & -- & 16/16 & 1.5 calls, 18 s / task \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{The executor alone.} Both parts of H27 that were tested were supported. On the same 115 Mind2Web step
+commands, Laya as downloaded chose the right element on 73 against v1's 91 (Laya-only right 3, v1-only right
+18; $p = 0.0015$), and it was 7.5$\times$ slower (Experiment E26). Laya was trained to plan from whole goals, not
+to follow one command. On live pages it also could not tell ``absent'': its raw score was about 14--15 for absent
+targets as well (Experiment E27). The goal-level part of the hypothesis (H27a) was not run. The decision to adopt
+Laya was the student's, not the test's; these numbers are reported as the measured cost of that decision.
+
+\textbf{The whole system.} The first run with Laya verified 14 of 16 tasks (Experiment E28). Both failures were
+wrong clicks, which led to two Laya-specific guards: fields now show the values typed earlier in the run (Laya
+had re-filled ``Username'' when told to type into ``Password''), and a click must share a word with the label it
+picks (Laya tended to ``advance the goal'' instead of finding the named element). With both guards Laya verified
+16/16 at 1.6 calls per task, against 1.38 for MiniLM. A later change to the planner prompt, which tells it to write
+the whole task to \texttt{done} and not to report just to look at a page, brought this to 1.1 calls per task
+(Experiment E30). This change is about the planner, not the model, so it is not a MiniLM--Laya comparison. Each of
+these rows is a single run; differences of a few tenths of a call are within run-to-run noise (E22 and E24 differed
+by 0.6 calls on the same code). On the final code the 16 tasks stayed at 16/16 (Experiment E46); one task paid
+4 extra patch calls in that run, which the fix of Experiment E47 removed.
+
+\section{Site Memory and the Hard Benchmark}\label{sec:res-memory}
+
+To test the system on harder pages, we built the hard benchmark of Section~\ref{sec:res-method} and added \emph{site memory}: every verified run is stored as the program that actually
+worked, generalised to a template whose slots are the values of the goal; a repeat or a same-shape variant replays
+it without the planner (Experiment E33; related ideas in \cite{apc,awm}). Hypothesis H33 predicted that warm runs
+need about 0 planner calls and variants at most 0.5. The first run (\texttt{e33\_local\_v2}) is the
+\textbf{baseline}. Between the baseline and the final runs (\texttt{e48\_local}, \texttt{e48\_public}) the system
+went through four rounds of fixes, each found from benchmark logs or by adversarial code review (Experiments
+E36--E48).
+
+\subsection{Learning curves of the final runs}
+
+\begin{table}[htbp]
+\centering
+\caption{Learning curves of the final runs (Experiment E48). ``Both verified'' compares cold and warm runs only
+for tasks whose cold run was verified.}
+\label{tab:res-curve}
+\small
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+Suite & Phase & Verified & LLM calls / run & Note \\
+\midrule
+\multirow{4}{*}{Localhost (35 tasks)}
+ & cold & 31/35 & 2.57 & \\
+ & warm & 32/35 & 0.57 & \\
+ & variant & 66/70 & 1.74 & \\
+ & all & \textbf{129/140} & \textbf{1.66} & \\
+\midrule
+\multirow{4}{*}{Public (45 tasks)}
+ & cold & 39/45 & 1.84 & \\
+ & warm & 39/45 & 0.69 & 32/45 warm runs with 0 calls \\
+ & variant & 75/90 & 1.36 & \\
+ & all & \textbf{153/180} & \textbf{1.31} & 85\% verified \\
+\midrule
+\multicolumn{2}{@{}l}{Localhost, both verified} & & 2.43 $\rightarrow$ 0.23 & 19.9 s $\rightarrow$ 5.0 s per run \\
+\multicolumn{2}{@{}l}{Public, both verified (38 tasks)} & & 1.71 $\rightarrow$ 0.34 & 17.9 s $\rightarrow$ 10.4 s per run \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm, y=1.3cm]
+  % grid and axis
+  \foreach \v in {0,1,2,3} {
+    \draw[black!12] (0,\v) -- (8.6,\v);
+    \node[left, font=\footnotesize] at (0,\v) {\v};
+  }
+  \draw[black!60] (0,0) -- (8.6,0);
+  \draw[black!60] (0,0) -- (0,3.1);
+  \node[rotate=90, font=\footnotesize] at (-0.75,1.5) {LLM calls per run};
+  % localhost
+  \draw[fill=cSlow, draw=dSlow] (0.6,0) rectangle (1.5,2.57);
+  \node[above, font=\footnotesize] at (1.05,2.57) {2.57};
+  \draw[fill=cModel, draw=dModel] (1.6,0) rectangle (2.5,0.57);
+  \node[above, font=\footnotesize] at (2.05,0.57) {0.57};
+  \draw[fill=cPlan, draw=dPlan] (2.6,0) rectangle (3.5,1.74);
+  \node[above, font=\footnotesize] at (3.05,1.74) {1.74};
+  \node[font=\small, align=center] at (2.05,-0.4) {Localhost (140 runs)};
+  % public
+  \draw[fill=cSlow, draw=dSlow] (4.9,0) rectangle (5.8,1.84);
+  \node[above, font=\footnotesize] at (5.35,1.84) {1.84};
+  \draw[fill=cModel, draw=dModel] (5.9,0) rectangle (6.8,0.69);
+  \node[above, font=\footnotesize] at (6.35,0.69) {0.69};
+  \draw[fill=cPlan, draw=dPlan] (6.9,0) rectangle (7.8,1.36);
+  \node[above, font=\footnotesize] at (7.35,1.36) {1.36};
+  \node[font=\small, align=center] at (6.35,-0.4) {Public sites (180 runs)};
+  % legend
+  \draw[fill=cSlow, draw=dSlow] (9.0,2.6) rectangle (9.3,2.8);
+  \node[right, font=\footnotesize] at (9.35,2.7) {cold (first visit)};
+  \draw[fill=cModel, draw=dModel] (9.0,2.2) rectangle (9.3,2.4);
+  \node[right, font=\footnotesize] at (9.35,2.3) {warm (same goal again)};
+  \draw[fill=cPlan, draw=dPlan] (9.0,1.8) rectangle (9.3,2.0);
+  \node[right, font=\footnotesize] at (9.35,1.9) {variant (new values)};
+\end{tikzpicture}
+\caption{Planner (LLM) calls per run in the final runs, by phase of the learning sequence (Experiment E48).
+Warm runs replay the stored program; variants fill its template or need a new program.}
+\label{fig:res-calls}
+\end{figure}
+
+Table~\ref{tab:res-curve} and Figure~\ref{fig:res-calls} show the learning curve. On a first visit the planner
+writes a program and usually patches it (about 2 calls). When the same goal comes again, the stored program is
+replayed: where the cold run had worked, warm runs needed 0.23 planner calls on localhost and 0.34 on public sites,
+and took 5.0\,s and 10.4\,s against about 18--20\,s. On public sites 32 of 45 warm runs needed no planner call at
+all. Variants sit in between (1.74 and 1.36 calls): a variant with the same shape fills the stored template, but
+a goal worded differently still needs the planner, after which the new wording is learned too. H33 was therefore
+supported for repeats where the cold run worked, but the variant targets (at most 0.5 calls in H33, at most 0.8 in
+H38) were not reached (Experiment E40: 1.56; E48: 1.74 on localhost).
+
+\subsection{Baseline against final}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm, y=0.042cm]
+  % grid and axis
+  \foreach \v in {0,25,50,75,100} {
+    \draw[black!12] (0,\v) -- (10.0,\v);
+    \node[left, font=\footnotesize] at (0,\v) {\v\%};
+  }
+  \draw[black!60] (0,0) -- (10.0,0);
+  \draw[black!60] (0,0) -- (0,104);
+  \node[rotate=90, font=\footnotesize] at (-0.95,50) {runs verified};
+  % localhost: cold, warm, variant (baseline grey, final green)
+  \draw[fill=cGrey, draw=dGrey]   (0.40,0) rectangle (0.95,62.9); \node[above, font=\scriptsize] at (0.675,62.9) {22/35};
+  \draw[fill=cModel, draw=dModel] (1.00,0) rectangle (1.55,88.6); \node[above, font=\scriptsize] at (1.275,88.6) {31/35};
+  \draw[fill=cGrey, draw=dGrey]   (1.90,0) rectangle (2.45,65.7); \node[above, font=\scriptsize] at (2.175,65.7) {23/35};
+  \draw[fill=cModel, draw=dModel] (2.50,0) rectangle (3.05,91.4); \node[above, font=\scriptsize] at (2.775,91.4) {32/35};
+  \draw[fill=cGrey, draw=dGrey]   (3.40,0) rectangle (3.95,65.7); \node[above, font=\scriptsize] at (3.675,65.7) {46/70};
+  \draw[fill=cModel, draw=dModel] (4.00,0) rectangle (4.55,94.3); \node[above, font=\scriptsize] at (4.275,94.3) {66/70};
+  % public
+  \draw[fill=cGrey, draw=dGrey]   (5.50,0) rectangle (6.05,62.2); \node[above, font=\scriptsize] at (5.775,62.2) {28/45};
+  \draw[fill=cModel, draw=dModel] (6.10,0) rectangle (6.65,86.7); \node[above, font=\scriptsize] at (6.375,86.7) {39/45};
+  \draw[fill=cGrey, draw=dGrey]   (7.00,0) rectangle (7.55,66.7); \node[above, font=\scriptsize] at (7.275,66.7) {30/45};
+  \draw[fill=cModel, draw=dModel] (7.60,0) rectangle (8.15,86.7); \node[above, font=\scriptsize] at (7.875,86.7) {39/45};
+  \draw[fill=cGrey, draw=dGrey]   (8.50,0) rectangle (9.05,60.0); \node[above, font=\scriptsize] at (8.775,60.0) {54/90};
+  \draw[fill=cModel, draw=dModel] (9.10,0) rectangle (9.65,83.3); \node[above, font=\scriptsize] at (9.375,83.3) {75/90};
+  % phase labels
+  \foreach \x/\ph in {0.975/cold, 2.475/warm, 3.975/variant, 6.075/cold, 7.575/warm, 9.075/variant}
+    \node[font=\footnotesize] at (\x,-7) {\ph};
+  \node[font=\small] at (2.475,-19) {Localhost};
+  \node[font=\small] at (7.575,-19) {Public sites};
+  % legend
+  \draw[fill=cGrey, draw=dGrey] (10.4,92) rectangle (10.7,98);
+  \node[right, font=\footnotesize] at (10.75,95) {baseline};
+  \draw[fill=cModel, draw=dModel] (10.4,80) rectangle (10.7,86);
+  \node[right, font=\footnotesize] at (10.75,83) {final};
+\end{tikzpicture}
+\caption{Verified runs before and after the fix rounds, by phase. Bars show the percentage; labels give the counts.
+Localhost baseline = \texttt{e33\_local\_v2}; public baseline = the first public run (Experiment E38).}
+\label{fig:res-verified}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Paired comparison with the first run of each suite: verified runs (exact McNemar test) and LLM calls per
+run (sign test). Every row is the same 140 or 180 runs.}
+\label{tab:res-paired}
+\small
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Suite & Run (experiment) & Verified & $p$ vs first & Calls / run & $p$ vs first \\
+\midrule
+\multirow{4}{*}{Localhost (140)}
+ & baseline \texttt{e33\_local\_v2} & 91 & -- & 2.41 & -- \\
+ & E40 (after the E39 review fixes) & 124 & $1.0\times10^{-7}$ & 1.51 & $2.0\times10^{-6}$ \\
+ & E46 (after the E45 fixes) & 128 & $3.0\times10^{-9}$ & 1.53 & $8.6\times10^{-6}$ \\
+ & \textbf{E48 (final code)} & \textbf{129} & $\mathbf{4.1\times10^{-10}}$ & \textbf{1.66} & $\mathbf{0.009}$ \\
+\midrule
+\multirow{4}{*}{Public (180)}
+ & first run (E38) & 112 & -- & 2.26 & -- \\
+ & E44 (page-reading fixes) & 148 & $2.1\times10^{-7}$ & 1.61 & $1.6\times10^{-4}$ \\
+ & E46 (after the E45 fixes) & 141 & $2.5\times10^{-5}$ & 1.71 & $2.6\times10^{-4}$ \\
+ & \textbf{E48 (final code)} & \textbf{153} & $\mathbf{1.3\times10^{-8}}$ & \textbf{1.31} & $\mathbf{2.8\times10^{-7}}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:res-verified} and Table~\ref{tab:res-paired} show that success went up, not only cost down.
+On localhost, verified runs rose from 91 to 129 of 140 ($p = 4.1\times10^{-10}$) while calls fell from 2.41 to
+1.66 per run ($p = 0.009$). On public sites they rose from 112 to 153 of 180 ($p = 1.3\times10^{-8}$) while calls
+fell from 2.26 to 1.31 ($p = 2.8\times10^{-7}$); first visits alone rose from 28 to 39 of 45 ($p = 0.007$).
+Most of this gain came from reading pages better (component dropdowns, dialogs, hidden radio inputs, hover menus,
+shadow DOM, calendars) and from guards against a false ``done'', not from the model.
+
+The table also shows that progress was not monotonic, and we report the setbacks. The E45 safety fixes cost
+calls on public sites (E46: 1.71 against E44's 1.61, sign test $p = 0.048$; H46(c) not met). Experiment E48 found the
+cause in the logs (a retry window too short for heavy YouTube pages, and a pop-under warning on every click of a
+video site) and recovered it: against E46, verified rose from 141 to 153 ($p = 0.012$) and calls fell from 1.71
+to 1.31 ($p = 0.0018$), so H48 was supported. On localhost, E48's 1.66 calls per run is higher than E46's 1.53,
+but not significantly ($p = 0.16$); the rise is in cold runs, where the planner writes a new program every time,
+and we read it as planner sampling variance.
+
+\subsection{Public sites by category}
+
+\begin{table}[htbp]
+\centering
+\caption{Public suite by category: cold (first-visit) runs verified, and warm-run LLM calls (Experiments E38,
+E44, E48).}
+\label{tab:res-public-cat}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{Cold verified} & \multicolumn{2}{c}{Warm calls / run} \\
+\cmidrule(lr){3-5}\cmidrule(l){6-7}
+Category & Tasks & E38 & E44 & E48 & E38 & E48 \\
+\midrule
+Forms & 18 & 6 & 14 & \textbf{16} & 3.00 & 0.78 \\
+Shopping & 13 & 11 & 12 & \textbf{12} & 0.38 & 0.15 \\
+Video and anime & 7 & 5 & 6 & \textbf{6} & 2.14 & 1.29 \\
+YouTube & 7 & 6 & 6 & 5 & 0.71 & 0.86 \\
+\midrule
+All & 45 & 28 & 38 & \textbf{39} & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Forms were the weakest category in the first public run (6/18): date pickers, autocompletes, hover cards,
+sliders, checkbox trees, a rich-text editor in an iframe. A read-only analysis of all failing runs (Experiment
+E41) placed 16 root causes in page reading, 8 in the interpreter, 6 in the executor's actions and 3 in checks
+that were too strict. After the page-reading fixes, forms rose to 14/18 (E44) and 16/18 (E48;
+Table~\ref{tab:res-public-cat}). Shopping is the category where memory helps most (0.15 calls on warm runs).
+YouTube is the one category without a gain: it is the most variable site (two result layouts served at random,
+pre-roll ads), and its player and filter tasks still need patches on replay.
+
+\subsection{Remaining failures}
+
+After E48, 7 localhost tasks and 12 public tasks still have at least one failed run. The known causes are
+hover-only controls (which work in Playwright runs but not in the browser extension), date pickers that refuse
+typed dates and need clicks, YouTube's filter panels, and video sites where nearly every click opens a pop-under
+advertisement. One public run failed on a page-load timeout. Two process results matter here as well. Each round
+of independent adversarial code review found real defects in code that had passed its own unit tests: 30 of 31
+findings confirmed in Experiment E39 and 13 of 14 in Experiment E45, where the defects existed only when three
+separately reviewed fix groups were combined. Most of these were safety cases (for example, ticking the
+checkbox of the wrong table row) that the benchmark would not have caught.
+
+\section{DOMPilot through MCP}\label{sec:res-mcp}
+
+The last two experiments put DOMPilot behind the Model Context Protocol \cite{mcp}, so that any AI agent can use it
+as its browser ``hands''. The first version (Experiment E32) ran whole tests: with three bugs fixed on the way
+(text anchors for \texttt{near}, a \texttt{done} inside a sub-goal ending the whole task, and a Windows stdin pipe
+that delayed model loading to 672\,s), all five end-to-end test runs gave the expected verdict (H32 supported).
+Programs written by the caller with LLM help switched off ran with 0 LLM calls in 8--34\,s; the planner path
+needed about 5 calls and 2 minutes for a three-step shop flow.
+
+Experiment E52 removed the second LLM: the calling agent is the planner, and DOMPilot only grounds and acts,
+step by step. In a test with the real server, real Laya and the local shop app, the agent's three steps (search,
+open product) were all right in 7.2\,s; a step naming an element that did not exist was refused with nothing
+clicked; and after the agent confirmed the goal, the same goal returned the stored three-line program, which
+replayed from memory in 1.9\,s. The first open took 24.5\,s (model loading), later opens about 3\,s. This shows
+that the planner/executor split works across process boundaries and that site memory keeps learning when an
+outside agent plans. It is a single functional test, not a benchmark.
+
+\section{Fine-tuned Laya}\label{sec:res-ft}
+
+Since the executor is now Laya, we tried to give Laya DOMPilot's step-command skill by fine-tuning it on our
+Mind2Web training data on a free Kaggle GPU (the training setups are in Section~\ref{sec:models-v5} of
+Chapter~\ref{ch:models}). Each hypothesis was written before the test, with a rule for adopting the new model.
+
+\begin{table}[htbp]
+\centering
+\caption{Fine-tuned Laya models on the 115 paired Mind2Web test steps, the live gates and speed
+(Experiments E49--E51). The validation column is our val (shares websites with training, so optimistic).}
+\label{tab:res-ft}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}Xrrrrrr@{}}
+\toprule
+Model & Val step & Element right & $p$ vs base & $p$ vs v1 & Live gates & Median time \\
+\midrule
+MiniLM v1 & -- & 91/115 & -- & -- & -- & -- \\
+Laya base (as downloaded) & -- & 73/115 & -- & 0.0015 & 24/25 + 20/21 & 1,801 ms \\
+v3: short input, 3 epochs (E49) & 0.966 & 76/115 & 0.58 & 0.004 & 23/25 + 20/21 & 562 ms \\
+v4: full input, lr $10^{-5}$ (E50) & 0.961 & 79/115 & 0.15 & 0.02 & 25/25 + 20/21 & 1,805 ms \\
+v5: from v4, all three forms (E51) & \multicolumn{6}{c}{pending} \\
+% TODO E51: fill the v5 row (val step, element right /115, p vs base, p vs v1, live gates, median time)
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The first fine-tune (v3, Experiment E49) learned our question format (val 0.826 $\rightarrow$ 0.966) and was
+2.1$\times$ faster, but on the unseen test steps it was no better than base Laya ($p = 0.58$), still significantly
+worse than MiniLM v1 ($p = 0.004$), and it made one confident wrong action on a live page. H28 was not supported.
+The second fine-tune (v4, Experiment E50) used Laya's full input format and gentler training. It was better or
+equal on every measure: 79 against 73 steps, 25/25 against 24/25 on the dev gate, and its one shared live miss was
+much less confident (0.47 against 0.95, so it would hand back instead of acting). The Mind2Web gain, however, was
+not significant with 115 steps ($p = 0.15$), so by the rule written in advance base Laya stays the default
+(H50 partly supported). Both fine-tunes remain below MiniLM v1 on these steps. A third model (v5) continues from v4
+on every training step written as a goal, a step command and a paraphrase; its test (H51: at least 80 steps and
+significantly better than base) is pending.
+% TODO E51: add the v5 result and verdict for H51 here (and the end-to-end check if it was run).
+
+\section{Summary of Hypotheses}\label{sec:res-hyp}
+
+Table~\ref{tab:res-hyp} lists the hypotheses that bear on the final system, each stated before its test.
+
+\begin{table}[htbp]
+\centering
+\caption{Hypotheses relevant to the final system and their verdicts (from the research notebook).}
+\label{tab:res-hyp}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.6cm}l@{}}
+\toprule
+\# & Hypothesis (short form) & Verdict & Exp. \\
+\midrule
+H6 & Platt scaling makes confidence honest; the fit transfers to unseen splits & Supported (test ECE 0.022--0.032) & E5 \\
+H7 & The model grounds steps far better than it plans from goals & Supported (0.70--0.79 vs 0.24--0.25) & E6 \\
+H8 & Word-overlap shortlist keeps the target in its top 50 ($\geq 95\%$ steps) & Supported for steps (0.990); not for goals & E8 \\
+H12 & DOMPilot follows real planner commands ($\geq 80\%$) & Supported (0.908) & E12 \\
+H15 & One sentence to done: $\geq 8/10$ verified, $\geq 80\%$ actions alone & Supported (10/10, 84\%, no wrong action) & E15 \\
+H16 & Confidence separates present from absent (AUROC $\geq 0.85$) & On paper (0.872); unusable in practice, raw score used & E16 \\
+H17 & Plan language: same success, $\geq 5\times$ fewer LLM calls & Partly (16/16; 2.8$\times$) & E17 \\
+H19 & \texttt{near} cuts calls on tasks with duplicates & Supported where the planner uses it ($p \approx 0.07$ overall) & E19 \\
+H21 & \texttt{open next result} plans past unseen result pages & Supported (1 call per run) & E21 \\
+H22 & $\leq 1.5$ calls per task & Not met (1.95) & E22 \\
+H23 & \texttt{if text} removes verification reports & Refuted (2.67 vs 2.00) & E23 \\
+H24 & Final plan language: $\leq 2.0$ calls, $\geq 3\times$ fewer than step loop & Supported (1.38; 4.2$\times$; $p = 3\times10^{-5}$) & E24 \\
+H27 & Laya not better on step commands (b), $\geq 3\times$ slower (c) & (b), (c) supported; (a) not run; adopted by decision & E26, E27 \\
+H33/40 & Site memory: repeats need $\sim$0 calls, success up & Supported (91 $\rightarrow$ 124; $p = 10^{-7}$) & E33, E40 \\
+H38-pub & Public warm $\leq 0.5$ calls where cold succeeded & Supported (0.43); cold 28/45 below target & E38 \\
+H44 & Page-reading fixes: public cold $\geq 33/45$ & Mostly (38/45; warm 0.55 above 0.3) & E44 \\
+H46 & Safety fixes cost nothing & Localhost yes; public no (cost found) & E46 \\
+H48 & Settle window wins the cost back & Supported (153/180, $p = 0.012$) & E48 \\
+H32 & MCP test runs give the right verdicts & Supported (5/5) & E32 \\
+H28/49 & Fine-tuned Laya not worse than v1 & Not supported ($p = 0.004$) & E49 \\
+H50 & Full-format fine-tune significantly better than base & Partly ($p = 0.15$, n.s.) & E50 \\
+H51 & v5 $\geq 80/115$, significantly better than base & Pending & E51 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In short, the executor works as a fast and mostly honest pair of ``hands'' when it receives step commands; the
+plan language turns that speed into fewer LLM calls per task; and site memory, together with better page reading,
+raised verified success on hard tasks while cutting planner calls further. The negative results are as important:
+the switch to Laya cost accuracy and speed that two fine-tunes have not yet won back, confidence alone cannot
+detect absent targets, and first visits to a site still cost about two planner calls. Chapter~\ref{ch:discussion}
+discusses what these results mean and where they could be wrong.

@@ -1,0 +1,217 @@
+\chapter{The Decision Models: Data, Training and Calibration}\label{ch:models}
+
+This chapter describes the two models that make DOMPilot's decisions: DOMPilot v1 (MiniLM, 22.7M parameters), built and trained in this project, and Laya (mmBERT-base, 322M parameters), an existing browser-action model that the student chose on 26 November 2026 as DOMPilot's executor. v1 remains the first model and the comparison baseline. For each model we describe the data, how it reads a page, how it was trained on Kaggle's free GPUs and how far its confidence can be trusted.
+
+\section{Training Data from Mind2Web}\label{sec:models-data}
+
+\subsection{Splits}
+All training data comes from Mind2Web~\cite{mind2web}, in which every step of a real task records the page, the correct element and the operation (CLICK, TYPE or SELECT, with a value for the last two). We train on its train split (1,009 tasks). The three official test splits, Cross-Task (252 tasks), Cross-Website (177) and Cross-Domain (912), were never used for training or decisions; they were run once on the frozen v1 (Experiment E6). For development, 10\% of the train tasks, chosen by a hash of the task identifier, form our validation set (\emph{val}, 123 tasks); the other 886 tasks are for training, and no task is in both. Of 7,775 train steps, 413 were skipped because Mind2Web's cleaning had removed the correct element and 261 because that element had no text at all (mostly bare icons). This leaves 6,240 training examples and 861 val steps.
+
+\subsection{Example format}
+Each step becomes an instruction, a list of elements and the answer (target index, operation, value). Elements are written exactly as the live extractor writes them, one line per element in the form \texttt{[i] role "label"}:
+\begin{lstlisting}
+[0] input  "Where from?"
+[1] link   "Travelzoo"
+[2] button "Search"
+\end{lstlisting}
+The label is the visible text (at most 80 characters) or, failing that, the first useful attribute (ARIA label, placeholder, title, alt text, value, name). The instruction has one of three forms:
+\begin{itemize}
+  \item \textbf{Goal}: the Mind2Web task goal, followed by \texttt{Previous:} and the last four actions.
+  \item \textbf{Step command}: a synthetic one-step command such as ``type las vegas into Where?'', generated from the step's action record with templates (``click \{L\}'', ``select \{V\} from \{L\}''). Mind2Web has no such commands, but the planner sends exactly these at run time.
+  \item \textbf{Paraphrase}: a command phrased as a planner would say it, by function, a shorter label or a synonym (``click Save'' for ``Save to playlist''). An LLM, called through the \texttt{claude -p} tool, wrote two per step (14,196 in all), keeping the value to type exactly.
+\end{itemize}
+DOMPilot v1 was trained on goals and step commands, half each. The paraphrase form was added later (run 6) and is part of the data used to fine-tune Laya: each train step appears once, as one of the three forms (2,089 goals, 2,151 step commands, 2,000 paraphrases), while val has every step in every form so that each form is scored separately.
+
+\subsection{Negatives and contamination}
+A Mind2Web page has hundreds of elements, so each example keeps the correct element and 40 wrong ones (\emph{negatives}), shuffled with a fixed seed. Negatives with the target's label are removed, since no text-only model could tell them apart. From run 4 on, 20 of the 40 are \emph{hard negatives}: look-alikes that the DeBERTa ranker~\cite{deberta} of Mind2Web's MindAct baseline placed in its top 50 for that step.
+
+Three facts make some numbers optimistic. Val shares websites with training, and the MindAct ranker used in evaluation was trained on these tasks, so val is easier than test. 70\% of our step commands use the label the model sees, so they reuse the page's words by construction (real planner commands are measured separately in E12). Laya's training data includes all of Mind2Web train and therefore our val tasks, so Laya is judged only on the official test splits.
+
+\section{DOMPilot v1: a MiniLM Cross-Encoder}\label{sec:models-v1}
+
+\subsection{Architecture}
+DOMPilot v1 starts from \texttt{cross-encoder/ms-marco-MiniLM-L6-v2}, a MiniLM~\cite{minilm} encoder of 22.7M parameters already trained to score how well a passage answers a query, as in BERT re-rankers~\cite{monobert}. Our element task is similar: score how well each element $e_i$ matches the instruction $q$. Every pair is encoded separately as \texttt{[CLS]} $q$ \texttt{[SEP]} $e_i$ \texttt{[SEP]} (at most 192 tokens), without the index \texttt{[i]}, so that list order is no clue. Three small heads read the output (Figure~\ref{fig:models-v1}).
+
+The \textbf{element head}, a linear layer initialised from the cross-encoder's relevance scorer, turns the pooled vector $\mathbf{h}_i$ of pair $i$ into a score $s_i$; a softmax over the page's $N$ elements gives probabilities, and the most probable element is the target $t$:
+\begin{equation}
+  s_i = \mathbf{w}^{\top}\mathbf{h}_i + b, \qquad
+  p(i \mid q, E) = \frac{\exp(s_i)}{\sum_{j=0}^{N-1} \exp(s_j)}, \qquad
+  t = \arg\max_i \, p(i \mid q, E).
+  \label{eq:models-softmax}
+\end{equation}
+The \textbf{operation head} averages the token vectors of the element part of pair $t$ and applies LayerNorm and a linear layer with three outputs (CLICK, TYPE, SELECT). The pooled vector was tried first, but the cross-encoder's pooled vectors were about 99\% alike and could not separate operations. The \textbf{value head} gives each instruction token a ``start'' and an ``end'' score; the best span of at most 24 tokens is copied from the instruction, so the model never generates text. About 23\% of Mind2Web's TYPE/SELECT values do not appear in the goal; for those the span loss is masked.
+
+The loss is $L = L_{\text{elem}} + L_{\text{op}} + L_{\text{span}}$, each a cross-entropy. In training the operation and value heads read the \emph{correct} pair (teacher forcing); at prediction time they read the chosen one.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1cm, y=1cm]
+  % pairs
+  \node[lbl] at (0, 3.3) {one pair per element};
+  \node[data, text width=2.6cm] (p0) at (0, 2.2) {[CLS] $q$ [SEP] $e_0$};
+  \node[data, text width=2.6cm] (p1) at (0, 0.9) {[CLS] $q$ [SEP] $e_1$};
+  \node at (0, 0.05) {$\vdots$};
+  \node[data, text width=2.6cm] (p2) at (0, -0.9) {[CLS] $q$ [SEP] $e_{N-1}$};
+  % encoder
+  \node[model, minimum height=4.3cm, text width=1.7cm] (enc) at (3.4, 0.65) {MiniLM\\encoder\sub{shared weights}\sub{22.7M}};
+  \draw[arr] (p0.east) -- (enc.west |- p0);
+  \draw[arr] (p1.east) -- (enc.west |- p1);
+  \draw[arr] (p2.east) -- (enc.west |- p2);
+  % element head scores
+  \node[lbl] at (5.9, 3.3) {element head};
+  \node[grey, minimum width=1.2cm] (s0) at (5.9, 2.2) {$s_0$};
+  \node[grey, minimum width=1.2cm] (s1) at (5.9, 0.9) {$s_1$};
+  \node at (5.9, 0.05) {$\vdots$};
+  \node[grey, minimum width=1.2cm] (s2) at (5.9, -0.9) {$s_{N-1}$};
+  \draw[arr] (enc.east |- s0) -- (s0.west);
+  \draw[arr] (enc.east |- s1) -- (s1.west);
+  \draw[arr] (enc.east |- s2) -- (s2.west);
+  % softmax
+  \node[model, minimum height=4.3cm, text width=2.0cm] (soft) at (8.5, 0.65) {softmax over elements\sub{$p(i \mid q, E)$}\sub{target $t$}};
+  \draw[arr] (s0.east) -- (soft.west |- s0);
+  \draw[arr] (s1.east) -- (soft.west |- s1);
+  \draw[arr] (s2.east) -- (soft.west |- s2);
+  % token states of pair t and the two heads
+  \node[grey, text width=2.2cm] (tok) at (3.4, -3.0) {token states of pair $t$};
+  \draw[arr] (enc.south) -- node[lbl, right] {pair $t$} (tok.north);
+  \node[model, text width=3.0cm] (op) at (7.0, -3.0) {operation head\sub{element-token mean}\sub{LayerNorm + Linear(3)}};
+  \node[model, text width=3.0cm] (val) at (7.0, -5.0) {value head\sub{start / end score per}\sub{instruction token}};
+  \draw[arr] (tok.east) -- (op.west);
+  \draw[arr] (tok.south) |- (val.west);
+  % output
+  \node[exec, text width=2.7cm, align=center] (out) at (11.6, 0.65) {typed action\sub{op, target, value,}\sub{confidence}};
+  \draw[arr] (soft.east) -- (out.west);
+  \draw[arr] (op.east) -| ([xshift=-3mm]out.south);
+  \draw[arr] (val.east) -| ([xshift=3mm]out.south);
+\end{tikzpicture}
+\caption{DOMPilot v1. Each (instruction, element) pair is encoded separately by the shared MiniLM encoder; the element head scores every pair and a softmax over the page chooses the target $t$ (Equation~\ref{eq:models-softmax}). The operation and value heads read only the chosen pair. The confidence $p(t)\cdot p(o)$ is then calibrated (Equation~\ref{eq:models-conf}).}
+\label{fig:models-v1}
+\end{figure}
+
+\subsection{Training on Kaggle}
+Training ran on Kaggle's free NVIDIA T4 GPU; the laptop prepared data and evaluated on its CPU. We use AdamW with 10\% warm-up and linear decay, gradient clipping at 1.0 and half precision. The pretrained encoder and element head learn at $5\times10^{-5}$, the new heads at $10^{-3}$. The checkpoint with the best val step success is kept. An epoch took about 7.5--8 minutes; the final run used about 30 GPU minutes.
+
+Four runs were made, each changing one thing that the previous run's errors pointed to (Table~\ref{tab:models-runs}). \emph{P0} scores our own val examples (target plus 40 sampled negatives) and is only for training curves; \emph{P1} is Mind2Web's official protocol on the MindAct ranker's top 50 candidates, which is harder and comparable across runs. ``Live dev'' counts correct decisions on 25 hand-written commands on 9 practice sites.
+
+\begin{table}[t]
+\centering
+\caption{The four training runs of DOMPilot v1 (Experiments E1--E4). P0 = own val with 40 sampled negatives; P1 = official top-50 protocol on val. P0 and P1 numbers are not comparable.}
+\label{tab:models-runs}
+\small
+\begin{tabularx}{\textwidth}{@{}l X c p{4.3cm} c@{}}
+\toprule
+Run & Change from the previous run & Epochs & Validation result & Live dev \\
+\midrule
+1 & Goals only (goal + last 4 actions), 40 random negatives & 3 & P0: element 0.572, step success 0.506 & -- \\
+2 & + synthetic step commands (half of the examples); \texttt{textarea} read as \texttt{input} & 6 & P0: step commands 0.931 step success; goals 0.479 & 21/25 \\
+3 & Cleaner commands: model-visible label in 70\%, no negative with the target's label, role-aware phrasings, longer typed values & 6 & P1: step commands 0.786 step success; goals 0.245 & 24/25 \\
+4 = v1 & 20 of the 40 negatives are hard negatives from the MindAct top 50 & 4 & P1: step commands 0.797 element, 0.792 step success; goals 0.241 & 25/25 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Run 1 learned (E1), but when told to ``click sign in'' it typed ``sign'' into the username box: it had seen only goals. Run 2 added step commands (E2); its remaining errors were mostly unanswerable commands, whose wording differed from the visible label. Run 3 fixed the data, not the model (E3), and the live score rose from 21 to 24 of 25. Run 4 added hard negatives (E4): on the same 956 val steps it was right where run 3 was not on 23 steps, and the reverse on 11 (McNemar~\cite{mcnemar} $p = 0.058$, not significant). Being at least as good everywhere and 25/25 live, run 4 was frozen as \textbf{DOMPilot v1}.
+
+Run 4's errors shaped the rest of the system: 83 of 122 wrong elements on step commands (68\%) had \emph{exactly the same label} as the right one, such as two ``Walgreens'' links, and wrong answers had a mean confidence of 0.49 against 0.85 for right ones. A model that is unsure exactly when it is wrong can hand those steps to the planner, if its confidence can be trusted.
+
+\section{Calibration and the Defer Threshold}\label{sec:models-calib}
+
+\subsection{Method}
+A model is \emph{calibrated} if about 80\% of its decisions made with confidence 0.8 are right. Neural networks, pretrained Transformers included, tend to be over-confident~\cite{guo2017,desai2020}. We measure this with the Expected Calibration Error, $\mathrm{ECE} = \sum_b \frac{|B_b|}{n}\,\lvert \mathrm{acc}(B_b) - \mathrm{conf}(B_b)\rvert$, the average gap between confidence and accuracy over 15 confidence bins $B_b$.
+
+The raw confidence is the probability of the whole decision, $c = p(t)\cdot p(o)$ with $o$ the chosen operation. Temperature scaling of each head separately made this product under-confident (mean confidence 0.18 against accuracy 0.34 on a run 2 sample), so we calibrate the joint event ``the step is right'' directly with Platt scaling~\cite{platt}, which has two parameters $a$ and $b'$:
+\begin{equation}
+  c = p(t \mid q, E)\cdot p(o \mid q, e_t), \qquad
+  \hat{c} = \sigma\!\big(a \cdot \operatorname{logit}(c) + b'\big), \qquad
+  \operatorname{logit}(c) = \ln\frac{c}{1-c},
+  \label{eq:models-conf}
+\end{equation}
+where $\sigma(z) = 1/(1+e^{-z})$. Since $\hat{c}$ increases with $c$, the order of steps by confidence is kept. $a$ and $b'$ are fitted on val step commands (P1) and checked, without refitting, on the test splits.
+
+The runtime acts only if $\hat{c} \ge \tau$, otherwise it defers to the planner (selective classification~\cite{geifman2017}). $\tau$ is the lowest threshold for which the one-sided 95\% Wilson upper bound~\cite{wilson} on the error of the kept steps is at most 5\%. The bound, unlike the observed error, does not reward a threshold that keeps only a few lucky steps.
+
+\subsection{Results}
+Platt scaling cut the ECE by a factor of three to four on every split, and the fit transferred to unseen tasks, websites and domains (Table~\ref{tab:models-calib}, Experiment E5). The threshold fitted on val, $\tau = 0.782$, kept 63--72\% of test steps at 96.0--97.7\% accuracy: DOMPilot v1 can act alone on about two-thirds of steps and hand the rest to the planner.
+
+\begin{table}[t]
+\centering
+\caption{Calibration of DOMPilot v1 on step commands (Experiment E5). Platt scaling and $\tau$ are fitted on val only.}
+\label{tab:models-calib}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Set & Raw ECE & Platt ECE & Steps kept at $\tau = 0.782$ & Accuracy on kept steps \\
+\midrule
+Val (fit) & 0.091 & 0.037 & 65.3\% & 96.6\% \\
+Cross-Task test & 0.090 & 0.032 & 70.0\% & 97.7\% \\
+Cross-Website test & 0.100 & 0.028 & 62.8\% & 96.0\% \\
+Cross-Domain test & 0.068 & 0.022 & 72.0\% & 97.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Detecting an absent element}
+A softmax always picks something, so calibration does not say whether the element is on the page at all. Experiment E16 scored 850 val steps twice, as they are and with the correct element (and same-label copies) removed. The hypothesis, an area under the ROC curve (AUROC) of at least 0.85 for the calibrated confidence, held on paper (0.872), yet at the acting threshold the model still said ``found'' on 37.2\% of absent steps. The raw score $s_t$ separated the cases far better (AUROC 0.954). The runtime therefore also requires $s_t \ge 0$ to act (false actions on absent targets 37\% $\to$ 22\% on val; 2 of 46 live commands blocked) and $s_t \ge 3$ for the plan language's \texttt{if found}. These are stop-gaps: the scale of $s_t$ depends on phrasing, and a threshold of 3 for acting would have blocked 8 correct, paraphrased live commands.
+
+\section{Things Tried and Not Adopted}\label{sec:models-notadopted}
+
+\textbf{v1.5: sub-goals and virtual answers (E18).} To learn absence, every element list received two virtual candidates, \texttt{done} and \texttt{none}, and LLM-written sub-goals were added as a third instruction form (run 5, 7,219 examples, 4 epochs on a T4). v1.5 recognised finished sub-goals (done accuracy 0.894), but it lost 2.1 points on step commands (0.792 $\to$ 0.771; 29 against 14 discordant steps, $p = 0.032$), acted alone on fewer steps (58.0\% against 65.3\%), and its learned \texttt{none} was no better than v1's raw score (44.2\% false ``found'' at 0.5). Sub-goals with two values (``log in as X with password Y'') also failed: a pair-by-pair encoder sees one element at a time and cannot assign values to fields. v1.5 was not adopted.
+
+\textbf{int8 quantization (E20).} Dynamic int8 quantization of every linear layer was expected to make decisions at least $1.5\times$ faster for at most one point of accuracy. Accuracy held (0.794 against 0.792, $p = 0.61$; 46/46 live in both) and a synthetic 50-element page was $1.24\times$ faster, but on the small live pages of real use the median decision was slower (75 against 58~ms, $0.82\times$): converting activations on the fly costs about what integer arithmetic saves in a 22.7M model. v1 stayed in 32-bit floating point.
+
+\section{Laya: the Executor Model}\label{sec:models-laya}
+
+\subsection{Why Laya was adopted}
+We use laya-browser~\cite{laya} (version v19s, revision 645cf366, Apache-2.0), Laya's decision head on mmBERT-base~\cite{mmbert}, a multilingual encoder in the ModernBERT style~\cite{modernbert}: 322M parameters, 14 times v1. Its authors fine-tuned it as a per-step browser policy on Mind2Web train, WebChain human trajectories, synthetic trajectories and synthetic form sites, all at goal level; none of its data is a one-step command.
+
+On 11 November we had planned to use Laya only as a baseline, because of its CPU cost. On 26 November 2026 the student reversed this (``I don't find it promising. Let's use Laya.'') and made Laya the default in place of MiniLM. The adoption was the student's decision, not a test result; the experiments below measure what the switch costs and whether fine-tuning removes the cost. The model code was copied into the project and reviewed (no remote code is run) and the weights are checked by SHA-256 hash.
+
+\subsection{How Laya reads a page}
+Where v1 scores one element at a time, Laya answers \emph{typed questions} that see all options at once. A question is one sequence: the instructions (goal and, in the full format, a block of rules text), the page state (form fields with current values, address, title, up to 1,200 characters of page text, the last 10 actions) and the options, each scored at its own marker position. The \textbf{operation} question offers CLICK, TYPE\_TEXT, SELECT, DONE, BLOCKED, WAIT and SCROLL; one \textbf{target} question per operation offers the elements that operation can act on. Laya writes no values: DOMPilot's adapter takes the value from the command and, when the command names its operation, asks only that operation's target question (one pass).
+
+\subsection{Accuracy against v1 and the guards}
+On 115 paired Cross-Task step commands with identical candidates (E26; the run stopped early when memory ran out), Laya chose the right element on 0.635 of steps against 0.765 for v1 (3 against 18 discordant steps, $p = 0.0015$) and took a median 9.2~s per step against 1.2~s. As predicted before the run, a model trained to plan from goals is significantly worse at following one command.
+
+Live use needed three guards, each found by a failing run. (1) Laya typed the password into ``Username'' because every field was shown as empty; the adapter now shows values typed earlier in the run (E28). (2) Laya ``advances the goal'' instead of finding the named element (it picked ``Login'' for ``open shopping cart''), so a click must share a word with the chosen label; this word check replaced score gates, since Laya's raw score is about 14--15 on absent targets too (E27, E28). (3) Laya's head reads at most 768 tokens of options and instructions; with about 45 options or more the command itself was cut to about 18 tokens. Laya now reads at most 30 elements per question, 300 characters of page text, and acts at $\tau = 0.15$ (E29). With these guards it scored 24/25 on the development commands and 20/21 on fresh ones (v1: 24/25, 21/21) at a median of 1.6~s, and verified 16/16 end-to-end tasks at 1.6 LLM calls per task against 1.38 for v1 (E28).
+
+\subsection{Making Laya faster}
+Building the model on PyTorch's ``meta'' device and keeping the token table in 16-bit form cut loading from 40.9~s to 4.8~s and memory after loading from 2.77~GB to 1.08~GB, with bit-identical outputs; a cache reuses answers to identical requests, and a click matching no element is deferred without calling the model (E36). Two switches trade accuracy for speed and were put through the live gates (E43): an int8 encoder ($1.17\times$, 25/25 and 20/21, but 70 against 73 of the 115 Mind2Web steps, $p = 0.61$) and a short request format without rules text ($3.0\times$, 398~ms, but 19/21 on the fresh suite). Accuracy was given priority and both stay off; the default takes a median of 1,204~ms.
+
+\section{Fine-Tuning Laya on Kaggle}\label{sec:models-ft}
+
+\subsection{Setup}
+If Laya is weak because it never saw one-step commands, training on DOMPilot's data should help. The fine-tuning data is the run 6 mix (goal, step command, paraphrase; same candidates) plus the page text, address, title and action history from the raw Mind2Web steps. Each example becomes Laya's two typed questions in its exact runtime format, with cross-entropy on both answers. The token embeddings (197M of the 322M parameters) are frozen to save GPU memory, a temperature is refitted on val, and the epoch with the best val element accuracy on step commands is kept. Table~\ref{tab:models-laya} collects the results on the same 115 paired Mind2Web steps and the two live suites.
+
+\begin{table}[t]
+\centering
+\caption{Laya fine-tunes compared with base Laya and DOMPilot v1 (Experiments E43, E49--E51). Mind2Web = correct element on 115 paired Cross-Task step commands, with the McNemar $p$-value against base Laya. Time = median model time per decision on the laptop CPU.}
+\label{tab:models-laya}
+\small
+\begin{tabularx}{\textwidth}{@{}l X c c r@{}}
+\toprule
+Model & Training & Mind2Web (/115) & Live dev / fresh & ms / decision \\
+\midrule
+DOMPilot v1 (MiniLM) & Mind2Web goals + step commands, 4 epochs & 91$^{a}$ & 24/25 / 21/21 & 58$^{b}$ \\
+Laya (base) & as downloaded & 73 & 24/25 / 20/21 & 1\,204 / 1\,801$^{c}$ \\
+Laya v3 (E49) & short format, 3 epochs, lr $2\times10^{-5}$ & 76 ($p = 0.58$) & 23/25 / 20/21 & 562 \\
+Laya v4 (E50) & full format, 2 epochs (best: 1), lr $10^{-5}$ & 79 ($p = 0.15$) & 25/25 / 20/21 & 1\,805 \\
+% TODO E51: fill v5 results
+Laya v5 (E51) & all three forms per step, from v4, 1 epoch, lr $10^{-5}$ & pending & pending & pending \\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+{\footnotesize $^{a}$ Count from E49; E26's first count on these steps was 0.765 (88). Both are significantly above base Laya. $^{b}$ Clean single-process measurement on 25 live commands (E13). $^{c}$ Measured alongside v3 (E49) and, on a busier machine, alongside v4 (E50).\par}
+\end{table}
+
+\subsection{v3: short format (Experiment E49)}
+The first fine-tune used the short input format, for speed, with 3 epochs at $2\times10^{-5}$. On val it learned our questions well (step commands 0.826 $\to$ 0.966, paraphrases 0.702 $\to$ 0.871). The hypothesis written before testing, that it would no longer be significantly worse than v1, was not supported: on the unseen test steps it was right on 76 of 115 against 73 for base Laya ($p = 0.58$) and 91 for v1 ($p = 0.004$). It missed the live bar by one case, with one confident wrong action (an email typed into ``Full Name'' at confidence 0.95), though it was $2.1\times$ faster. The val gain did not transfer because val shares websites with training.
+
+\subsection{v4: full format, gentler training (Experiment E50)}
+The second fine-tune kept the full format that base Laya reads (median 837 tokens per question) and trained more gently: 2 epochs at $10^{-5}$, about 31 minutes per epoch, best after the first. It was better than or equal to base Laya on every measure: 79 against 73 Mind2Web steps (9 against 3 discordant), 25/25 and 20/21 live against 24/25 and 20/21, and the same speed. Its one live miss is base Laya's email case, but at confidence 0.47 instead of 0.95, low enough to be handed back under its own threshold. However, the Mind2Web gain is \emph{not} significant ($p = 0.15$) and v4 is still below v1 ($p = 0.02$), so under the rule fixed in advance it was not adopted; base Laya stays the default for now.
+
+\subsection{v5: every step in all three forms}\label{sec:models-v5}
+v3 and v4 saw each training step once, in one form, so only 2,151 of 6,240 rows were step commands, although step commands are what DOMPilot sends. v5 uses every training step as a goal, a step command \emph{and} a paraphrase (about three times the rows) and continues from v4 in the full format for 1 epoch at $10^{-5}$; val and the test splits are unchanged. The hypothesis written before testing (H51) is that v5 is right on at least 80 of the 115 steps, significantly better than base Laya ($p < 0.05$), passes the live gates at 25/25 and 20/21 with no confident wrong action, and keeps the same speed. The better of v4 and v5 then goes to an end-to-end check and becomes the default only if it is not worse there.
+
+% TODO E51 conclusion
+The v5 result is reported in Section~\ref{sec:models-v5}.

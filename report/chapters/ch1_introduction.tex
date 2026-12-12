@@ -1,0 +1,124 @@
+\chapter{Introduction}\label{ch:intro}
+
+\section{Background}\label{sec:intro-background}
+
+AI agents can now operate websites on their own: searching for products, filling in forms, booking tickets and
+changing settings \cite{mind2web,webarena}. Most of them work in the same way (Figure~\ref{fig:intro-compare}a). At
+every step they take a screenshot of the page, send it --- or a long dump of the page's HTML --- to a large
+language model (LLM), and parse the model's text reply into an action such as ``click the button at
+(640,~312)'' \cite{seeact}. Every single click therefore pays for image or long-text processing and for token-by-token
+text generation by a model with billions of parameters, usually through a paid remote API. A ten-step task costs
+ten such calls, and visiting the same website again the next day costs the same ten calls again: the agent does not
+remember what worked.
+
+Most of these steps are simple. Once a person has decided to ``add the blue lamp to the cart'', finding the right
+``Add to cart'' button is a fast, almost automatic act. Psychology calls this kind of quick, intuitive decision
+``System~1'' thinking and slow, deliberate reasoning ``System~2'' \cite{kahneman}. Commercial work such as TypeSafe
+AI's Jev \cite{jev} has shown that a System-1 model which returns typed decisions instead of free text is much
+faster for this kind of work, but such models are closed and general-purpose.
+
+This project builds \textbf{DOMPilot}: our own small System-1 model and runtime made only for the browser
+(Figure~\ref{fig:intro-compare}b). A large LLM still plans the task, but it writes the plan \emph{once}, as a short
+program. DOMPilot then reads the page's interactive elements from its Document Object Model (DOM) --- the browser's
+tree of elements --- and, for each step, chooses the element, the operation (click, type or select) and the value,
+in one forward pass of a small encoder on an ordinary laptop CPU. It asks the planner for help only when it is
+unsure, and it remembers every task that worked, so a website becomes cheaper to use the more often it is used.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=2.6cm]
+  % (a) screenshot agent
+  \node[grey, minimum width=2.05cm] (a0) at (0,0) {Web page};
+  \node[slow, minimum width=2.05cm] (a1) at (1,0) {Screenshot};
+  \node[slow, minimum width=2.05cm] (a2) at (2,0) {Large LLM};
+  \node[slow, minimum width=2.05cm] (a3) at (3,0) {Text reply};
+  \node[slow, minimum width=2.05cm] (a4) at (4,0) {Parse};
+  \node[grey, minimum width=2.05cm] (a5) at (5,0) {Action};
+  \foreach \i/\j in {a0/a1,a1/a2,a2/a3,a3/a4,a4/a5} \draw[arr] (\i) -- (\j);
+  \node[ttl] at ($(a0.north west)+(0,0.25)$) {(a) Screenshot-based agent: the LLM decides every step};
+  \draw[brc] ($(a1.south west)+(0,-0.12)$) -- ($(a4.south east)+(0,-0.12)$)
+    node[midway, below=7pt, lbl] {slow and paid: image processing and token-by-token text at every step};
+
+  % (b) DOMPilot
+  \node[plan, minimum width=2.05cm] (p) at (0,-3.2) {LLM planner\sub{once per task}};
+  \node[code, minimum width=4.6cm] (prog) at (1.75,-3.2) {type "blue lamp" into "Search"\\click "Add to cart"};
+  \node[model, minimum width=3.4cm, tall] (b2) at (3.65,-3.2) {DOMPilot\sub{small model, CPU}};
+  \node[grey, minimum width=2.05cm] (b5) at (5,-3.2) {Typed action};
+  \draw[arr] (p) -- (prog);
+  \draw[arr] (prog) -- (b2);
+  \draw[arr] (b2) -- (b5);
+  \node[grey, minimum width=2.6cm] (el) at (3.65,-4.7) {Element list (DOM)};
+  \draw[arr] (el) -- (b2);
+  \node[ttl] at ($(p.north west)+(0,0.3)$) {(b) DOMPilot: the LLM plans once, a small model acts};
+  \node[lbl] at (1.75,-4.7) {fast: no image, no text generation;\\unsure steps go back to the planner};
+\end{tikzpicture}
+\caption{One task step of (a) a typical screenshot-based agent and (b) DOMPilot.}
+\label{fig:intro-compare}
+\end{figure}
+
+\section{Problem Statement}\label{sec:intro-problem}
+
+Browser agents that let a large model decide every step are:
+\begin{enumerate}
+  \item \textbf{Slow} --- every step waits for image or long-text processing and for generated text.
+  \item \textbf{Costly} --- a large, usually remote, model is called for every click, on every visit.
+  \item \textbf{Brittle} --- the text reply must be parsed into an action and may be malformed, and the agent may
+        claim success that the page does not show.
+  \item \textbf{Forgetful} --- a task that worked yesterday is planned again from scratch today.
+\end{enumerate}
+We need a fast, cheap and reliable component that turns a step instruction into a browser action on a normal CPU,
+knows when it is unsure, lets the large model think only rarely, and learns the websites it is used on.
+
+\section{Objectives}\label{sec:intro-objectives}
+
+The synopsis of this project set five objectives; during the work three more were added as the results showed where
+the remaining cost was (Chapter~\ref{ch:results}).
+\begin{enumerate}
+  \item Design a compact text representation of a web page's interactive elements.
+  \item Build and train a small model that predicts the operation, the target element and the text to type.
+  \item Return typed decisions with calibrated confidence scores instead of generated text.
+  \item Connect the model to an LLM planner in a planner--executor loop.
+  \item Measure accuracy and speed against an LLM deciding the same steps.
+  \item \emph{(added)} Let the planner write a whole task as a short program once, and call it again only when a
+        step fails.
+  \item \emph{(added)} Make the system learn each website: replay verified programs and remembered element choices.
+  \item \emph{(added)} Make DOMPilot usable by any AI agent as a standard tool (Model Context Protocol).
+\end{enumerate}
+
+\section{Contributions}\label{sec:intro-contrib}
+
+\begin{itemize}
+  \item \textbf{DOMPilot v1}, a 22.7M-parameter cross-encoder trained on Mind2Web that outputs element, operation and
+        value with a calibrated confidence and a defer threshold, evaluated on the official test splits
+        (Chapters~\ref{ch:models} and~\ref{ch:results}).
+  \item \textbf{Laya as the executor}: integration of a 322M-parameter browser-action model with guards that make it
+        safe for step commands, a 8.5$\times$ faster loader, and two fine-tunes on our data, tested against the base
+        model with paired significance tests.
+  \item \textbf{A plan language} in which the LLM writes the whole task once; failed lines are repaired
+        automatically, and guards stop false ``done'' claims and irreversible clicks.
+  \item \textbf{A site memory} that turns verified runs into parameterised programs and remembered element
+        decisions, so repeated and similar goals need almost no LLM calls.
+  \item \textbf{A hard benchmark} of 80 tasks (seven local web applications and 45 public-website tasks) run on a first
+        visit, a repeat and two variants, checked by the final page state, with paired statistics.
+  \item \textbf{An MCP server} through which any AI agent can use DOMPilot as its browser hands, with no second LLM.
+\end{itemize}
+
+\section{Scope}\label{sec:intro-scope}
+
+DOMPilot reads the page as text (the DOM), not as an image; elements with no text at all, such as bare icons, are
+out of its reach. Training was done on free Kaggle GPU time and everything else on a laptop CPU, which bounded the
+model sizes we could train and the number of repeated benchmark runs. The system acts in a fresh browser profile
+that is not signed in to any account, and it does not press irreversible controls (buy, pay, delete, send) unless
+explicitly allowed. These limits are discussed with the results in Chapter~\ref{ch:discussion}.
+
+\section{Organisation of the Report}\label{sec:intro-org}
+
+Chapter~\ref{ch:lit} reviews web agents, element grounding, confidence and deferral, and agent memory.
+Chapter~\ref{ch:design} presents the system design: page reading, the decision model's role, the plan language and
+the site memory. Chapter~\ref{ch:models} covers the data, the models, their training and calibration.
+Chapter~\ref{ch:impl} describes the implementation, including the Chrome extension and the MCP server.
+Chapter~\ref{ch:results} reports the experiments and results, Chapter~\ref{ch:discussion} discusses limitations and
+threats to validity, and Chapter~\ref{ch:conclusion} concludes and outlines future work.
+
+Throughout the project every experiment was recorded in a research notebook with its hypothesis written
+\emph{before} the result; experiments are referred to by their notebook number (for example, Experiment E24).
