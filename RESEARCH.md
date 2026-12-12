@@ -72,6 +72,7 @@ Splits: **val** = 123 of our train tasks held out by hash (same websites as trai
 | H27 | laya-browser (as downloaded): (a) better on goals; (b) not better on step commands; (c) ≥ 3× slower | **(b) ✓ worse: 0.635 vs 0.765 element, p = 0.0015 (115 steps, partial) · (c) ✓ 7.5× · (a) not run yet** → adopted anyway (Prakash's call) | E26, E27 |
 | — | Plan language with Laya (after 2 Laya-specific fixes) | **16/16 verified, 1.6 calls/task, 21 s/task** (MiniLM E24: 16/16, 1.38, ~16 s) | E28 |
 | H28 | Fine-tuned on our data, Laya is not significantly worse than v1 on step commands | **Not supported: 76 vs v1 91/115 (p = 0.004); = base Laya (73, p = 0.58); 2.1x faster; gates 23/25 + 20/21** | E49 |
+| H50 | Full-format, gentler fine-tune is significantly better than base Laya and passes the live gates | **Partly: 79 vs 73/115 (p = 0.15, n.s.); gates 25/25 + 20/21 (base 24/25); same speed; shared miss less confident (0.47 vs 0.95)** | E50 |
 | H33/H37/H40 | Site memory + fixes: repeats need ~0 planner calls, success up | **Supported (localhost, E40 vs baseline): verified 91 -> 124/140 (p = 1e-7), calls 2.41 -> 1.51 (p = 2e-6); repeats 2.10 -> 0.14 calls, 14.7 -> 4.8 s** | E33, E37, E40 |
 | H38-public | Public sites: warm <= 0.5 calls where cold succeeded | **Supported (0.43); cold 28/45 (target 30) on pre-E39 code** | E38 |
 | H44 | Page-reading fixes (E41/E42): public cold >= 33/45, forms cold >= 10/18, warm <= 0.3 calls | **Mostly supported: cold 38/45, forms 14/18; warm 0.55 ✗** | E44 |
@@ -637,6 +638,12 @@ Hypotheses for run 5 (E18):
 ### E50 — Second Laya fine-tune: full input format, gentler training (Prakash: "fine tune", 2026-12-12; hypothesis before the result)
 - **Why:** E49 trained in the short format (no rules text, 300 chars of page text) for 3 epochs at lr 2e-5 - val rose but unseen test steps did not (76 vs base 73, p = 0.58), train loss fell to 0.13 (over-fitting the training websites). Two changes: **full format** (what base Laya reads: rules text, 1,200 chars of page text; median 837 tokens) and **2 epochs at lr 1e-5**. Same data. Kaggle kernel version 4; the current models are not touched (`checkpoints/MODEL_SHA256.txt`, read-only).
 - **H50 (before the tests):** vs base Laya on the same 115 paired Mind2Web test steps: element right **>= base (73) and significantly better (McNemar p < 0.05)**; live gates **>= 24/25 + 20/21** with **no confident wrong action**. Speed is expected to equal base (~1.2 s, same input length). Adopt as the default only if both hold.
+- **Training (Kaggle v4):** 2 x ~31 min epochs; val step element+op 0.849 -> **0.961** (epoch 1, saved), paraphrase 0.714 -> 0.861, goal 0.239 -> 0.267; epoch 2 not better (0.956).
+- **Result (a), Mind2Web paired (115 steps):** element right **v4 79 vs base 73** (only v4 9, only base 3, McNemar p = 0.15) vs E49's short-format tune 76 (p = 0.45) vs MiniLM v1 91 (p = 0.02). Better point estimate, **not significant ✗**.
+- **Result (b), live gates (same day, base re-run alongside in `runs/e50_base_rerun`):** **v4 25/25 + 20/21** vs base 24/25 + 20/21 ✓. The one miss is shared: "enter prakash@example.com as the email" -> 'Full Name'; **base acts at confidence 0.95, v4 at 0.47** (under v4's proposed tau 0.471 it would hand back). Base's extra miss ("add extra cheese", deferred) v4 gets right.
+- **Result (c), speed:** median model time **1,805 ms (v4) vs 1,801 ms (base, same day)** - equal, as expected (the E43 figure of 1,204 ms was a quieter machine).
+- **Conclusion:** H50 **partly supported**: v4 is better or equal on every measure and never worse (Mind2Web +6 steps, gates +1, its error less confident), but the Mind2Web gain is not significant with 115 steps, so the pre-set rule does not adopt it. v4's scores are on a different scale (temperature from the tune; proposed gates tau 0.471, act_logit 4.36) - adopting it needs its own `laya_gates.json`, not base's (tau 0.15).
+- **Decision:** base stays the default for now; v4 kept in `checkpoints/laya_ft_v4`. The deciding test is end-to-end (E51, if Prakash wants it): the 16 tasks + localhost suite with v4, paired with E48.
 
 ---
 
