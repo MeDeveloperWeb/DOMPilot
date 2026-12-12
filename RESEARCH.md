@@ -645,6 +645,10 @@ Hypotheses for run 5 (E18):
 - **Conclusion:** H50 **partly supported**: v4 is better or equal on every measure and never worse (Mind2Web +6 steps, gates +1, its error less confident), but the Mind2Web gain is not significant with 115 steps, so the pre-set rule does not adopt it. v4's scores are on a different scale (temperature from the tune; proposed gates tau 0.471, act_logit 4.36) - adopting it needs its own `laya_gates.json`, not base's (tau 0.15).
 - **Decision:** base stays the default for now; v4 kept in `checkpoints/laya_ft_v4`. The deciding test is end-to-end (E51, if Prakash wants it): the 16 tasks + localhost suite with v4, paired with E48.
 
+### E51 — v5: continue from v4 on every training step in all three forms (Prakash: "custom tune", 2026-12-12; hypothesis before the result)
+- **Why:** v3/v4 saw each Mind2Web train step once, as ONE of goal / step command / paraphrase (2,151 step commands of 6,240 rows). DOMPilot sends step commands at runtime, and v4's gains were in reading commands (E50 error analysis: fields named by their current value, filter/sort buttons). v5 = every train step as goal **and** step command **and** paraphrase (~3x rows; `data_prep.py --all --all-kinds --out data/v5`, `laya_data.py --dir data/v5`), started from v4 (private Kaggle dataset `dompilot-laya-v4`, sha256 6fdb5de5...), full format, 1 epoch, lr 1e-5. Same val set definition; Mind2Web test splits untouched.
+- **H51 (before the tests):** vs base Laya on the 115 paired test steps, v5 element right **>= 80 and significantly better (McNemar p < 0.05)**; live gates **>= 25/25 + 20/21** with no confident wrong action; same speed. Then the winner of v4/v5 goes to the end-to-end check (E52: 16 tasks + localhost suite paired with E48); it becomes the default only if not worse there (Prakash's OK, 2026-12-12; freeze 2026-12-15).
+
 ---
 
 ## 6. Threats to validity (things that could make our numbers wrong)

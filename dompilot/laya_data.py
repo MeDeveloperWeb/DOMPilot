@@ -31,9 +31,11 @@ def page_text(html: str) -> str:
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    # E51: --dir DIR reads DIR/train.jsonl, DIR/val.jsonl and writes DIR/laya_*.jsonl (default: data/)
+    folder = Path(sys.argv[sys.argv.index("--dir") + 1]) if "--dir" in sys.argv else ROOT / "data"
     sets = {}
     for split in ("train", "val"):
-        sets[split] = [json.loads(l) for l in open(ROOT / "data" / f"{split}.jsonl", encoding="utf-8")]
+        sets[split] = [json.loads(l) for l in open(folder / f"{split}.jsonl", encoding="utf-8")]
     need = {(r["task_id"], r["step"]) for rows in sets.values() for r in rows}
     raw = {}
     for n in range(NUM_TRAIN_FILES):
@@ -58,7 +60,7 @@ def main():
                         "goal": r["instruction"].split("\nPrevious:")[0].strip(), "history": x["history"],
                         "items": items, "target": r["target"], "op": r["op"],
                         "url": f"https://{x['website']}.com/", "title": x["website"], "text": x["text"]})
-        with open(ROOT / "data" / f"laya_{split}.jsonl", "w", encoding="utf-8") as f:
+        with open(folder / f"laya_{split}.jsonl", "w", encoding="utf-8") as f:
             for o in out:
                 f.write(json.dumps(o, ensure_ascii=False) + "\n")
         print(f"{split}: {len(out)} rows (missing raw step: {missing})")

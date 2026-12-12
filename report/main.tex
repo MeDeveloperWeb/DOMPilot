@@ -1,0 +1,104 @@
+% DOMPilot - final minor project report (build: cd report && tectonic main.tex)
+\documentclass[12pt,a4paper,oneside]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext}
+\usepackage{newtxmath}
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage[labelfont=bf,font=small,skip=8pt]{caption}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc,decorations.pathreplacing}
+\usepackage[hidelinks]{hyperref}
+
+\setstretch{1.3}
+\setlist{itemsep=2pt, topsep=4pt}
+
+% ---------- headings: chapter 16pt, section 14pt, subsection 12pt, body 12pt (synopsis scale) ----------
+\titleformat{\chapter}[display]{\fontsize{16}{20}\selectfont\bfseries}{\chaptertitlename\ \thechapter}{6pt}{\fontsize{18}{22}\selectfont}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+\titleformat{\section}{\fontsize{14}{17}\selectfont\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\fontsize{12}{15}\selectfont\bfseries}{\thesubsection}{0.8em}{}
+\titlespacing*{\section}{0pt}{16pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+% ---------- diagram colours (same as the synopsis) ----------
+\definecolor{cPlan}{HTML}{DCE8F7}   \definecolor{dPlan}{HTML}{3E6FB0}
+\definecolor{cModel}{HTML}{DFF1E3}  \definecolor{dModel}{HTML}{3C8D55}
+\definecolor{cExec}{HTML}{FCEBD7}   \definecolor{dExec}{HTML}{C27C2C}
+\definecolor{cData}{HTML}{EFE4F5}   \definecolor{dData}{HTML}{8156A3}
+\definecolor{cSlow}{HTML}{F8D7D7}   \definecolor{dSlow}{HTML}{B94A4A}
+\definecolor{cGrey}{HTML}{F4F4F4}   \definecolor{dGrey}{HTML}{8A8A8A}
+\newcommand{\sub}[1]{\\[-1pt]{\footnotesize\color{black!60}#1}}
+\tikzset{
+  box/.style={draw, rounded corners=3pt, line width=0.7pt, align=center,
+              minimum height=0.95cm, inner sep=4pt, font=\small},
+  tall/.style={minimum height=1.35cm},
+  plan/.style={box, fill=cPlan, draw=dPlan},
+  model/.style={box, fill=cModel, draw=dModel},
+  exec/.style={box, fill=cExec, draw=dExec},
+  data/.style={box, fill=cData, draw=dData},
+  slow/.style={box, fill=cSlow, draw=dSlow},
+  grey/.style={box, fill=cGrey, draw=dGrey},
+  code/.style={box, align=left, font=\footnotesize\ttfamily\frenchspacing, inner sep=6pt},
+  arr/.style={-{Stealth[length=2.4mm,width=1.8mm]}, line width=0.8pt, draw=black!75},
+  lbl/.style={font=\footnotesize\itshape, text=black!65, align=center},
+  ttl/.style={font=\small, anchor=south west, inner sep=0pt},
+  brc/.style={decorate, decoration={brace, mirror, amplitude=5pt}, line width=0.6pt, draw=black!50},
+}
+
+% ---------- code listings (plan language, logs) ----------
+\lstset{basicstyle=\footnotesize\ttfamily, columns=fullflexible, keepspaces=true, breaklines=true,
+        frame=single, rulecolor=\color{black!30}, framesep=4pt, xleftmargin=6pt, xrightmargin=6pt,
+        aboveskip=8pt, belowskip=8pt}
+
+% numbers used in several chapters - one place, from RESEARCH.md
+\newcommand{\pvalue}[1]{$p = #1$}
+
+\begin{document}
+
+% ---------------- front matter (roman page numbers) ----------------
+\pagenumbering{roman}
+\input{front/title}
+\input{front/certificate}
+\input{front/declaration}
+\input{front/acknowledgement}
+\input{front/abstract}
+{\setstretch{1.15}
+\tableofcontents
+\listoffigures
+\listoftables
+}
+\input{front/abbreviations}
+
+% ---------------- chapters (arabic page numbers) ----------------
+\cleardoublepage
+\pagenumbering{arabic}
+\input{chapters/ch1_introduction}
+\input{chapters/ch2_literature}
+\input{chapters/ch3_design}
+\input{chapters/ch4_models}
+\input{chapters/ch5_implementation}
+\input{chapters/ch6_results}
+\input{chapters/ch7_discussion}
+\input{chapters/ch8_conclusion}
+
+% ---------------- back matter ----------------
+\input{back/references}
+\appendix
+\input{back/appendix}
+
+\end{document}

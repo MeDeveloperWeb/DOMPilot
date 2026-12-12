@@ -16,3 +16,5 @@ videos/**/*.onnx
 videos/**/*.mp4
 *.safetensors
 videos/**/review/
+kaggle_laya/v4_weights/
+kaggle_laya/dataset/data_v5/

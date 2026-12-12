@@ -456,13 +456,15 @@ def code_version() -> str:
     return hashlib.md5(Path(__file__).read_bytes()).hexdigest()[:8]
 
 
-def convert_all() -> None:
+def convert_all(all_kinds: bool = False, out_dir: Path = OUT_DIR) -> None:
     """All 11 train files -> data/train.jsonl + data/val.jsonl (split by task).
 
     Each file's result is saved to data/parts/<code version>/ as soon as it is done,
     so a stopped run continues where it stopped, and only one task is in memory.
     """
-    parts = OUT_DIR / "parts" / code_version()
+    # E51 (v5 Laya data): all_kinds = every train step as goal AND step command AND paraphrase (3x data),
+    # written to its own folder so the run-6 / v4 files stay as they are
+    parts = OUT_DIR / "parts" / (code_version() + ("-allkinds" if all_kinds else ""))
     parts.mkdir(parents=True, exist_ok=True)
     for n in range(NUM_TRAIN_FILES):
         filename = f"data/train/train_{n}.json"
@@ -477,7 +479,7 @@ def convert_all() -> None:
         def kinds_for(task_id):
             # train: one kind per step (goal / step / para, 1/3 each); val: every kind. A step
             # without a paraphrase falls back to a step command (build_example's else branch).
-            return KINDS if is_val(task_id) else (mix.choice(KINDS),)
+            return KINDS if is_val(task_id) or all_kinds else (mix.choice(KINDS),)
         examples, stats = convert_file(iter_tasks(filename), kinds_for)
         save_jsonl([e for e in examples if not is_val(e["task_id"])], parts / f"{n}.train.jsonl")
         save_jsonl([e for e in examples if is_val(e["task_id"])], parts / f"{n}.val.jsonl")
@@ -491,20 +493,23 @@ def convert_all() -> None:
         for split, rows in (("train", train), ("val", val)):
             with open(parts / f"{n}.{split}.jsonl", encoding="utf-8") as f:
                 rows += [json.loads(line) for line in f]
-    save_jsonl(train, OUT_DIR / "train.jsonl")
-    save_jsonl(val, OUT_DIR / "val.jsonl")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    save_jsonl(train, out_dir / "train.jsonl")
+    save_jsonl(val, out_dir / "val.jsonl")
     print("=" * 70)
     print_stats(stats, train + val)
     print(f"train: {len(train)} examples, {len({e['task_id'] for e in train})} tasks")
     print(f"val:   {len(val)} examples, {len({e['task_id'] for e in val})} tasks")
-    print("saved:", OUT_DIR / "train.jsonl", "and", OUT_DIR / "val.jsonl")
+    print("saved:", out_dir / "train.jsonl", "and", out_dir / "val.jsonl")
 
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")         # Windows console defaults to cp1252
     arg = sys.argv[1] if len(sys.argv) > 1 else "data/train/train_10.json"
     if arg == "--all":
-        convert_all()
+        # --all [--all-kinds] [--out DIR]
+        out = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else OUT_DIR
+        convert_all("--all-kinds" in sys.argv, out)
         return
 
     tasks = load_tasks(arg)
