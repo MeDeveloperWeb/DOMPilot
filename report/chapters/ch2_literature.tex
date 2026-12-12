@@ -1,56 +1,48 @@
 \chapter{Literature Review}\label{ch:lit}
 
-This chapter reviews the work DOMPilot builds on: web agents and benchmarks, element grounding as ranking,
-planner--executor splits, confidence and deferral, agent memory, and tool protocols. Section~\ref{sec:lit-compare}
-compares representative systems with DOMPilot, and Section~\ref{sec:lit-gap} states the research gap. Quoted numbers
-are those reported in each paper; where we relate a paper to our own work, the experiment number is given.
+This chapter reviews the work DOMPilot builds on, compares representative systems with it
+(Section~\ref{sec:lit-compare}) and states the research gap (Section~\ref{sec:lit-gap}). Quoted numbers are those
+reported in each paper.
 
 % =====================================================================
 \section{Web Agents and Benchmarks}\label{sec:lit-agents}
 
-A \emph{web agent} is a program that receives a goal in natural language (for example, ``find a one-way flight from
-Delhi to Mumbai'') and carries it out on a real website by clicking, typing and selecting. The central sub-problem is
-\emph{grounding}: finding the one element on the page (a button, a text box, a link) that the next action should
-use.
+A \emph{web agent} receives a goal in natural language and carries it out on a real website by clicking, typing and
+selecting. The central sub-problem is \emph{grounding}: finding the element the next action should use.
 
 \subsection{Benchmarks}
 
-\textbf{Mind2Web} \cite{mind2web} is the dataset DOMPilot trains on. It contains 2\,350 open-ended tasks on 137 real
-websites across 31 domains; pages average 1\,135 elements and tasks 7.3 actions. Every action is an element plus an
-operation (CLICK, TYPE or SELECT) and, for TYPE and SELECT, a value. The test data is split three ways:
-\emph{Cross-Task} (252 tasks, a random 20\% of tasks), \emph{Cross-Website} (177 tasks on held-out websites) and
-\emph{Cross-Domain} (912 tasks from two domains never seen in training); 1\,009 tasks remain for training. Every
-step is scored offline against a saved page, with the correct earlier actions supplied, by element accuracy,
-operation F1, step success (element and operation both right) and task success (every step right). Because only one
-recorded path counts, a valid alternative path is scored as a failure.
+\textbf{Mind2Web} \cite{mind2web} is the dataset DOMPilot trains on: 2\,350 tasks on 137 real websites across 31
+domains; pages average 1\,135 elements and tasks 7.3 actions. Every action is an element plus an operation (CLICK,
+TYPE or SELECT) and, for TYPE and SELECT, a value. The test data is split into \emph{Cross-Task} (252 tasks),
+\emph{Cross-Website} (177 tasks on held-out websites) and \emph{Cross-Domain} (912 tasks from domains never seen in
+training); 1\,009 tasks remain for training. Each step is scored offline against a saved page, with the correct
+earlier actions supplied, by element accuracy, operation F1, step success (element and operation both right) and task
+success (every step right). Only the recorded path counts, so a valid alternative path is scored as a failure.
 
-\textbf{WebArena} \cite{webarena} instead provides a realistic environment of working websites, in which an agent
-runs whole tasks end to end. Later systems discussed in this chapter, AgentOccam
-\cite{agentoccam} and Plan-and-Act \cite{planandact}, report their results on WebArena or on its smaller subset
-WebArena-Lite.
+\textbf{WebArena} \cite{webarena} instead provides working websites on which an agent runs whole tasks end to end;
+AgentOccam \cite{agentoccam} and Plan-and-Act \cite{planandact} report results on it or its subset WebArena-Lite.
 
-\textbf{WebLINX} \cite{weblinx} collects 2\,337 demonstrations on 155 websites in which a user and an agent talk in
-several turns. It matters to us for one result: its Dense Markup Ranker, a fine-tuned MiniLM \emph{bi-encoder}, kept
-the target in its top 10 for 74.27\% of turns against 76.86\% for MindAct's much larger DeBERTa ranker, while taking
-186\,ms instead of 916\,ms per turn, about 5$\times$ faster (the paper does not say whether a CPU or a GPU ran the
-ranker, so the ratio is the finding). It is the only ranker latency comparison we found; no Mind2Web paper reports
-latency.
+\textbf{WebLINX} \cite{weblinx}, a dataset of multi-turn user--agent dialogues, matters to us for one result: its
+Dense Markup Ranker, a fine-tuned MiniLM \emph{bi-encoder}, kept the target in its top 10 for 74.27\% of turns
+against 76.86\% for MindAct's much larger DeBERTa ranker, in 186\,ms instead of 916\,ms per turn, about 5$\times$
+faster (the paper does not say whether a CPU or a GPU ran the ranker). It is the only ranker latency comparison we
+found; no Mind2Web paper reports latency.
 
 \subsection{MindAct: a ranker followed by a generator}
 
-The baseline system of the Mind2Web paper, \textbf{MindAct}, works in two stages \cite{mind2web}. First, a
-\emph{ranker} built on DeBERTa-v3-base \cite{deberta} (86M parameters) scores every element against the task and the
-last three actions and keeps the top 50. Second, a Flan-T5 \emph{generator} reads those candidates in groups of five
-plus a ``None of the above'' option and writes the chosen element, operation and value; the rounds repeat until one
-element survives. The ranker keeps a correct element in its top 50 for 88.9 / 85.3 / 85.7\% of steps on the three
-test splits.
+The Mind2Web baseline, \textbf{MindAct} \cite{mind2web}, works in two stages. A \emph{ranker} built on
+DeBERTa-v3-base \cite{deberta} (86M parameters) scores every element against the task and the last three actions and
+keeps the top 50; a Flan-T5 \emph{generator} then reads them in groups of five plus a ``None of the above'' option
+and writes the element, operation and value, repeating until one element survives. The ranker's top 50 holds a
+correct element for 88.9 / 85.3 / 85.7\% of steps on the three test splits.
 
-The paper also used the ranker alone as the final decision-maker, taking its top-ranked element. This
-``classification'' row reached only 26.8 / 21.6 / 24.5\% element accuracy and predicts no operation. Table~\ref{tab:lit-m2w}
-collects this row and later text-based results on the same splits. Three patterns stand out. A generator that
-compares candidates side by side beats a lone ranker by a wide margin (26.8 against 43.6 Cross-Task element accuracy
-for the same ranker). Fine-tuning beats prompting: zero-shot Flan-T5-XL reaches only 10.8 / 7.8 / 11.7 step success
-against 52.0 / 38.9 / 39.6 after fine-tuning. Finally, whole-task success stays at or below about 10\% for every offline system, because one wrong step fails the task.
+Used alone, taking its top-ranked element, the ranker reached only 26.8 / 21.6 / 24.5\% element accuracy and predicts
+no operation. Table~\ref{tab:lit-m2w} collects this ``classification'' row and later text-based results. Three
+patterns stand out: a generator comparing candidates side by side beats a lone ranker by a wide margin (26.8 against
+43.6 Cross-Task element accuracy for the same ranker); fine-tuning beats prompting (zero-shot Flan-T5-XL reaches only
+10.8 / 7.8 / 11.7 step success against 52.0 / 38.9 / 39.6 fine-tuned); and task success stays at or below about 10\%
+for every offline system, because one wrong step fails the task.
 
 \begin{table}[htbp]
 \centering
@@ -73,195 +65,179 @@ HTML-T5-XL \cite{htmlt5}                   & --           & 60.6 / 57.8 & 47.6 /
 \end{tabular}
 \end{table}
 
-For DOMPilot the classification row is the most important number in this literature: it is the only published
-result for a lone cross-encoder choosing the element on the official splits, and DOMPilot v1 is the same kind of
-model at about a quarter of the size. Chapter~6 compares the two on the same candidates (Experiment E6).
+For DOMPilot the classification row is the most important number in this literature: the only published result for
+a lone cross-encoder choosing the element on the official splits, and DOMPilot v1 is the same kind of model at about
+a quarter of the size. Chapter~6 compares the two on the same candidates (Experiment E6).
 
 \subsection{Screenshot agents and visual grounding}
 
-Many recent agents read a screenshot instead of the page's HTML. \textbf{SeeAct} \cite{seeact} showed both the
-promise and the weakness of this design. When GPT-4V was handed the correct element (``oracle grounding''), it
-reached 61.9 / 65.0 / 62.1 step success on the Mind2Web splits; with its best real grounding strategy, a
-MindAct-style multiple choice, it reached only 39.1 / 32.7 / 42.0. SeeAct also found success on live websites well
-above the offline estimate. Its lesson for us is that grounding limits even a capable model, so a dedicated grounder
-is worth building.
+Many recent agents read a screenshot instead of HTML. Given the correct element (``oracle grounding''),
+\textbf{SeeAct} \cite{seeact} with GPT-4V reached 61.9 / 65.0 / 62.1 step success on the Mind2Web splits; with its
+best real grounding strategy, a MindAct-style multiple choice, only 39.1 / 32.7 / 42.0. Grounding limits even a
+capable model, so a dedicated grounder is worth building.
 
-\textbf{UGround} \cite{uground} builds such a grounder for pixels. In its SeeAct-V setup a large planner describes
-the target element and a separate grounding model finds it on the screenshot. On the multimodal version of Mind2Web,
-GPT-4 with UGround reached 44.8 average element accuracy against 42.3 for GPT-4 choosing from HTML text, and a 2B
-grounder came within about a point of a 7B one (48.0 against 49.1). SeeAct-V is DOMPilot's architecture on pixels
-instead of DOM text. \textbf{Dual-VCR} \cite{dualview} keeps MindAct's ranker but
-appends the text of each candidate's five nearest neighbouring elements; top-1 recall rose from 25.4 to 37.3, and
-neighbours taken from the DOM captured most of the gain of visual ones.
+\textbf{UGround} \cite{uground} builds such a grounder for pixels: in its SeeAct-V setup a large planner describes
+the target and a separate grounding model finds it on the screenshot, which is DOMPilot's architecture on pixels
+instead of DOM text. On multimodal Mind2Web, GPT-4 with UGround reached 44.8 average element accuracy against 42.3
+for GPT-4 choosing from HTML text, and a 2B grounder came within about a point of a 7B one (48.0 against 49.1).
+\textbf{Dual-VCR} \cite{dualview} appends to each MindAct candidate the text of its five nearest neighbours; top-1
+recall rose from 25.4 to 37.3, and DOM neighbours captured most of the gain of visual ones.
 
 \subsection{Models that read HTML}
 
-A second line of work trains language models on HTML directly. \textbf{MarkupLM} \cite{markuplm} adds XPath
-embeddings and pre-trains on 24M web pages, beating text-only RoBERTa by about 16 exact-match points on web question
-answering; structure helps, but needs custom embeddings and a large pre-training run.
-\textbf{Understanding HTML with LLMs} \cite{gur2023html} fine-tuned models of many sizes on raw HTML. On classifying
-the role of an element, a 24.6M MobileBERT (DOMPilot v1's size class) scored 78.1\%, BERT models of 38.7M--67M scored
-84.4--85.2\%, and T5 models of 0.8B--3B reached 87.0--87.7\%: size helps, but with quickly falling returns.
-\textbf{WebGUM} \cite{webgum} combines Flan-T5 with an image encoder; on MiniWoB++ its HTML-plus-image model beat
-HTML only (94.2 against 88.7\%), but blank white images still gave 90.9\%, so much of the ``visual'' gain was not
-visual. \textbf{HTML-T5} \cite{htmlt5} holds the strongest text-only result in Table~\ref{tab:lit-m2w}.
+\textbf{MarkupLM} \cite{markuplm} adds XPath embeddings and pre-trains on 24M web pages, beating text-only RoBERTa
+by about 16 exact-match points on web question answering, at the cost of custom embeddings and a large pre-training
+run. \textbf{Understanding HTML with LLMs} \cite{gur2023html} fine-tuned models of many sizes on raw HTML: on
+classifying an element's role, a 24.6M MobileBERT (DOMPilot v1's size class) scored 78.1\%, BERT models of
+38.7M--67M 84.4--85.2\%, and T5 models of 0.8B--3B 87.0--87.7\%; size helps, with quickly falling returns.
+\textbf{WebGUM} \cite{webgum} combines Flan-T5 with an image encoder; on MiniWoB++ HTML-plus-image beat HTML only
+(94.2 against 88.7\%), but blank white images still gave 90.9\%, so much of the ``visual'' gain was not visual.
+\textbf{HTML-T5} \cite{htmlt5} holds the strongest text-only result in Table~\ref{tab:lit-m2w}.
 
-Simple baselines remain strong. \textbf{AgentOccam} \cite{agentoccam} kept the LLM agent plain and improved only what
-it observes: merging descriptive static text into the interactive elements it labels was worth +4.7 points of task
-success for GPT-4-Turbo on a WebArena subset. Together, these papers support a text-only, CPU-first design: a flat
-list of elements with their visible text carries most of the signal, and the largest gains come from what the model
-sees rather than from its architecture.
+\textbf{AgentOccam} \cite{agentoccam} kept the LLM agent plain and improved only what it observes: merging
+descriptive static text into the labelled interactive elements was worth +4.7 points of task success for
+GPT-4-Turbo on a WebArena subset. Together, these papers support a text-only, CPU-first design: a flat list of
+elements with their visible text carries most of the signal, and the largest gains come from what the model sees
+rather than from its architecture.
 
 % =====================================================================
 \section{Element Grounding as Ranking}\label{sec:lit-ranking}
 
-Choosing one element from a page can be treated like ranking passages for a search query: the instruction is the
-query and each element is a passage. Two model designs exist. A \emph{bi-encoder} turns the query and every passage
-into separate vectors and compares them, so passage vectors can be computed once and reused. A
-\emph{cross-encoder} reads the query and one passage together as a single input and outputs one relevance score; it
-is more accurate but must run once per passage. Sentence-BERT \cite{sbert} measured the trade-off: finding the most
-similar pair among 10\,000 sentences takes about 65 hours with a BERT \cite{bert} cross-encoder and about 5 seconds
-with a bi-encoder, yet the cross-encoder is still about 3 points better on the STS benchmark and 6--7 points better on
-topics not seen in training. \textbf{monoBERT} \cite{monobert} was the first BERT cross-encoder for passage
-re-ranking, the use DOMPilot adapts to page elements.
+Choosing one element from a page resembles ranking passages for a search query: the instruction is the query and
+each element a passage. A \emph{bi-encoder} encodes the query and every passage separately, so passage vectors can be
+computed once and reused. A \emph{cross-encoder} reads the query and one passage together and outputs one relevance
+score; it is more accurate but must run once per passage. Sentence-BERT \cite{sbert} measured the trade-off: finding
+the most similar pair among 10\,000 sentences takes about 65 hours with a BERT \cite{bert} cross-encoder and about 5
+seconds with a bi-encoder, yet the cross-encoder is still about 3 points better on the STS benchmark and 6--7 points
+better on unseen topics. \textbf{monoBERT} \cite{monobert} was the first BERT cross-encoder for passage re-ranking,
+the use DOMPilot adapts to page elements.
 
-DOMPilot's first model is a cross-encoder that starts from a public MiniLM cross-encoder trained on the MS~MARCO
-passage-ranking data. \textbf{MiniLM} \cite{minilm} compresses BERT by distilling its self-attention into a smaller
-student; DOMPilot uses a 6-layer version. DOMPilot v1 (MiniLM, 22.7M parameters) uses three heads: the element head (the cross-encoder's own scorer), one for the operation and one that
-copies the value as a start/end span from the instruction, in the style of BERT's question-answering head
-\cite{bert}. MindAct's DeBERTa \cite{deberta} ranker is the same kind of model
-about 3.8$\times$ larger, trained pointwise (each element judged alone, with five random negatives); DOMPilot v1 is
-trained listwise (the right element and 40 others share one softmax, so they compete).
+DOMPilot v1 (22.7M parameters) starts from a public 6-layer MiniLM cross-encoder trained on MS~MARCO passage
+ranking; \textbf{MiniLM} \cite{minilm} compresses BERT by distilling its self-attention into a smaller student.
+MindAct's ranker is the same kind of model about 3.8$\times$ larger, trained pointwise (each element judged alone,
+with five random negatives); DOMPilot v1 is trained listwise (the right element and 40 others share one softmax).
 
-Newer encoders were also considered. \textbf{ModernBERT} \cite{modernbert} modernises the BERT design for long
-inputs, but its 149M base model is no faster than BERT-base on short inputs (148.1 against 180.4 thousand tokens per
-second on a GPU), so it is not a speed gain at DOMPilot's input length. \textbf{mmBERT} \cite{mmbert} is a
-multilingual encoder of the same modern design. \textbf{Laya} \cite{laya}, the model the final system uses as its
-executor, is a browser-action model built on mmBERT-base (322M parameters). Of those parameters, 196.6M are the
-token-embedding table, which is only looked up, never multiplied, so per decision Laya computes like a model of about
-125M parameters.
+\textbf{ModernBERT} \cite{modernbert} modernises the BERT design for long inputs, but its 149M base model is no
+faster than BERT-base on short inputs (148.1 against 180.4 thousand tokens per second on a GPU), so it is not a speed
+gain at DOMPilot's input length. \textbf{Laya} \cite{laya} (322M parameters), the final system's executor, is a
+browser-action model built on \textbf{mmBERT}-base \cite{mmbert}, a multilingual encoder of the same modern design.
+Of its parameters, 196.6M are the token-embedding table, which is only looked up, so per decision Laya computes like
+a model of about 125M parameters.
 
-The oldest close relative of DOMPilot's step-command mode is \textbf{Pasupat et al.} \cite{pasupat2018}. Crowd workers
-wrote 51\,663 short commands, each pointing at one element on one of 1\,835 archived home pages (about 1\,051
-elements each). Their best model scored every element with a softmax over the whole page, the same listwise idea
-DOMPilot uses, and reached 56.05\% accuracy against 36.55\% for keyword retrieval. The task had no history and no
-operation, which DOMPilot adds.
+The oldest close relative of DOMPilot's step-command mode is \textbf{Pasupat et al.} \cite{pasupat2018}: 51\,663
+crowd-written commands, each pointing at one element on one of 1\,835 archived home pages. Their best model scored
+every element with a softmax over the whole page, the listwise idea DOMPilot uses, and reached 56.05\% accuracy
+against 36.55\% for keyword retrieval. The task had no history and no operation.
 
 % =====================================================================
 \section{Planner and Executor: Thinking Fast and Slow}\label{sec:lit-split}
 
-Kahneman \cite{kahneman} describes two modes of human thinking: \emph{System~1}, fast and automatic, and
-\emph{System~2}, slow and deliberate. Most browser actions, such as pressing a named button or typing into a named
-field, are System~1 work, while deciding what to do next is System~2 work. The design that follows is to let a
-large model plan rarely and a small model act often. The project was inspired by TypeSafe AI's Jev \cite{jev}, a proprietary
-System-1 model that returns typed decisions instead of text; it is closed, and we do not use it.
+Kahneman \cite{kahneman} distinguishes fast, automatic \emph{System~1} thinking from slow, deliberate
+\emph{System~2}. Pressing a named button is System~1 work; deciding what to do next is System~2. Hence: let a large
+model plan rarely and a small model act often. The project was inspired by TypeSafe
+AI's Jev \cite{jev}, a proprietary System-1 model that returns typed decisions instead of text; it is closed, and we
+do not use it.
 
-Several papers test such a split. In \textbf{WebAgent} \cite{htmlt5} the roles are reversed: the small HTML-T5 model
-plans and a 540B model writes the code. Adding the planner raised real-estate task success from 10\% to 50\%, and
-about 70\% of the remaining failures there were planning errors. In UGround's SeeAct-V \cite{uground}, too, planning
-errors caused most failures. \textbf{Plan-and-Act} \cite{planandact} gives the warning. On WebArena-Lite, a
-fine-tuned executor alone succeeded 36.36\% of the time, but placing an off-the-shelf planner in front of it
-\emph{dropped} success to 17.16\%. Success recovered to 48.48\% only with a planner trained on plans written for that
-executor, plus replanning after every step, and reached 57.58\% with synthetic data and chain-of-thought. The lesson
-is that a planner helps only when it speaks the executor's language.
+In \textbf{WebAgent} \cite{htmlt5} the roles are reversed: the small HTML-T5 plans and a 540B model writes the code.
+Adding the planner raised real-estate task success from 10\% to 50\%, and about 70\% of the remaining failures there
+were planning errors, as were most failures in UGround's SeeAct-V \cite{uground}. \textbf{Plan-and-Act}
+\cite{planandact} gives the warning: on WebArena-Lite a fine-tuned executor alone succeeded 36.36\% of the time, but
+an off-the-shelf planner in front of it \emph{dropped} success to 17.16\%; success recovered to 48.48\% only with a
+planner trained on plans written for that executor, plus replanning after every step. A planner helps only when it speaks the executor's language.
 
-DOMPilot met this problem on a small scale: run~1, trained only on task goals, answered ``click sign in'' by typing
-into the username field, and training on step commands fixed it (Experiment E2). Our design also differs from the
-papers above in how often the planner is called. Plan-and-Act replans after every step and SeeAct-V calls the planner
-for every element; DOMPilot's plan language lets the planner write the whole task once and calls it again only
-when a line fails.
+DOMPilot met this on a small scale: run~1, trained only on task goals, answered ``click sign in'' by typing into the
+username field, and training on step commands fixed it (Experiment E2). Where Plan-and-Act replans after every step
+and SeeAct-V calls the planner for every element, DOMPilot's planner writes the whole task once and is called again
+only when a line fails.
 
 % =====================================================================
 \section{Confidence, Calibration and Deferral}\label{sec:lit-confidence}
 
 A small executor will make mistakes; what matters is whether it knows when. A model is \emph{calibrated} when its
 confidence matches how often it is right: of all steps where it says 0.9, about 90\% should be correct.
-\emph{Expected calibration error} (ECE) measures the mismatch by grouping predictions into confidence bins and
-averaging the gap between each bin's accuracy and mean confidence. Guo et al. \cite{guo2017} showed that modern deep
-networks are overconfident and that \emph{temperature scaling}, dividing all logits by one number fitted on held-out
-data, is the best simple fix (for a CIFAR-100 ResNet-110, ECE fell from 16.53\% to 1.26\%). \emph{Platt scaling}
-\cite{platt} fits a two-parameter logistic function of the score on held-out data. Desai and Durrett
-\cite{desai2020} found that fine-tuned BERT and RoBERTa, DOMPilot's model family, are well calibrated in-domain (ECE 1.8--2.7\%, falling to 0.8--1.1\% after temperature
-scaling) but not out of domain (3.6--12.6\%), where a temperature fitted in-domain barely helps. For a web agent,
-an unseen website is the out-of-domain case, so calibration must be checked on websites the model never saw.
+\emph{Expected calibration error} (ECE) bins predictions by confidence and averages the gap between each bin's
+accuracy and mean confidence. Guo et al. \cite{guo2017} showed that modern deep networks are overconfident and that
+\emph{temperature scaling}, dividing all logits by one number fitted on held-out data, is the best simple fix.
+\emph{Platt scaling} \cite{platt} fits a two-parameter
+logistic function of the score on held-out data. Desai and Durrett \cite{desai2020} found fine-tuned BERT and
+RoBERTa, DOMPilot's model family, well calibrated in-domain (ECE 1.8--2.7\%, 0.8--1.1\% after temperature scaling)
+but not out of domain (3.6--12.6\%), where a temperature fitted in-domain barely helps. For a web agent an unseen
+website is out of domain, so calibration must be checked on websites the model never saw.
 
-Calibration makes a confidence number meaningful; \emph{selective prediction} decides when to act on it.
-Geifman and El-Yaniv \cite{geifman2017} sort predictions by confidence and act only on the most confident fraction,
-the \emph{coverage}; the error rate on those is the \emph{selective risk}. Their method picks the threshold with a
-statistical upper bound on risk rather than the raw estimate. \textbf{KnowNo} \cite{knowno} applies the idea to an
-LLM planner for robots: it builds a set of plausible options by conformal prediction and asks a human only when the
-set holds more than one, needing 10--24\% less help at a guaranteed success level. \textbf{SafeGround} \cite{safeground}, a 2026 preprint, is the closest published analogue of our
-design. It estimates a GUI grounding model's uncertainty, sets a threshold with a statistical guarantee, and passes
-uncertain clicks to Gemini; the cascade scored 58.66\% on ScreenSpot-Pro, 5.38 points better than Gemini alone. Like
-the other deferral work we found, it is screenshot-based. DOMPilot applies this chain to a DOM-text executor: a
-two-parameter Platt fit of the joint confidence, a threshold from a Wilson \cite{wilson} upper bound on error, and a
-hand-back to the planner below it (Experiment E5).
+\emph{Selective prediction} decides when to act on a confidence. Geifman and El-Yaniv \cite{geifman2017} act only on
+the most confident fraction of predictions, the \emph{coverage}, whose error rate is the \emph{selective risk}, and
+pick the threshold with a statistical upper bound on risk rather than the raw estimate. \textbf{KnowNo}
+\cite{knowno} lets an LLM robot planner ask a human only when its conformal set of plausible options holds more than
+one, needing 10--24\% less help at a guaranteed success level.
+\textbf{SafeGround} \cite{safeground}, a 2026 preprint, is the closest published analogue of our design: it
+estimates a GUI grounding model's uncertainty, sets a threshold with a statistical guarantee and passes uncertain
+clicks to Gemini, scoring 58.66\% on ScreenSpot-Pro, 5.38 points better than Gemini alone. Like the other deferral
+work we found, it is screenshot-based. DOMPilot applies this chain to a DOM-text executor: a Platt fit of the joint
+confidence, a threshold from a Wilson \cite{wilson} upper bound on error, and a hand-back to the planner below it
+(Experiment E5).
 
 % =====================================================================
 \section{Memory, Plan Caching and Self-Improving Agents}\label{sec:lit-memory}
 
-An agent that plans every task from scratch pays the full cost even for a task it did yesterday. Recent work
+An agent that plans every task from scratch pays the full cost even for a task it did yesterday; recent work
 (2024--2026) lets agents reuse their own past runs.
 
 \subsection{Reusing plans, workflows and skills}
 
-\textbf{Agentic Plan Caching} \cite{apc} stores the plan of a finished task as a template keyed by the task's
-keywords and reuses it for later tasks with the same structure, cutting cost by about 50\% and latency by 27\% while
-keeping 96.6\% of the best accuracy. It also found that exact matching is safer than fuzzy matching: accepting
-matches above 80\% similarity cut accuracy from 85.5\% to 83\%, and above 60\% to 77\%. \textbf{Agent Workflow
-Memory} (AWM) \cite{awm} induces reusable workflows from past runs, with placeholders such as \{product-name\} in
-place of concrete values, and reports +24.6\% and +51.1\% relative success, most of it within the first few tens of
-tasks. \textbf{ASI} \cite{asi} turns skills into callable programs rather than text in the prompt, which worked
-better than AWM (40.4\% against 36.3\% success, 5.0 against 5.9 steps). \textbf{SkillWeaver} \cite{skillweaver} lets
-a strong model discover and refine skills that a weaker agent then calls, improving the weaker agent by up to 54\%.
-That matches DOMPilot's split: a large planner writes the program, a small model executes it.
+\textbf{Agentic Plan Caching} \cite{apc} stores a finished task's plan as a template keyed by its keywords and reuses
+it for tasks with the same structure, cutting cost by about 50\% and latency by 27\% while keeping 96.6\% of the best
+accuracy. Exact matching proved safer than fuzzy: accepting matches above 80\% similarity cut accuracy from 85.5\% to
+83\%, and above 60\% to 77\%. \textbf{Agent Workflow Memory} (AWM) \cite{awm} induces reusable workflows with
+placeholders such as \{product-name\} and reports +24.6\% and +51.1\% relative success, most of it within the first
+few tens of tasks. \textbf{ASI} \cite{asi} turns skills into callable programs rather than prompt text, which worked
+better than AWM (40.4\% against 36.3\% success). \textbf{SkillWeaver} \cite{skillweaver} lets
+a strong model discover skills that a weaker agent then calls, improving it by up to 54\%, which matches DOMPilot's
+split.
 
 \subsection{Record and replay on phones and on the web}
 
-Mobile agents reached similar ideas. \textbf{MobileGPT} \cite{mobilegpt} stores sub-tasks with their values turned
-into parameters; on a warm start it reached 98.75\% success with 62.5\% lower latency and 68.8\% lower cost.
-\textbf{AutoDroid-V2} \cite{autodroidv2} writes one script per task from a document describing the app, giving 5.7--13.4$\times$ lower latency and about
+\textbf{MobileGPT} \cite{mobilegpt} stores sub-tasks with their values turned into parameters; on a warm start it
+reached 98.75\% success with 62.5\% lower latency and 68.8\% lower cost. \textbf{AutoDroid-V2} \cite{autodroidv2}
+writes one script per task from a document describing the app, giving 5.7--13.4$\times$ lower latency and about
 44$\times$ fewer remaining input tokens than its step-by-step predecessor. On the web, \textbf{Steward}
 \cite{steward} keeps a per-site action cache that cut the time per action from 8.5--10.1\,s to 4.8\,s, with cache hits
-on 49\% of actions when tasks repeat. \textbf{AgentRR} \cite{agentrr} records experience and replays it when the
-environment matches, using small check functions as the trusted core during replay. \textbf{Synapse} \cite{synapse}
-stores whole past trajectories and shows them to the LLM as examples.
+on 49\% of actions when tasks repeat. \textbf{AgentRR} \cite{agentrr} replays recorded experience when the
+environment matches, guarded by small check functions; \textbf{Synapse} \cite{synapse} shows whole past trajectories
+to the LLM as examples.
 
 \subsection{Learning from a teacher, and the problem of noisy labels}
 
-\textbf{DAgger} \cite{dagger} is the classic way to train a learner by imitation without its errors compounding: the
-learner acts, an expert labels the states the learner actually reaches, and the learner is retrained on the growing
-set. A small executor that hands uncertain steps to an LLM planner is already this loop: every time the planner picks
-the element the executor was unsure about, it produces a label on exactly the kind of state the executor finds hard.
-DOMPilot logs these labels from verified runs as future training data (Experiment E35).
+\textbf{DAgger} \cite{dagger} trains a learner by imitation without its errors compounding: the learner acts, an
+expert labels the states it actually reaches, and it is retrained on the growing set. An executor that hands
+uncertain steps to an LLM planner already runs this loop, since each planner choice labels exactly the kind of state
+the executor finds hard. DOMPilot logs these labels from verified runs as future training data (Experiment E35).
 
-All of this depends on knowing which runs succeeded, and here the literature carries a warning. Many memory systems
-let an LLM judge its own success. A 2026 study of agent memory \cite{budgetmem} found that 49--60\% of the ``successful'' memories in
-AWM and a similar system came from runs that had in fact failed, and that 72\% of ASI's verifications on one model and
-site failed at the first step, with more than half of those skills still stored.
-Errors stored this way are replayed and compound. Our own runs show the same risk: a planner's ``done'' can be false
-(Experiment E32, where a sub-goal's ``done'' ended a shopping task early). DOMPilot therefore trusts mainly
-\emph{verified} runs: a check that does not depend on the planner's own claim (expected text on the final page, a
-task's independent check, or, through MCP, the calling agent's confirmation) has passed. Runs that only ended in
-``done'' are kept as low-trust candidates, and any item that later fails loses trust (Experiments E33, E36 and E52).
+All of this depends on knowing which runs succeeded. Many memory systems let an LLM judge its own success; a 2026
+study of agent memory \cite{budgetmem} found that 49--60\% of the ``successful'' memories in AWM and a similar system
+came from runs that had in fact failed, and that 72\% of ASI's verifications on one model and site failed at the
+first step, with more than half of those skills still stored. Errors stored this way are replayed and compound. In
+our runs too a planner's ``done'' can be false (Experiment E32, where a sub-goal's ``done'' ended a shopping task
+early), so DOMPilot trusts mainly \emph{verified} runs, whose check does not depend on the planner's own claim. Runs
+that only ended in ``done'' are kept as low-trust candidates, and any item that later fails loses trust (Experiments
+E33, E36 and E52).
 
 % =====================================================================
 \section{Tool Protocols}\label{sec:lit-tools}
 
 The \textbf{Model Context Protocol} (MCP) \cite{mcp} is an open specification in which a \emph{server} exposes named
-tools and an AI application, the \emph{client}, discovers and calls them, so any client can use any server without
-custom glue code. For a grounding model this changes who the planner is: instead of DOMPilot calling its own LLM, any
-MCP client can plan while DOMPilot only grounds and acts. DOMPilot is exposed this way, first as a test runner
-(Experiment E32) and then as step-by-step tools for which the calling agent is the planner (Experiment E52).
+tools that any AI application, the \emph{client}, can discover and call without custom glue code. For a grounding
+model this changes who plans: any MCP client can plan while DOMPilot only grounds and acts. DOMPilot is exposed this
+way, first as a test runner (Experiment E32) and then as step-by-step tools with the calling agent as planner
+(Experiment E52).
 
 % =====================================================================
 \section{How DOMPilot Differs}\label{sec:lit-compare}
 
-Table~\ref{tab:lit-compare} places DOMPilot beside six representative systems. ``Planner calls'' counts calls to a
-large model. DOMPilot's numbers are measured: 1.1--1.5 planner calls per whole task on the 16 practice tasks
-(Experiment E30; 1.5 on the final code, E46) and 0.23--0.34 per repeated task once the site is learned (Experiment E48). Its model runs on a
-laptop CPU: MiniLM v1 decides in a median of 58\,ms (Experiment E13), Laya in about 1.2--1.8\,s (Experiments E43
-and E50).
+Table~\ref{tab:lit-compare} places DOMPilot beside six representative systems; ``Planner calls'' counts calls to a
+large model. DOMPilot's numbers are measured: 1.1--1.5 planner calls per task on the 16 practice tasks (Experiment
+E30; 1.5 on the final code, E46) and 0.23--0.34 per repeated task once the site is learned (Experiment E48). On a
+laptop CPU, MiniLM v1 decides in a median of 58\,ms (Experiment E13), Laya in about 1.2--1.8\,s (Experiments E43 and
+E50).
 
 \begin{table}[htbp]
 \centering
@@ -284,34 +260,29 @@ AutoDroid-V2 \cite{autodroidv2} & Mobile screens + app document & -- & -- & One 
 \end{table}
 
 Three differences stand out: DOMPilot reads one short text line per element (no screenshot, no raw HTML); it calls
-the large model per task rather than per step, because the executor acts alone and hands back only when unsure; and
-it learns each site mainly from runs checked independently of its own judgement of success.
+the large model per task rather than per step, handing back only when unsure; and it learns each site mainly from
+runs checked independently of its own judgement of success.
 
 % =====================================================================
 \section{Research Gap}\label{sec:lit-gap}
 
-The literature leaves four gaps that this project addresses. Our search was broad but not exhaustive, so each is
-stated as what we did not find.
+The literature leaves four gaps. Our search was broad but not exhaustive, so each is stated as what we did not find.
 \begin{enumerate}
   \item \textbf{A small, text-only executor with official numbers.} Every published Mind2Web pipeline places a
         generator of 220M parameters or more behind its ranker. We found no paper that fine-tunes a sub-100M encoder
-        to output element, operation and value in one pass and reports the official test splits, and no Mind2Web
-        paper reports latency.
+        to output element, operation and value in one pass and reports the official test splits.
   \item \textbf{Calibrated deferral from a DOM model.} Calibration and selective prediction are well established
         \cite{guo2017,geifman2017}, and SafeGround \cite{safeground} applies them to GUI grounding, but only on
         screenshots. We found no study of calibrated hand-back from a small DOM-text executor to an LLM planner.
   \item \textbf{Rare planning on the web.} Web planner--executor systems \cite{planandact,uground} call the planner
         at every step; one-script-per-task designs such as AutoDroid-V2 \cite{autodroidv2} work on mobile apps. For
-        websites we found no study in which a planner writes the whole task once, a small learned executor grounds
-        every line, and the planner is called back only when a line fails.
-  \item \textbf{Safe per-site learning.} Memory systems \cite{apc,awm,asi} show large savings, but often learn from
-        self-judged success, which is noisy. We found no system that combines per-site memory driven by independent checks with a
-        CPU executor, so that repeated tasks need almost no planner calls.
+        websites we found no study in which a planner writes the whole task once and is called back only when a
+        line fails.
+  \item \textbf{Safe per-site learning.} Memory systems \cite{apc,awm,asi} show large savings but often learn from
+        self-judged success, which is noisy. We found no system combining per-site memory driven by independent
+        checks with a CPU executor.
 \end{enumerate}
 
-These gaps lead directly to the objectives stated in Chapter~1: to design a compact text representation of a page's
-interactive elements; to build and train a small model that predicts the action, the target element and the text to
-type; to return typed decisions with calibrated confidence instead of generated text; to connect the model to an LLM
-planner in a planner--executor loop; and to measure its accuracy and speed. Two parts were added during the
-project: the plan language, which addresses the third gap (Experiment E24), and the verified site memory, which
-addresses the fourth (Experiment E33). The MCP interface (Experiment E52) then lets any agent act as the planner.
+These gaps lead to the objectives stated in Chapter~1. Two parts were added during the project: the plan language,
+which addresses the third gap (Experiment E24), and the verified site memory, which addresses the fourth
+(Experiment E33). The MCP interface (Experiment E52) then lets any agent act as the planner.

@@ -1,12 +1,10 @@
 \chapter{Implementation}\label{ch:impl}
 
-This chapter describes how DOMPilot is built and run. It lists the tools and libraries we used, shows how the code
-is organised, explains the measures that let the system run on an ordinary laptop CPU, and describes the three ways
-a user or another program can reach DOMPilot: a Python harness, a Chrome extension with a local server, and a Model
-Context Protocol (MCP) server for AI agents. It ends with the testing and quality process. All three front ends
-share one core: the plan-language interpreter, the runtime, the decision model and the site memory
-(Figure~\ref{fig:impl-deploy}). The final system uses Laya (mmBERT-base, 322M parameters) \cite{laya,mmbert} as its
-executor model; DOMPilot v1 (MiniLM, 22.7M parameters) \cite{minilm} is kept for comparisons.
+This chapter describes how DOMPilot is built and run: the tools used, the code layout, the measures for running on a
+laptop CPU, the three front ends (a Python harness, a Chrome extension with a local server, and a Model Context
+Protocol (MCP) server), and the testing process. All front ends share one core (Figure~\ref{fig:impl-deploy}). The
+executor model is Laya (mmBERT-base, 322M parameters) \cite{laya,mmbert}; DOMPilot v1 (MiniLM, 22.7M parameters)
+\cite{minilm} is kept for comparisons.
 
 \begin{figure}[htbp]
 \centering
@@ -50,9 +48,8 @@ acts on the user's own tab.}
 
 \section{Technology stack}\label{sec:impl-stack}
 
-Table~\ref{tab:impl-stack} lists the languages, libraries and services that the project uses. The versions are the
-ones pinned in \texttt{requirements.txt}. The local machine is a Windows laptop with no GPU, so it is used only for
-data preparation, CPU inference and tests; every training run went to Kaggle's free GPU tier (Section~\ref{sec:impl-cpu}).
+Table~\ref{tab:impl-stack} lists the stack. The laptop has no GPU, so every training run went to Kaggle's free GPU
+tier (Section~\ref{sec:impl-cpu}).
 
 \begin{table}[htbp]
 \centering
@@ -81,15 +78,13 @@ Tectonic & -- & Building this report and the synopsis from LaTeX \\
 \end{tabularx}
 \end{table}
 
-Laya's model code is \emph{vendored}: it was copied from the published checkpoint into
-\texttt{dompilot/laya\_model.py} and reviewed (no network calls, no file writes), so no downloaded code runs when the
-model loads.
+Laya's model code is \emph{vendored} into \texttt{dompilot/laya\_model.py} and reviewed (no network calls, no file
+writes), so no downloaded code runs when the model loads.
 
 \section{Code organisation}\label{sec:impl-code}
 
-The Python package \texttt{dompilot/} has 36 files and about 11\,050 lines. Some of them are one-off experiment
-scripts (for example \texttt{ablation.py}, \texttt{latency.py}, \texttt{laya\_gates.py}); Table~\ref{tab:impl-modules}
-lists the modules that make up the running system, the training code and the benchmark harness.
+The Python package \texttt{dompilot/} has 36 files and about 11\,050 lines, some of them one-off experiment scripts;
+Table~\ref{tab:impl-modules} lists the main modules.
 
 \begin{table}[htbp]
 \centering
@@ -121,71 +116,56 @@ File & Role & Lines \\
 \end{tabularx}
 \end{table}
 
-The interpreter talks to the browser only through a small interface (\texttt{observe()} returns the elements,
-\texttt{act()} performs a decision) and to the planner through four calls (\texttt{write}, \texttt{patch},
-\texttt{report}, \texttt{expand}). The same interpreter code therefore runs with Playwright, with the extension
-(each request forwarded over HTTP) and with fake environments in the tests.
+The interpreter reaches the browser only through \texttt{observe()} and \texttt{act()}, and the planner through four
+calls (\texttt{write}, \texttt{patch}, \texttt{report}, \texttt{expand}), so the same code runs with Playwright, with
+the extension and with fake environments in the tests.
 
 \section{Running on a laptop CPU}\label{sec:impl-cpu}
 
-The project had no GPU and one Windows laptop with 16 logical CPUs, whose RAM is shared with the user's browser.
-A practical problem shaped several design choices: \textbf{the laptop shuts down when every core runs at full load}.
-Long benchmark runs with a 322M-parameter model therefore needed explicit limits. We used four measures.
+The project had one Windows laptop with 16 logical CPUs and no GPU, and \textbf{the laptop shuts down when every
+core runs at full load}. Long benchmark runs with a 322M-parameter model therefore needed four explicit limits.
 
-\textbf{Thread cap.} When the runtime loads Laya it calls \texttt{torch.set\_num\_threads} with the value of the
-environment variable \texttt{DOMPILOT\_THREADS}, default 6. Model inference therefore uses at most 6 of the 16
-logical CPUs, which leaves room for the browser and the operating system. The same variable can be set in an MCP
-client's configuration (Listing~\ref{lst:impl-mcp-config}).
+\textbf{Thread cap.} The runtime calls \texttt{torch.set\_num\_threads} with the environment variable
+\texttt{DOMPILOT\_THREADS}, default 6, so inference uses at most 6 of the 16 logical CPUs. The variable can also be
+set in an MCP client's configuration (Listing~\ref{lst:impl-mcp-config}).
 
-\textbf{One model in memory.} Every front end keeps exactly one Laya model in one process. The local server
-shares one \texttt{Runtime} between all extension sessions; the MCP server runs one program or one step-by-step
-session at a time behind a lock (one browser, one model); the benchmark runner runs one task at a time. While the
-MCP server runs, it needs about 1.7\,GB of RAM.
+\textbf{One model in memory.} Every front end keeps exactly one Laya model in one process: the local server shares
+one \texttt{Runtime} between extension sessions, the MCP server runs one program or session at a time behind a lock,
+and the benchmark runner runs one task at a time. The MCP server needs about 1.7\,GB of RAM.
 
-\textbf{Meta-device loader.} The first loader spent about 11\,s filling the 322M weights with random numbers that
-the checkpoint then overwrote, and it held an extra full-precision copy of the weight file. The new loader (Experiment E36) builds the model on
-PyTorch's \emph{meta} device, which creates the layer structure without allocating any weights. It then reads the
-\texttt{safetensors} file one tensor at a time, converts each tensor once to 32-bit floats and assigns it in place;
-the large token-embedding table stays in 16-bit form. Loading time fell from 40.9\,s to 4.8\,s, resident memory
-after loading from 2.77\,GB to 1.08\,GB and the peak from 4.37\,GB to 1.49\,GB, with bit-identical model outputs
-(Experiment E36). Two further savings avoid model passes completely: identical requests are answered from a small
-cache (Laya is deterministic), and a command whose target is the exact label of exactly one element is acted on
-without the model (Experiment E34: 32 of 56 actions took this path on the 16 practice tasks). The optional int8
-encoder was measured and left off: it was only 1.17$\times$ faster and its accuracy on paired Mind2Web steps was
-lower, although not significantly ($p = 0.61$, Experiment E43).
+\textbf{Meta-device loader.} The first loader spent about 11\,s filling the weights with random numbers that the
+checkpoint then overwrote, and held an extra full-precision copy of the weight file. The new loader (Experiment E36)
+builds the model on PyTorch's \emph{meta} device without allocating weights, then reads the \texttt{safetensors}
+file one tensor at a time, converting each once to 32-bit floats; the token-embedding table stays in 16-bit form.
+Loading time fell from 40.9\,s to 4.8\,s, resident memory from 2.77\,GB to 1.08\,GB and the peak from 4.37\,GB to
+1.49\,GB, with bit-identical outputs. Two further savings skip the model: identical requests are answered from a
+small cache, and a command whose target is the exact label of exactly one element is acted on directly (Experiment
+E34: 32 of 56 actions on the 16 practice tasks). The optional int8 encoder was left off: only 1.17$\times$ faster,
+with lower though not significantly different accuracy ($p = 0.61$, Experiment E43).
 
-\textbf{RAM and CPU watcher.} \texttt{resources.py} reads free RAM and CPU load through Windows system calls
-(\texttt{GlobalMemoryStatusEx}, \texttt{GetSystemTimes}) using \texttt{ctypes}, so it needs no extra package.
-Before each benchmark run, \texttt{bench/run.py} calls \texttt{wait\_for()}, which blocks until at least 2.5\,GB of
-RAM is free and the CPU load is at most 75\%, checking every 15\,s for up to 15 minutes. A separate watcher mode
-raises alerts (free RAM below 2\,GB, or CPU above 85\% for three samples in a row) and can log every sample to a
-CSV file.
+\textbf{RAM and CPU watcher.} \texttt{resources.py} reads free RAM and CPU load through Windows system calls via
+\texttt{ctypes}. Before each benchmark run, \texttt{wait\_for()} blocks until at least 2.5\,GB of RAM is free and the
+CPU load is at most 75\%, checking every 15\,s for up to 15 minutes. A watcher mode raises alerts (free RAM below
+2\,GB, or CPU above 85\% for three samples in a row).
 
 \section{The Chrome extension and the local server}\label{sec:impl-ext}
 
 The extension lets a user try DOMPilot on any tab of their own browser. It is a Manifest V3 extension with a side
 panel, three permissions (\texttt{sidePanel}, \texttt{scripting}, \texttt{tabs}) and host access to all URLs
-(\texttt{<all\_urls>}), which it needs to read and act on any page the user opens. The panel offers three modes:
-\emph{Plan} (the text is a goal; the LLM writes a program once and DOMPilot runs it), \emph{Step} (the LLM writes
-the next command before every action) and \emph{One command} (DOMPilot alone, no LLM, one action).
+(\texttt{<all\_urls>}), needed to act on any page. Its modes are \emph{Plan} (the LLM writes a program once),
+\emph{Step} (the LLM writes the next command before every action) and \emph{One command} (no LLM, one action).
 
-The work is split between the panel and \texttt{server.py}. The panel reads the page, sends it to the server,
-performs the action the server returns, and repeats, with at most 10 actions and 20 requests per run in Step mode (Plan mode uses the
-interpreter's limits of 30 actions and 12 planner calls). The server
-only \emph{decides}: it holds the model and the interpreter and answers \texttt{/health}, \texttt{/step},
-\texttt{/plan/start} and \texttt{/plan/next}. For safety it listens on 127.0.0.1 only and answers only requests whose
-origin is a browser extension, so an ordinary website cannot make it plan or act.
+The panel reads the page, sends it to \texttt{server.py}, performs the returned action and repeats (at most 10 actions
+and 20 requests in Step mode; Plan mode uses the interpreter's limits of 30 actions and 12 planner calls). The server
+only \emph{decides}, through \texttt{/health}, \texttt{/step}, \texttt{/plan/start} and \texttt{/plan/next}. It listens
+on 127.0.0.1 only and answers only requests whose origin is a browser extension, so an ordinary website cannot make
+it plan or act.
 
-Two implementation details matter for correctness. First, the extension and the Playwright path must see a page in
-exactly the same way, or a program learned in one would fail in the other. There is therefore \textbf{one
-collector}, \texttt{collect.js}: \texttt{extractor.py} loads it into Playwright pages, and the server copies it into
-the extension folder when it starts. It reads every visible frame (video players are often another site's
-\texttt{iframe}), open shadow roots, dialogs and element states, and wakes video players whose controls hide while
-playing (Experiment E31). Second, a bare \texttt{element.click()} from a script did not work on some widgets
-(the caption menu of a video player). The panel now dispatches the events of a \textbf{real click}:
-\texttt{pointerdown}, \texttt{mousedown}, \texttt{pointerup}, \texttt{mouseup} and then a click with a screen
-position (Experiment E31). Limits remain: menus that open only on CSS hover cannot be opened by a script, and some
-sites reject script-made events.
+The server copies the shared collector \texttt{collect.js} into the extension folder at start-up, so both paths see a
+page identically. Because a bare \texttt{element.click()} failed on some widgets (a video player's caption menu), the
+panel dispatches the events of a \textbf{real click}: \texttt{pointerdown}, \texttt{mousedown}, \texttt{pointerup},
+\texttt{mouseup} and a click with a screen position (Experiment E31). Menus that open only on CSS hover remain out of
+reach, and some sites reject script-made events.
 
 \section{Using DOMPilot as an MCP server}\label{sec:impl-mcp}
 
@@ -193,23 +173,19 @@ sites reject script-made events.
 
 The Model Context Protocol (MCP) \cite{mcp} is an open protocol through which an AI application (the
 \emph{client}, for example Claude Code, Claude Desktop or Cursor) discovers and calls \emph{tools} offered by a
-separate program (the \emph{server}). For a local server such as DOMPilot, the client starts the server as a
-child process and exchanges JSON-RPC messages with it over standard input and output (the \emph{stdio}
-transport). Each tool has a name, a description and a JSON schema for its arguments, so the client's language model
-can decide by itself when and how to call it.
+separate program (the \emph{server}). A local server runs as the client's child process and exchanges JSON-RPC
+messages over standard input and output (the \emph{stdio} transport). Each tool has a name, a description and a JSON
+schema, so the client's language model decides when and how to call it.
 
-This matches DOMPilot's central idea, the split between a planner and a small executor. In the step-by-step mode
-(Experiment E52) \textbf{the calling AI agent is the planner}: it decides what to do next and writes the step in
-the plan language (for example \texttt{click "Add to cart"}). DOMPilot only grounds and acts: Laya finds the
-element on the page and the runtime clicks or types. No second LLM is involved; inside a session the interpreter
-runs with an LLM budget of zero. When DOMPilot cannot do a step, it does not guess: it stops at that step and
-returns the reason together with the page's numbered elements, so the agent can send a better step. The agent never
-needs screenshots or CSS selectors.
+This matches DOMPilot's planner--executor split. In the step-by-step mode (Experiment E52) \textbf{the calling AI
+agent is the planner}: it writes each step in the plan language (for example \texttt{click "Add to cart"}), and
+DOMPilot only grounds and acts, with an LLM budget of zero. When a step cannot be done, DOMPilot stops and returns
+the reason with the page's numbered elements, so the agent can send a better step; it never needs screenshots or CSS
+selectors.
 
-The site memory still learns in this mode. When the agent closes a session with \texttt{goal\_achieved=true}, the
-steps that worked are stored as a verified program for that site; the agent's own check of the page counts as the
-verification. The next time the same goal, or one of the same shape with different values, is opened on that site,
-the reply contains the stored program so the agent can replay it (Figure~\ref{fig:impl-mcp-seq}).
+When the agent closes a session with \texttt{goal\_achieved=true}, the steps that worked are stored as a verified
+program for that site, and a later session with the same goal, or one of the same shape with different values, gets
+it back to replay (Figure~\ref{fig:impl-mcp-seq}).
 
 \begin{figure}[t]
 \centering
@@ -248,8 +224,8 @@ steps are learned, and the next session with the same goal gets them back and re
 
 \subsection{The tools}
 
-The server offers eight tools (Table~\ref{tab:impl-mcp-tools}). Four form the step-by-step mode; the other four run
-a whole program or test in one call and give access to the stored results.
+The server offers eight tools (Table~\ref{tab:impl-mcp-tools}): four for the step-by-step mode, four for whole
+programs or tests and their stored results.
 
 \begin{table}[htbp]
 \centering
@@ -277,11 +253,10 @@ Tool & What it does \\
 
 \subsection{Registering the server}
 
-The server is registered once in the client. Claude Code needs one command; Claude Desktop and Cursor read a JSON
-file (\texttt{claude\_desktop\_config.json} or \texttt{.cursor/mcp.json}). Listing~\ref{lst:impl-mcp-config} shows
-both, with \texttt{<repo>} standing for the folder that holds the project. The requirements are the project's
-virtual environment, Chromium installed through Playwright, and the Laya weights in \texttt{checkpoints/laya-browser}.
-The model starts loading in the background as soon as the server starts.
+Claude Code needs one command; Claude Desktop and Cursor read a JSON file (\texttt{claude\_desktop\_config.json} or
+\texttt{.cursor/mcp.json}). Listing~\ref{lst:impl-mcp-config} shows both, with \texttt{<repo>} as the project folder.
+The server needs the project's virtual environment, Chromium installed through Playwright, and the Laya weights in
+\texttt{checkpoints/laya-browser}; the model starts loading in the background at start-up.
 
 \begin{lstlisting}[caption={Registering DOMPilot in Claude Code (command) and in Claude Desktop or Cursor (JSON).},
 label={lst:impl-mcp-config}]
@@ -298,20 +273,17 @@ claude mcp add dompilot -- <repo>\.venv\Scripts\python.exe <repo>\dompilot\mcp_s
 }
 \end{lstlisting}
 
-Because the protocol uses standard output, any stray print would corrupt it. We therefore wrote the small JSON-RPC
-loop ourselves instead of using an MCP SDK, which would also take over standard output (Experiment E32). At start-up
-the server keeps a private copy of the real output stream for the protocol and redirects everything else (our code,
-libraries, child processes) to the error stream. A second, Windows-specific problem slowed the model load (Experiment E32): while the main thread waited
-on the input pipe, the model import also waited on that pipe, so loading took 672\,s. The server now reads the
-protocol from a private copy of the pipe and gives everything else an empty input; loading then took 84\,s with an
-idle pipe. With the later meta-device loader, the first \texttt{dompilot\_open} took 24.5\,s including the model load
-(Experiment E52).
+Because the protocol uses standard output, any stray print would corrupt it, so we wrote the small JSON-RPC loop
+ourselves instead of using an MCP SDK (Experiment E32). The server keeps a private copy of the real output stream for
+the protocol and redirects everything else to the error stream. On Windows, the model import also waited on the
+input pipe, so loading took 672\,s; reading the protocol from a private copy of the pipe cut this to 84\,s
+(Experiment E32). With the later meta-device loader, the first \texttt{dompilot\_open} took 24.5\,s including the
+model load (Experiment E52).
 
 \subsection{An example session}
 
-Listing~\ref{lst:impl-mcp-session} shows a session as the calling agent sees it. It was measured with the real
-server, the real Laya model and the local shop application of our benchmark (\texttt{bench/mcp\_e2e.py},
-Experiment E52).
+Listing~\ref{lst:impl-mcp-session} shows a session as the calling agent sees it, measured with the real server and
+Laya model on the local shop application (\texttt{bench/mcp\_e2e.py}, Experiment E52).
 
 \begin{lstlisting}[caption={An MCP session on the local shop application (Experiment E52).},
 label={lst:impl-mcp-session}]
@@ -332,71 +304,56 @@ dompilot_open  ... goal="search for running shoes and open the Nike Revolution 7
 dompilot_act   <the remembered program>     -> ok, all 3 steps from memory (1.9 s)
 \end{lstlisting}
 
-The agent's three steps were all carried out correctly in 7.2\,s. The unquoted step \texttt{click Nike Revolution 7}
-was quoted by the server and worked. In the same test, a step that named an element which does not exist on the page
-was refused, and nothing was clicked. After \texttt{dompilot\_close(goal\_achieved=true)}, opening the same goal
-returned the three-line program, and replaying it took 1.9\,s. Later opens took about 3\,s. This is a single
-end-to-end run, not a benchmark; it shows that the planner--executor split works across a process boundary, with any
-MCP client as the planner, and that the site memory keeps learning (Experiment E52).
+The three steps took 7.2\,s; the unquoted \texttt{click Nike Revolution 7} was quoted by the server and worked. In
+the same test, a step naming a non-existent element was refused and nothing was clicked. Later opens took about
+3\,s. This single end-to-end run, not a benchmark, shows that the planner--executor split works across a process
+boundary and that the site memory keeps learning.
 
 \subsection{Safety}
 
-The MCP server lets another program control a browser, so it applies the same limits as the rest of DOMPilot:
+The MCP server lets another program control a browser, so it applies DOMPilot's usual limits:
 \begin{itemize}
   \item \textbf{Fresh profile.} Every run and session uses a new Chromium profile (headless by default) with no
         cookies and no signed-in accounts.
   \item \textbf{Irreversible guard.} Steps that look irreversible (buy, pay, place order, delete, send and similar)
-        are not pressed; the reply says so. Only a session opened with \texttt{allow\_irreversible=true}, meant for
-        the user's own test application, may press them.
-  \item \textbf{No stored secrets.} Values typed into password-like fields are never written to the site memory and
-        are masked in traces (Experiments E32, E36).
-  \item \textbf{One at a time.} One session and one run at a time: opening a session closes the previous one, and a
-        lock keeps a single user of the model and the browser.
-  \item \textbf{Checked input.} URLs must be \texttt{http} or \texttt{https}, and plan-language steps are parsed by
-        our grammar and never executed as code.
+        are not pressed, and the reply says so, unless the session was opened with \texttt{allow\_irreversible=true}
+        for the user's own test application.
+  \item \textbf{No stored secrets.} Password-like values are never written to the site memory and are masked in
+        traces (Experiments E32, E36).
+  \item \textbf{One at a time.} Opening a session closes the previous one, and a lock keeps a single user of the
+        model and the browser.
+  \item \textbf{Checked input.} URLs must be \texttt{http} or \texttt{https}, and steps are parsed by our grammar,
+        never executed as code.
 \end{itemize}
 
 \section{Testing and quality process}\label{sec:impl-test}
 
-\textbf{Automated tests.} The final code passes \textbf{751 automated tests} run with pytest (Experiment E52). The
-suite grew with the system: 77 tests before Experiment E36, 303 after it, 402 after the E39 fixes, 602 after E44 and
-746 after E46. Most tests use fake environments, a fake runtime and a fake planner, so they need neither a browser nor
-the model and run in seconds. A second group runs real headless Chromium on offline HTML fixtures (frames, text
-anchors for \texttt{near}, the panel's click code). A third group tests the loader: the new Laya loader must give
-bit-identical outputs to the old one.
+\textbf{Automated tests.} The final code passes \textbf{751 automated tests} run with pytest (Experiment E52), up
+from 77 before Experiment E36. Most use a fake environment, runtime and planner, so they need neither a browser nor
+the model and run in seconds. Others run headless Chromium on offline HTML fixtures, or check that the new Laya
+loader gives bit-identical outputs to the old one.
 
-\textbf{FAKE-mode protocol tests.} \texttt{tests/test\_mcp\_server.py} starts the real MCP server as a child
-process with \texttt{DOMPILOT\_MCP\_FAKE=1}. In this mode the server answers every tool with canned results, without a
-browser or model, so the tests check the protocol itself: the tool list and its schemas, a pass only when
-\texttt{expect\_text} is on the page, bad input returned as a tool error instead of a crash, a slow run that is
-collected later, and a step-by-step session (7 protocol tests, Experiment E52). One test makes the server print
-noise from a library and directly on the output stream, and checks that none of it reaches the protocol.
+\textbf{FAKE-mode protocol tests.} \texttt{tests/test\_mcp\_server.py} starts the real MCP server with
+\texttt{DOMPILOT\_MCP\_FAKE=1}, so every tool returns canned results without a browser or model. The 7 tests
+(Experiment E52) check the tool schemas, \texttt{expect\_text}, bad input returned as a tool error, a slow run
+collected later, a step-by-step session, and that printed noise never reaches the protocol.
 
-\textbf{Adversarial review.} Unit tests only cover the cases their author thought of. We therefore added review
-rounds in which independent AI reviewer agents tried to break the code, and every reported finding was attacked by a
-separate \emph{skeptic} agent before it counted. In Experiment E39, 35 agents reviewed the E37/E38 changes from four
-angles (correctness, safety, memory integrity, robustness): \textbf{30 of 31 findings were confirmed}, among them a
-fuzzy-recall rule that could have replayed a ``log in'' program for ``log out''. In Experiment E45, an integration
-review of three separately reviewed fix groups (16 agents, two angles) confirmed \textbf{13 of 14 findings}, for
-example a \texttt{near} rule that ticked the checkbox of the next table row. All of this code had passed its own
-unit tests; the defects only appeared in scenarios the tests did not cover, or in the combination of groups. Each
-fix group was reviewed again before merging.
+\textbf{Adversarial review.} Independent AI reviewer agents tried to break the code, and each finding was attacked
+by a separate \emph{skeptic} agent before it counted. In Experiment E39, 35 agents reviewed the E37/E38 changes:
+\textbf{30 of 31 findings were confirmed}, among them a fuzzy-recall rule that could have replayed a ``log in''
+program for ``log out''. In Experiment E45, an integration review (16 agents) confirmed \textbf{13 of 14 findings},
+for example a \texttt{near} rule that ticked the checkbox of the next table row. All of this code had passed its
+unit tests.
 
 \textbf{Benchmark harness.} \texttt{bench/run.py} runs the task suites (45 tasks on public websites, 35 tasks on
-seven local web applications). In \emph{cold} mode a goal runs once with an empty site memory. In \emph{sequence}
-mode the cold run is followed by the same goal again (\emph{warm}) and by each \emph{variant} (same kind of goal, new
-values), which gives the learning curve. Each run records whether the task's check passed, the status, LLM calls,
-actions, time and DOMPilot's own decision time. Every benchmark gets its own site-memory folder, so runs never learn
-from each other unless that is the point. \texttt{bench/report.py} compares two result files run for run: an exact
-McNemar test \cite{mcnemar} on verified success, a sign test on LLM calls, and median times per phase. Every task of
-the local suite was validated before use: doing nothing must fail its check, the reference solution must pass it, and
-no page may throw a JavaScript error (35 of 35 tasks passed).
+seven local web applications) in \emph{cold} mode (empty site memory) or \emph{sequence} mode (cold, then \emph{warm}
+and each \emph{variant}), with a separate site-memory folder per benchmark. \texttt{bench/report.py} compares two
+result files run for run: an exact McNemar test \cite{mcnemar} on verified success, a sign test on LLM calls, and
+median times per phase. Every local task was validated before use: doing nothing must fail its check, the reference
+solution must pass it, and no page may throw a JavaScript error (35 of 35 tasks passed).
 
-\textbf{Checkpoints and traces.} From the autopilot phase (Experiment E33 onwards) the project is kept in a git
-repository. A checkpoint commit is made after each verified step, and commit messages name the experiment (for
-example ``(E52)''), so later results can be traced to a version of the code and any change can be rolled back. In addition, every program or test run through the MCP
-server leaves a trace for review: \texttt{runs/<id>/trace.json} (the program, the log, every page read with its
-element list, every action with its confidence), a screenshot after each action, a final screenshot, and one line in
-\texttt{runs/index.jsonl}. These traces were used as intended: the first MCP test runs exposed three DOMPilot
-bugs (text anchors for \texttt{near}, a sub-goal \texttt{done} that ended the whole task, and the blocked input pipe),
-which were then fixed (Experiment E32).
+\textbf{Checkpoints and traces.} From Experiment E33 onwards, a git checkpoint commit naming the experiment was made
+after each verified step. Every MCP program or test run leaves \texttt{runs/<id>/trace.json} (program, log, pages
+read, actions with confidence), screenshots, and one line in \texttt{runs/index.jsonl}. These traces exposed three
+bugs in the first MCP test runs (text anchors for \texttt{near}, a sub-goal \texttt{done} that ended the whole task,
+and the blocked input pipe), which were then fixed (Experiment E32).

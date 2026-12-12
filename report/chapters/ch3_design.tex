@@ -1,10 +1,9 @@
 \chapter{System Design}\label{ch:design}
 
-This chapter describes DOMPilot as a whole system: what each part does, how the parts talk to each other, and
-why each design choice was made. The decision models themselves (their inputs, heads, training and calibration)
-are the subject of Chapter~4, the code is described in Chapter~5, and the full measurements are in Chapter~6.
-Here we use only the experimental results that decided a design question, and we cite the experiment
-(E1--E52 in the project's research notebook; E42 is recorded within E44) each time.
+This chapter describes DOMPilot as a whole system: its parts, how they talk to each other, and why each design
+choice was made. The decision models are the subject of Chapter~4, the code of Chapter~5 and the measurements of
+Chapter~6; here each design choice only points to the experiment that decided it (E1--E52 in the project's
+research notebook; E42 is recorded within E44).
 
 %=====================================================================================================
 \section{Overview and design goals}\label{sec:design-overview}
@@ -18,10 +17,9 @@ act quickly and know when it is out of its depth.
 Four design goals guided every later choice:
 \begin{enumerate}[label=\textbf{G\arabic*.}]
   \item \textbf{Fast on a laptop CPU.} No screenshots and no text generation: the page is read as a short text
-        list and the model scores its elements in one forward pass. DOMPilot v1 (MiniLM, 22.7M parameters)
-        decides in 58\,ms (median) against 1.4\,s for the LLM's own model call, at equal accuracy on 25 live
-        commands (Experiment E13). Laya, the final system's larger executor, takes about 1.2--1.8\,s per decision
-        on the laptop (E43, E50); the fast paths of Section~\ref{sec:design-decision} skip the model for many actions.
+        list and the model scores its elements in one forward pass: DOMPilot v1 decides in 58\,ms against 1.4\,s for an
+        LLM call (Experiment E13). Laya, the final system's larger executor, takes about 1.2--1.8\,s (E43, E50); the fast paths of Section~\ref{sec:design-decision} skip the model
+        for many actions.
   \item \textbf{Few planner calls.} The planner should write the plan for the whole task once, and be asked
         again only when something fails.
   \item \textbf{Never a wrong irreversible action.} When unsure, hand the decision back instead of guessing.
@@ -30,16 +28,13 @@ Four design goals guided every later choice:
         time, and similar tasks should cost fewer.
 \end{enumerate}
 
-Figure~\ref{fig:design-arch} shows the architecture. The user gives one sentence. If the site memory already
-holds a verified program that fits the goal, that program runs directly. Otherwise the planner sees the goal,
-the current page (the numbered element list and the start of the visible text) and, on a site visited before,
-the memory's page map and similar programs; it then writes a short \emph{program} in our plan language. The
-interpreter runs the program line by line. Each action line becomes a step command (for example
-\texttt{type "Delhi" into "From"}) that DOMPilot grounds on the current page: it reads the page, shortlists the
-elements, lets the model choose an element and an operation, and acts only if the confidence gates pass. The
-browser performs the action and waits for the page to settle. Only when DOMPilot defers or the browser reports an
-error does the interpreter call the planner again, with a request to \emph{patch} the failing line. When the
-run ends and an independent check confirms the result, the site memory learns from it.
+Figure~\ref{fig:design-arch} shows the architecture. If the site memory holds a verified program that fits the
+user's one-sentence goal, that program runs directly. Otherwise the planner sees the goal, the current page and,
+on a known site, the memory's page map and similar programs, and writes a short \emph{program} in our plan
+language. The interpreter runs it line by line; each action line becomes a step command (for example
+\texttt{type "Delhi" into "From"}) that DOMPilot grounds on the current page and performs only if the confidence
+gates pass. Only when DOMPilot defers or the browser reports an error is the planner called again, to
+\emph{patch} the failing line. When an independent check confirms the result, the site memory learns from the run.
 
 \begin{figure}[t]
 \centering
@@ -88,9 +83,8 @@ planner is called again only on the dashed path, when DOMPilot defers or an acti
 \section{Reading the page}\label{sec:design-reading}
 
 DOMPilot never looks at pixels. The \emph{collector}, a JavaScript program (\texttt{dompilot/collect.js}),
-turns the live page into a numbered list of its visible interactive elements, one line per element.
-Figure~\ref{fig:design-shop} shows a real page of our benchmark shop with the numbers the collector gave its
-elements, and part of the list DOMPilot reads for it:
+turns the live page into a numbered list of its visible interactive elements, one line per element
+(Figure~\ref{fig:design-shop}).
 
 \begin{figure}[t]
 \centering
@@ -123,67 +117,43 @@ command must say which one (\texttt{near} the product's title).}
 \end{figure}
 
 Each line gives an index, a \emph{role} (\texttt{link}, \texttt{button}, \texttt{input}, \texttt{select},
-\texttt{checkbox} or \texttt{radio}) and a \emph{label}. This is the same text format as the training data built
-from Mind2Web \cite{mind2web}, so the model sees live pages and training pages in the same way. The collector
-stamps each element with an attribute (\texttt{data-dompilot}), so an index can be turned back into the real
-element when the action is performed. It also records, for each element, its link address (\texttt{href}), a
-short \emph{path} (tag and first class of its last six ancestors, which items of one list share), and flags that
-say whether it sits in a dialog or in the site's navigation, banner or footer (``page chrome''). Elements that
-have no label at all are dropped, because no text-only model can choose them.
+\texttt{checkbox} or \texttt{radio}) and a \emph{label}, the same text format as the training data built from
+Mind2Web \cite{mind2web}. The collector stamps each element with an attribute (\texttt{data-dompilot}) so an
+index can be turned back into the real element, and records its link address, a short ancestor \emph{path}
+(shared by items of one list) and whether it sits in a dialog or in the page chrome. Elements with no label are
+dropped, because no text-only model can choose them.
 
-The collector is one file used by both readers: the Playwright extractor loads it, and the browser extension
-injects it. Both therefore see a page in exactly the same way. Its rules grew from failures seen on real pages
-and in the benchmarks:
+The same collector file is loaded by the Playwright extractor and injected by the browser extension, so both see
+a page in exactly the same way. Its rules grew from failures on real pages and in the benchmarks:
 
 \begin{itemize}
-  \item \textbf{Labels.} The name of an element is taken, in order, from its \texttt{<label>}, its visible
-        text, placeholder, \texttt{aria-label}, title, \texttt{value} (ignoring meaningless values such as
-        \texttt{true} or \texttt{on}) and \texttt{name}. A \texttt{textarea} is shown as an \texttt{input},
-        because its job is the same. An icon-only control whose text is empty or only a number is named by the
-        developer's words (test identifiers, icon class names): the shopping-cart badge ``1'' becomes
-        ``shopping cart (1)'' (E36).
-  \item \textbf{Frames.} Every visible frame of at least 150$\times$100 pixels is read, and numbering continues
-        across frames, so one index means one element in the whole tab. Video players are often another site's
-        frame, and they hide their controls while playing; the collector wakes them with script-made mouse
-        movements before each read and each action (E31).
-  \item \textbf{Shadow DOM.} Open shadow roots of web components are read in rendered order, so a card's title
-        and its ``Add to cart'' button stay neighbours in the list (E38, E39).
-  \item \textbf{ARIA widgets.} Items of component libraries that are not focusable --- dropdown options, menu
-        items, tabs, switches, tree items --- are found by their ARIA roles (E37). Calendar day cells, sortable
-        table headers and tree expand toggles are listed too (E41).
-  \item \textbf{Hidden radio buttons and checkboxes.} When a radio button or checkbox is hidden by CSS and shown
-        as a styled ``card'', it is clicked through its visible label (E37).
-  \item \textbf{Dialogs.} Elements inside an open dialog are flagged, and a separate flag marks a \emph{modal}
-        dialog that blocks the page behind it, so a cookie banner is not mistaken for one (E37, E39). Custom
-        pop-ups that are not marked as dialogs (a fixed panel over the middle of the screen) are recognised as
-        well (E41).
-  \item \textbf{Hover-only controls.} A control that appears only when the mouse is over its container is
-        looked up by its label when a program line needs it, and its container is hovered first (E38, E39).
-        This works in the Playwright harness; a browser extension cannot trigger CSS hover.
-  \item \textbf{Rich-text editors and custom clickable elements.} A \texttt{contenteditable} editor is listed as
-        an \texttt{input}. A plain \texttt{<span>} or \texttt{<div>} that only a pointer cursor marks as
-        clickable (for example a ``Dub'' switch on a video site) is listed as a button, with bounds on how much
-        work this costs on very large pages (E41).
-  \item \textbf{Options and states.} The option texts of a \texttt{<select>} are kept, and every control carries
-        its current state (checked, unchecked, mixed, selected, disabled, expanded, collapsed). The planner
-        sees the state after the label, for example \texttt{(unchecked, disabled)}, so it never ``ticks'' a box
-        that is already ticked (E41).
+  \item \textbf{Labels.} Taken from the \texttt{<label>}, visible text, placeholder, \texttt{aria-label}, title,
+        \texttt{value} or \texttt{name}; an icon-only control is named by the developer's words, so the cart
+        badge ``1'' becomes ``shopping cart (1)'' (E36).
+  \item \textbf{Hidden structure.} Visible frames (numbered across the whole tab, with video players woken by
+        script-made mouse movements; E31), open shadow roots in rendered order (E38, E39), ARIA widgets,
+        CSS-hidden radio buttons and checkboxes, rich-text editors and pointer-cursor elements are all listed
+        (E37, E41).
+  \item \textbf{Dialogs and hover.} Elements in an open dialog are flagged, with a separate flag for a
+        \emph{modal} one, so a cookie banner is not mistaken for one (E37, E39). Hover-only controls are found
+        by hovering their container (E38, E39); this works in the Playwright harness, but a browser extension
+        cannot trigger CSS hover.
+  \item \textbf{States.} Every control carries its state, for example \texttt{(unchecked, disabled)}, so the
+        planner never ``ticks'' a box that is already ticked (E41).
 \end{itemize}
 
-The collector also has known gaps: a control with no text and no developer words (a bare icon) is invisible to
-it, and some sites block automated headless browsers altogether. These limits are discussed in Chapter~7.
+Known gaps --- a bare icon with no developer words, and sites that block headless browsers --- are discussed in
+Chapter~7.
 
 %=====================================================================================================
 \section{The decision model's job}\label{sec:design-decision}
 
 The decision model answers one narrow question: \emph{given a step command and the element list, which element
 should be acted on, with which operation, and with which value?} The operation is one of CLICK, TYPE and SELECT.
-Scrolling is not learned; the browser scrolls the chosen element into view. The model writes no free text: a
-value to type is taken from the command itself. Two models fill this role in the project: DOMPilot v1 (MiniLM,
-22.7M parameters) \cite{minilm}, trained by us and kept as the comparison baseline, and Laya (mmBERT-base, 322M
-parameters) \cite{laya, mmbert}, which is the executor of the final system by the student's decision. How
-each model works inside is described in Chapter~4; this section covers the decision pipeline around the model
-(Figure~\ref{fig:design-decide}).
+The model writes no free text: a value to type is taken from the command itself. Two models fill this role:
+DOMPilot v1 (MiniLM, 22.7M parameters) \cite{minilm}, trained by us and kept as the baseline, and Laya
+(mmBERT-base, 322M parameters) \cite{laya, mmbert}, the final executor by the student's decision. Chapter~4
+describes the models; this section covers the pipeline around them (Figure~\ref{fig:design-decide}).
 
 \begin{figure}[t]
 \centering
@@ -212,71 +182,53 @@ gates decide between acting and handing the step back to the planner with a reas
 
 \subsection{Shortlist and fast paths}
 
-Real pages are large (median about 474 candidate elements per Mind2Web step, up to 3,362; E7), and scoring every
-element costs time and accuracy. A free word-overlap \emph{shortlist} keeps the elements sharing the most words
-with the command, rarer words counting more. For step commands it kept the right element among the top 50 on
-99.0\% of validation steps (and among the top 20 on 95.9\%; E8), and 98.3\% of the elements a real LLM planner meant (E12). For goals it kept
-only 45.6\%, one reason the system sends step commands rather than goals to the model. If no element shares a
-word with the command, the whole page is scored instead. With Laya the list is cut to 30 elements per question,
-because with 50 labels its input budget cut the command itself to about 18 tokens (E29).
+Real pages are large (E7), and scoring every element costs time and accuracy. A free word-overlap
+\emph{shortlist} keeps the elements sharing the most words with the command, rarer words counting more. For step
+commands it keeps the right element among the top 50 on 99.0\% of validation steps (E8), but for goals only
+45.6\% --- one reason the model receives step commands rather than goals. If no element shares a word with the
+command, the whole page is scored. With Laya the list is cut to 30 elements so that the command is not truncated
+(E29).
 
-Two fast paths skip the model altogether. When the command names the exact label of exactly one element with a
-fitting role, DOMPilot acts on it at once; on the 16 practice tasks, 32 of 56 actions took this path, with all
-16 tasks still verified (E34). And when a click's words match no element at all, DOMPilot hands it back in
-about a millisecond instead of running the model (E36). A third shortcut comes from the site memory
-(Section~\ref{sec:design-memory}): an element choice that worked for the same command on the same kind of page
-in a verified run is reused.
+Two fast paths skip the model: a command naming the exact label of exactly one element with a fitting role is
+acted on at once (E34), and a click whose words match no element is handed back in about a millisecond (E36).
+A third shortcut reuses an element choice remembered from a verified run (Section~\ref{sec:design-memory}).
 
 \subsection{Confidence and the decision to defer}
 
 The central safety rule is that DOMPilot acts only when it is confident, and otherwise \emph{defers}: it
 returns the step to the planner with a reason and its top three candidates. This is selective prediction
 \cite{geifman2017}, in the spirit of agents that ask for help when uncertain \cite{knowno, safeground}. It needs
-a confidence that is honest. For DOMPilot v1, the product of the element and operation probabilities is
-calibrated with two-parameter Platt scaling \cite{platt}, fitted on validation data; at the threshold
-$\tau = 0.782$ it keeps 63--72\% of steps at 96--98\% accuracy on all three official test splits, which were
-never used for fitting (E5). Because a softmax always picks something, v1 also needs a minimum raw score, so that
-it does not act when the commanded element is simply absent (E16).
-
-On live pages the deferral rule did what it was designed for. In the first runtime test it acted on 9 of 9
-clear commands and refused the ambiguous one, explaining that ``6 elements are named `Add to cart' and the
-command doesn't say which one'' (E9). In ten one-sentence tasks, every deferral was a real ambiguity, and no
-wrong action was executed (E15).
+an honest confidence. For DOMPilot v1, the product of the element and operation probabilities is calibrated
+with Platt scaling \cite{platt} on validation data and thresholded at $\tau = 0.782$ (E5); a minimum raw score
+stops it acting when the commanded element is simply absent (E16). On live pages it refused an ambiguous
+command, explaining that ``6 elements are named `Add to cart' and the command doesn't say which one'' (E9).
 
 Laya's raw scores do not separate present from absent elements (E27), so its gates rest more on structural
 checks: a minimum element probability ($\tau = 0.15$, E29); a \emph{word check}, under which a click must share a
-word with the label it picks (E28; without it Laya clicked ``Login'' when asked for the shopping cart); a check
-that a TYPE or SELECT target fits the field described (E36); a number check (``Episode 250'' must not click
-``Episode 130'', E41); and the rule that identical copies are always handed back when the command does not say
-which copy is meant (E30). The design accepts a slower hand-back in exchange for not acting on a guess.
+word with the label it picks (E28); checks that a TYPE or SELECT target fits the field (E36) and that numbers
+match (E41); and the rule that identical copies are handed back when the command does not say which is meant
+(E30). The design accepts a slower hand-back in exchange for not acting on a guess.
 
 %=====================================================================================================
 \section{The plan language}\label{sec:design-plan}
 
 \subsection{Why a program}
 
-The first planner link called the LLM before every action. In ten tasks this took 47 planner calls for 32
-actions, and the planner used about 97\% of the wall time (E15). DOMPilot's speed was invisible in the total. In
-the three-way comparison on 16 tasks, this step-by-step loop was even slower than letting the LLM pick every
-element itself, because each deferral cost an extra planner call (E17).
+The first planner link called the LLM before every action, and the planner used about 97\% of the wall time
+(E15); this step loop was even slower than letting the LLM pick every element itself (E17).
 
 The plan language changes the contract: the LLM writes a short program for the whole task once, and DOMPilot
-does every action. The final comparison on the same code verified 32 of 32 runs at 1.38 LLM calls per task,
-against 5.75 for the step loop (4.2$\times$ fewer) and 2.2$\times$ less time; 11 of 16 tasks needed exactly
-one call (E24). A later change to the planner's instructions --- write the whole task to \texttt{done}, name
-elements on unseen pages by the words you expect, and do not \texttt{report} just to look --- brought the Laya
-system to 1.1 calls per task with 16 of 16 verified (E30; 1.5 on the final code, E46). A guess that works costs nothing; a guess that fails
-calls the planner back automatically.
+does every action (E24). The planner is told to write the whole task to \texttt{done} and to name elements on
+unseen pages by the words it expects (E30): a guess that works costs nothing, and a guess that fails calls the
+planner back automatically.
 
 \subsection{Statements}
 
-A program is plain text in our own small grammar, one statement per line. Text is in double quotes, blocks end
-with a colon and are indented, and \texttt{\#} starts a comment. The program is parsed by our code with a fixed
-set of patterns and is \emph{never executed} as Python or JavaScript: LLM output is treated as untrusted text,
-and anything outside the grammar is rejected. A few obvious slips are read as the strict statement they plainly
-mean (for example \texttt{click on the "Login" button} as \texttt{click "Login"}); replayed on 387 logged planner
-replies, this changed nothing that already parsed and corrected 14 lines (E36). Table~\ref{tab:design-statements}
-lists the statements.
+A program is plain text in our own small grammar, one statement per line, with indented blocks
+(Table~\ref{tab:design-statements}). It is parsed by our code and \emph{never executed} as Python or
+JavaScript: LLM output is untrusted text, and anything outside the grammar is rejected. A few obvious slips are
+read as the strict statement they plainly mean, for example \texttt{click on the "Login" button} as
+\texttt{click "Login"} (E36).
 
 \begin{table}[t]
 \centering
@@ -309,13 +261,10 @@ Statement & What happens \\
 \end{table}
 
 Two statements carry most of the design's weight. Duplicate labels were the main error type in every
-experiment: 68\% of v1's wrong elements on step commands had exactly the same label as the right one (E4).
-The \texttt{near} form lets the planner say which copy it means, and the runtime takes the copy closest to the
-anchor in the page; where the planner foresaw the duplicates it cut LLM calls by about 36--67\% on those tasks with no wrong click
-(E19; $-32$\% overall, $p \approx 0.07$, not significant). The anchor may also be plain text, such as a product name that is not a link (E32). \texttt{open next
-result} needs no item name, so the planner can plan past a result page it has not seen; it made all three
-result-list tasks one-call tasks (E21). Both are structural rules that needed no training. The example in
-Listing~\ref{lst:design-poetry} is taken from the language specification.
+experiment (E4). The \texttt{near} form lets the planner say which copy it means, and the runtime takes the copy
+closest to the anchor, which may also be plain text such as a product name (E19, E32). \texttt{open next result}
+needs no item name, so the planner can plan past a result page it has not seen (E21). Both are structural rules
+that needed no training. Listing~\ref{lst:design-poetry} is an example from the language specification.
 
 \begin{lstlisting}[caption={A plan-language program: open the first three books of a category.},label={lst:design-poetry}]
 # "open the first three books in the Poetry category"
@@ -329,42 +278,31 @@ done "opened three Poetry books"
 \subsection{Failures become patches}
 
 When DOMPilot defers, or the browser fails (element gone, covered, or not visible), the line is not run. The
-interpreter sends the planner the goal, the program with the failing line marked, the reason, the numbered
-element list, the recent log, the start of the page's visible text and the earlier failed attempts (E41). The
-planner replies with lines that \emph{replace} the failing one --- often a clearer description, a
-\texttt{near}, or \texttt{pick N} --- and the run continues from there. The patch instructions say ``only the
+planner receives the goal, the program with the failing line marked, the reason, the element list, the recent
+log, the start of the page text and earlier failed attempts (E41), and replies with lines that \emph{replace}
+the failing one --- often a clearer description, a \texttt{near}, or \texttt{pick N}. It is asked for ``only the
 replacement'', because a planner that returned the whole program re-ran finished steps on the wrong page (E19).
-Budgets bound every run: at most 30 actions and 12 LLM calls, and four LLM calls in a row without an action
-stop the run as ``stuck''.
+Every run is bounded to 30 actions and 12 LLM calls, and four LLM calls in a row without an action stop it as
+``stuck''.
 
 \subsection{Guards against false ``done'' and irreversible actions}
 
-A run that ends with \texttt{done} has not necessarily succeeded. Several guards came from false ``done'' cases
-found in the logs:
+A run that ends with \texttt{done} has not necessarily succeeded. Guards added after false ``done'' cases in the
+logs:
 \begin{itemize}
-  \item A planner checking an outcome with \texttt{if text} had to guess a confirmation message it had never
-        seen; the check failed, and the planner re-submitted a form four or more times (E23). Since then,
-        reports and patches include the first 1,200 characters of the page text, \texttt{if text} is not
-        offered by default, and pressing the same submit, save or confirm button twice on one page stops the
-        run.
-  \item A \texttt{done} inside a \texttt{do} expansion ends only that sub-goal, not the whole task (E32).
-  \item A guessed \texttt{if found "Confirm"} that silently skipped a real ``Delete user'' dialog led to a false
-        \texttt{done}; \texttt{if found} now answers ``no'' only when no dialog is open, and otherwise asks the
-        planner (E37).
-  \item A \texttt{done} right after an action that made a new error message appear, or a guessed error check
-        that misses an error sentence on the page, goes back to the planner (E38, corrected in E39 so that old
-        or static page text does not count as a new error).
-  \item Typed text is read back from the field, so a page that cleared the field cannot produce a silent
-        success (E41).
+  \item Pressing the same submit, save or confirm button twice on one page stops the run, and \texttt{if text}
+        is not offered by default, because a planner guessing an unseen confirmation message re-submitted a
+        form four or more times (E23).
+  \item A \texttt{done} inside a \texttt{do} expansion ends only that sub-goal (E32), and \texttt{if found}
+        answers ``no'' only when no dialog is open (E37).
+  \item A \texttt{done} right after a new error message appeared goes back to the planner (E38, corrected in E39
+        so that old or static page text does not count), and typed text is read back from the field (E41).
 \end{itemize}
 
-Irreversible actions have their own guard. A line whose command or element looks irreversible (buy, pay,
-purchase, place order, checkout, delete, send, post, publish, transfer, subscribe, \ldots) is not run without
-permission: a command-line flag in the harness, a confirmation step in the extension, or
-\texttt{allow\_irreversible} in the MCP server; the default is to stop and report. A ``Create'' or ``New \ldots''
-button is pressed once per run. When a click opens an advertising pop-under but the page still changes, the
-click is trusted, except for add, buy, pay, commit and create presses, which go back to the planner before
-\texttt{done}; a commit press that had no effect is never clicked again (E45, E48).
+A line whose command or element looks irreversible (buy, pay, delete, send, publish, \ldots) is not run without
+permission --- a flag in the harness, a confirmation in the extension, or \texttt{allow\_irreversible} in the
+MCP server; the default is to stop and report. A ``Create'' button is pressed once per run, and a commit press
+that had no effect is never clicked again (E45, E48).
 
 %=====================================================================================================
 \section{Site memory}\label{sec:design-memory}
@@ -400,50 +338,35 @@ on the same site recalls a fitting program and needs the planner only when nothi
 \subsection{What is stored}
 
 \begin{itemize}
-  \item \textbf{Programs as templates.} The stored program is the \emph{effective} program of a verified run:
-        what actually ran, with every patch, report reply and \texttt{pick} applied (a \texttt{pick} is stored as
-        a labelled \texttt{click}, so it can be replayed). Values of the goal that appear in data positions of
-        the program --- typed or searched text, targets and anchors that are not just interface words, and
-        \texttt{repeat} counts --- become numbered slots. The program learned for ``add the Red Lamp to the
-        cart'' therefore also serves ``add the Blue Mug to the cart''. A template needs at least two fixed
-        words, and a slot may not grow much beyond the original value or gain an ``and'', so a two-item goal
-        does not fit a one-item template (E36).
-  \item \textbf{Element decisions.} For a command on a kind of page (its path pattern), the element that worked
-        (role, label, which copy). These skip the model on later runs; no remembered choice is used among
-        identical copies (E45).
-  \item \textbf{A page map.} The labels seen on each kind of page. On the first visit of a new goal the planner
-        receives this map and the programs of similar goals, so it can name elements correctly before it has
-        seen the pages.
-  \item \textbf{A training log.} Every action of a verified run (page elements, command, chosen element, and
-        whether the model, the exact path, the memory or the LLM chose it) is appended for a later fine-tune of
-        the executor (E35). An LLM's choice after a deferral is the most useful label, because it corrects the
-        model where it was unsure.
+  \item \textbf{Programs as templates.} The \emph{effective} program of a verified run (what actually ran, with
+        every patch and \texttt{pick} applied), with the goal's values in data positions turned into numbered
+        slots: the program learned for ``add the Red Lamp to the cart'' also serves ``add the Blue Mug to the
+        cart''. A two-item goal does not fit a one-item template (E36).
+  \item \textbf{Element decisions.} The element that worked for a command on a kind of page, which skips the
+        model on later runs; none is used among identical copies (E45).
+  \item \textbf{A page map.} The labels seen on each kind of page, given to the planner on the first visit of a
+        new goal together with similar programs.
+  \item \textbf{A training log.} Every action of a verified run, appended for a later fine-tune of the executor
+        (E35); an LLM's choice after a deferral is the most useful label.
 \end{itemize}
 
 \subsection{Recall and trust}
 
-At the start of a run the memory is asked for a program in three ways, strongest first: the \emph{exact} goal
-seen before; a \emph{template} whose pattern the new goal fits; and a \emph{fuzzy} fit, which aligns the words
-of a paraphrased goal with a template (synonyms only, at least half of the content words exact). Fuzzy recall is
-deliberately strict: words such as \emph{in}, \emph{out}, \emph{up} and \emph{off} count as content, so ``log out''
-never replays a ``log in'' program (E38, E39). A recalled program is not trusted blindly: it still runs line by
-line through DOMPilot, and any line that fails is patched by the planner, after which the run is learned again.
+At the start of a run the memory is asked for a program in three ways, strongest first: the \emph{exact} goal;
+a \emph{template} the new goal fits; and a strict \emph{fuzzy} fit for paraphrases, under which ``log out''
+never replays a ``log in'' program (E38, E39). A recalled program still runs line by line through DOMPilot, and
+a failing line is patched by the planner, after which the run is learned again.
 
-Every stored item counts its wins and fails, and an item that fails as often as it wins is no longer used.
-Items have a trust level. A \emph{verified} item comes from a run whose end state was checked (a benchmark
-check, the \texttt{expect\_text} of an MCP test, or an MCP session closed with \texttt{goal\_achieved}, where the
-calling agent's own judgement is trusted). A \emph{candidate} comes from a run that only ended in
-\texttt{done} with nothing to check it, as in the extension; it is recalled only after two wins with no fail, or
-when no verified item fits. A remembered click on a commit- or create-like control needs two wins before it is
-reused, because a wrong remembered commit is worse than a slow right one (E36).
+Every stored item counts its wins and fails, and one that fails as often as it wins is no longer used. A
+\emph{verified} item comes from a run whose end state was checked (a benchmark check, an MCP test's
+\texttt{expect\_text}, or an MCP session closed with \texttt{goal\_achieved}, where the calling agent's own
+judgement is trusted). A \emph{candidate} comes from a run that only ended in \texttt{done}, as in the
+extension; it is recalled only after two wins with no fail, or when no verified item fits. A remembered commit-
+or create-like click also needs two wins, because a wrong remembered commit is worse than a slow right one (E36).
 
-Secrets are never stored. A value typed into a password-like field (password, PIN, one-time code, card number,
-API key, \ldots) is kept only as a template slot, never literally; if it cannot be a slot, the program is not
-stored at all. Secrets seen in a run are also removed from decisions, page maps and the training log (E36,
-E45).
-
-In the localhost benchmark on the final code, a goal repeated after a successful first run needed 0.23 planner
-calls instead of 2.43, and 5.0\,s instead of 19.9\,s (E48). Chapter~6 gives the full learning-curve results.
+Secrets are never stored: a value typed into a password-like field is kept only as a template slot, or the
+program is not stored, and secrets are removed from decisions, page maps and the training log (E36, E45).
+Chapter~6 gives the learning-curve results (E48).
 
 %=====================================================================================================
 \section{Interfaces}\label{sec:design-interfaces}
@@ -451,46 +374,20 @@ calls instead of 2.43, and 5.0\,s instead of 19.9\,s (E48). Chapter~6 gives the 
 The interpreter talks to the browser and to the planner only through two small interfaces. An \emph{environment}
 offers \texttt{observe()} (the element list, never older than two seconds, E31), \texttt{act()} and
 \texttt{back()}, plus optional page text and text-anchor lookup; a \emph{planner} offers \texttt{write},
-\texttt{patch}, \texttt{report} and \texttt{expand}. The same interpreter therefore drives three front ends.
-Chapter~5 describes their implementation.
-
-\paragraph{Python and Playwright harness.} The research harness opens a page in headless Chromium through
-Playwright \cite{playwright}, runs the planner (Claude Haiku through the Claude Code command line, with no tools)
-and the interpreter, and checks the final page against the task's own end-state condition. All benchmarks use
-this path; with its task checks it is, together with the MCP test tools, a path where an independent check
-tells the memory which programs are verified.
-
-\paragraph{Chrome extension and local server.} For interactive use, a Manifest V3 side-panel extension reads the
-page with the same collector (in every frame) and performs actions with DOM events, using the full pointer and
-mouse event sequence for clicks, because some players ignore a bare \texttt{click()} (E31). A local server on the
-same machine runs the planner and DOMPilot and returns one decision at a time. The extension cannot trigger CSS
-hover, and it has no independent check, so what it learns stays a candidate until it wins again.
-
-\paragraph{MCP server.} DOMPilot is also a Model Context Protocol server \cite{mcp}, so any AI agent can use it
-as its ``browser hands''. Here the calling agent \emph{is} the planner, and no second LLM is involved: the agent
-opens a session with a goal, sends plan-language steps, and closes the session saying whether the goal was
-achieved. DOMPilot never clicks a guess: it stops at the first step it cannot do and says why. In the end-to-end
-test the agent's three steps took 7.2\,s; a step naming a missing element was refused with nothing clicked; and
-after the session was closed as successful, the same goal returned the remembered program, which replayed in
-1.9\,s (E52). Listing~\ref{lst:design-mcp} shows the session as the calling agent sees it.
-
-\begin{lstlisting}[caption={An MCP session: the calling agent plans, DOMPilot acts and remembers (E52).},label={lst:design-mcp}]
-dompilot_open  url=http://localhost:8765/shop/  goal="search for running shoes and open the Nike Revolution 7"
-dompilot_act   type "running shoes" into "Search"
-               click "Search"
-dompilot_act   click Nike Revolution 7          -> ok: link "Nike Revolution 7 Running Shoes"
-dompilot_close goal_achieved=true               -> learned, 3 steps remembered
-(later, same goal)
-dompilot_open  ... -> remembered_program: type "running shoes" into "Search" / click "Search" / click "Nike Revolution 7"
-\end{lstlisting}
+\texttt{patch}, \texttt{report} and \texttt{expand}. The same interpreter therefore drives three front ends,
+whose implementation is described in Chapter~5. The \textbf{Playwright harness} \cite{playwright} runs all
+benchmarks and checks each final page against the task's end-state condition. The \textbf{Chrome extension},
+with a local server, is for interactive use; it cannot trigger CSS hover and has no independent check, so what
+it learns stays a candidate. The \textbf{MCP server} \cite{mcp} lets any AI agent use DOMPilot as its ``browser
+hands'': the calling agent \emph{is} the planner, and DOMPilot stops at the first step it cannot do and says
+why, never clicking a guess (E52).
 
 %=====================================================================================================
 \section{Design decisions}\label{sec:design-decisions}
 
-Table~\ref{tab:design-decisions} summarises the main design decisions, the alternative each one replaced, and
-the evidence behind it. Most decisions were tested by an experiment whose hypothesis was written before the
-result. One was not: Laya replaced DOMPilot v1 as the executor by the student's decision, and the experiments
-measured what that switch cost rather than deciding it.
+Table~\ref{tab:design-decisions} summarises the main design decisions, the alternatives they replaced, and the
+evidence. Most were tested by an experiment whose hypothesis was written before the result. One was not: Laya
+replaced DOMPilot v1 by the student's decision, and the experiments measured what that switch cost.
 
 \begin{table}[t]
 \centering
@@ -529,7 +426,6 @@ Laya (mmBERT-base, 322M) as the executor
 \end{tabularx}
 \end{table}
 
-Taken together, the decisions move work away from the slow, expensive component. The LLM plans once; DOMPilot
-grounds every line on the CPU and hands back only what it cannot decide safely; the site memory turns successful
-runs into programs that need no planner at all. The next chapter describes the two decision models that do the
-grounding.
+Together, the decisions move work away from the slow, expensive component: the LLM plans once, DOMPilot grounds
+every line on the CPU and hands back what it cannot decide safely, and the site memory turns successful runs
+into programs that need no planner. The next chapter describes the two decision models.
