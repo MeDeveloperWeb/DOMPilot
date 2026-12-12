@@ -1,0 +1,188 @@
+{
+ "summary": {
+  "first_run_ok": true,
+  "first_run_steps": [
+   "ok",
+   "ok"
+  ],
+  "first_run_seconds": 7.2,
+  "unknown_element_refused": true,
+  "remembered_program": "type \"running shoes\" into \"Search\"\nclick \"Search\"\nclick \"Nike Revolution 7\"",
+  "replay_ok": true,
+  "replay_status": "ok",
+  "replay_seconds": 1.9,
+  "open_seconds_first": 24.5
+ },
+ "log": [
+  {
+   "tool": "dompilot_open",
+   "args": {
+    "url": "http://localhost:56839/shop/",
+    "goal": "search for running shoes and open the Nike Revolution 7"
+   },
+   "reply": {
+    "session": "open",
+    "url": "http://localhost:56839/shop/",
+    "title": "Kartly - Online Shopping",
+    "text_start": "Kartly Hello, Guest Cart All products Electronics Footwear Clothing Home & Kitchen Bags Free delivery on orders above ₹999 Big Winter Sale Up to 70% off on top brands. Use code SAVE10 for an extra 10% off. Shop by category Electronics Footwear Clothing Home & Kitchen Bags All products Showing 12 of 36 products N Nike Revolution 7 Running Shoes ₹3,695 ₹4,495 18% off ★ 4.3 (8,211) 5 sizes · 3 colours b boAt Airdopes 141 Wireless Earbuds ₹1,299 ₹4,490 71% off ★ 4.1 (1,20,344) L Levi's 511 Slim Fit Jeans ₹2,599 ₹3,999 35% off ★ 4.2 (12,877) 5 sizes · 2 colours P Prestige Electric Kettle PKOSS 1.5L",
+    "elements_total": 36,
+    "_seconds": 24.5
+   }
+  },
+  {
+   "tool": "dompilot_act",
+   "args": {
+    "command": "type \"running shoes\" into \"Search\"\nclick \"Search\""
+   },
+   "reply": {
+    "status": "ok",
+    "did": [
+     "input \"Search for products, brands and more\" <- type running shoes into Search [model]",
+     "button \"Search\" <- click Search [model]"
+    ],
+    "_seconds": 3.8,
+    "page_url": "http://localhost:56839/shop/search?q=running%20shoes"
+   }
+  },
+  {
+   "tool": "dompilot_act",
+   "args": {
+    "command": "click Nike Revolution 7"
+   },
+   "reply": {
+    "status": "ok",
+    "did": [
+     "link \"Nike Revolution 7 Running Shoes\" <- click Nike Revolution 7 [model]"
+    ],
+    "quoted": [
+     "'click Nike Revolution 7' read as 'click \"Nike Revolution 7\"'"
+    ],
+    "_seconds": 3.4,
+    "page_url": "http://localhost:56839/shop/p/nike-revolution-7"
+   }
+  },
+  {
+   "tool": "dompilot_read_page",
+   "args": {
+    "text_chars": 300
+   },
+   "reply": {
+    "url": "http://localhost:56839/shop/p/nike-revolution-7",
+    "title": "Nike Revolution 7 Running Shoes - Kartly",
+    "text_start": "Kartly Hello, Guest Cart All products Electronics Footwear Clothing Home & Kitchen Bags Free delivery on orders above ₹999 Home / Footwear / Nike Revolution 7 Running Shoes N Nike Nike Revolution 7 Running Shoes ★ 4.3 8,211 ratings ₹3,695 M.R.P. ₹4,495 18% off Inclusive of all taxes Size UK 6 UK 7 U",
+    "elements_total": 26,
+    "_seconds": 0.0
+   }
+  },
+  {
+   "tool": "dompilot_close",
+   "args": {
+    "goal_achieved": true
+   },
+   "reply": {
+    "session": "closed",
+    "learned": true,
+    "steps_remembered": 2,
+    "_seconds": 0.3
+   }
+  },
+  {
+   "tool": "dompilot_open",
+   "args": {
+    "url": "http://localhost:56839/shop/"
+   },
+   "reply": {
+    "session": "open",
+    "url": "http://localhost:56839/shop/",
+    "title": "Kartly - Online Shopping",
+    "text_start": "Kartly Hello, Guest Cart All products Electronics Footwear Clothing Home & Kitchen Bags Free delivery on orders above ₹999 Big Winter Sale Up to 70% off on top brands. Use code SAVE10 for an extra 10% off. Shop by category Electronics Footwear Clothing Home & Kitchen Bags All products Showing 12 of 36 products N Nike Revolution 7 Running Shoes ₹3,695 ₹4,495 18% off ★ 4.3 (8,211) 5 sizes · 3 colours b boAt Airdopes 141 Wireless Earbuds ₹1,299 ₹4,490 71% off ★ 4.1 (1,20,344) L Levi's 511 Slim Fit Jeans ₹2,599 ₹3,999 35% off ★ 4.2 (12,877) 5 sizes · 2 colours P Prestige Electric Kettle PKOSS 1.5L",
+    "elements_total": 36,
+    "_seconds": 2.8
+   }
+  },
+  {
+   "tool": "dompilot_act",
+   "args": {
+    "command": "click \"Gift wrapping for pets\""
+   },
+   "reply": {
+    "status": "failed",
+    "did": [],
+    "problem": "line click \"Gift wrapping for pets\" failed: DOMPilot is unsure (no element on the page shares a word with the command, confidence 0.00) (LLM help is off)",
+    "details": [
+     "! click \"Gift wrapping for pets\": DOMPilot is unsure (no element on the page shares a word with the command, confidence 0.00)"
+    ],
+    "_seconds": 0.1,
+    "page_url": "http://localhost:56839/shop/"
+   }
+  },
+  {
+   "tool": "dompilot_close",
+   "args": {},
+   "reply": {
+    "session": "closed",
+    "learned": false,
+    "_seconds": 0.2
+   }
+  },
+  {
+   "tool": "dompilot_open",
+   "args": {
+    "url": "http://localhost:56839/shop/",
+    "goal": "search for running shoes and open the Nike Revolution 7"
+   },
+   "reply": {
+    "session": "open",
+    "remembered_program": "type \"running shoes\" into \"Search\"\nclick \"Search\"\nclick \"Nike Revolution 7\"",
+    "remembered_from_goal": "search for running shoes and open the Nike Revolution 7",
+    "note": "this site's memory has a program for this goal: send it to dompilot_act as is",
+    "url": "http://localhost:56839/shop/",
+    "title": "Kartly - Online Shopping",
+    "text_start": "Kartly Hello, Guest Cart All products Electronics Footwear Clothing Home & Kitchen Bags Free delivery on orders above ₹999 Big Winter Sale Up to 70% off on top brands. Use code SAVE10 for an extra 10% off. Shop by category Electronics Footwear Clothing Home & Kitchen Bags All products Showing 12 of 36 products N Nike Revolution 7 Running Shoes ₹3,695 ₹4,495 18% off ★ 4.3 (8,211) 5 sizes · 3 colours b boAt Airdopes 141 Wireless Earbuds ₹1,299 ₹4,490 71% off ★ 4.1 (1,20,344) L Levi's 511 Slim Fit Jeans ₹2,599 ₹3,999 35% off ★ 4.2 (12,877) 5 sizes · 2 colours P Prestige Electric Kettle PKOSS 1.5L",
+    "elements_total": 36,
+    "_seconds": 2.7
+   }
+  },
+  {
+   "tool": "dompilot_act",
+   "args": {
+    "command": "type \"running shoes\" into \"Search\"\nclick \"Search\"\nclick \"Nike Revolution 7\""
+   },
+   "reply": {
+    "status": "ok",
+    "did": [
+     "input \"Search for products, brands and more\" <- type running shoes into Search [memory]",
+     "button \"Search\" <- click Search [memory]",
+     "link \"Nike Revolution 7 Running Shoes\" <- click Nike Revolution 7 [memory]"
+    ],
+    "_seconds": 1.9,
+    "page_url": "http://localhost:56839/shop/p/nike-revolution-7"
+   }
+  },
+  {
+   "tool": "dompilot_read_page",
+   "args": {
+    "text_chars": 300
+   },
+   "reply": {
+    "url": "http://localhost:56839/shop/p/nike-revolution-7",
+    "title": "Nike Revolution 7 Running Shoes - Kartly",
+    "text_start": "Kartly Hello, Guest Cart All products Electronics Footwear Clothing Home & Kitchen Bags Free delivery on orders above ₹999 Home / Footwear / Nike Revolution 7 Running Shoes N Nike Nike Revolution 7 Running Shoes ★ 4.3 8,211 ratings ₹3,695 M.R.P. ₹4,495 18% off Inclusive of all taxes Size UK 6 UK 7 U",
+    "elements_total": 26,
+    "_seconds": 0.0
+   }
+  },
+  {
+   "tool": "dompilot_close",
+   "args": {
+    "goal_achieved": true
+   },
+   "reply": {
+    "session": "closed",
+    "learned": true,
+    "steps_remembered": 1,
+    "_seconds": 0.2
+   }
+  }
+ ]
+}

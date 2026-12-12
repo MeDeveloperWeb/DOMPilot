@@ -58,10 +58,13 @@ def client(tmp_path):
     c.close()
 
 
-def test_lists_the_four_tools_with_schemas(client):
+def test_lists_the_tools_with_schemas(client):
     tools = client.request("tools/list")["result"]["tools"]
     assert {t["name"] for t in tools} == {"dompilot_run_test", "dompilot_run_program", "dompilot_get_run",
-                                         "dompilot_list_runs"}
+                                         "dompilot_list_runs", "dompilot_open", "dompilot_act",
+                                         "dompilot_read_page", "dompilot_close"}
+    act = next(t for t in tools if t["name"] == "dompilot_act")
+    assert "THE PLAN LANGUAGE" in act["description"] and act["inputSchema"]["required"] == ["command"]
     prog = next(t for t in tools if t["name"] == "dompilot_run_program")
     assert "THE PLAN LANGUAGE" in prog["description"]           # the caller learns the language here
     assert prog["inputSchema"]["required"] == ["url", "program"]
@@ -104,3 +107,36 @@ def test_slow_run_returns_running_then_get_run_waits(tmp_path):
     stderr = c.close()
     assert "noise from a library" in stderr and "raw noise on fd 1" in stderr   # printed, but not on stdout
     assert not any("noise" in line for line in c.raw)
+
+
+def test_step_by_step_session_the_caller_plans(client):
+    # E52: the calling agent is the planner - open, act, read, close; no session -> a clear error
+    res, err = client.tool("dompilot_act", command='click "Add to basket"')
+    assert res["isError"] and "dompilot_open first" in err
+    _, opened = client.tool("dompilot_open", url="localhost:3000", goal="add the lamp to the basket")
+    assert opened["session"] == "open" and opened["elements"]
+    _, acted = client.tool("dompilot_act", command="click Add to basket")
+    assert acted["status"] == "ok" and acted["quoted"] == ["'click Add to basket' read as 'click \"Add to basket\"'"]
+    _, page = client.tool("dompilot_read_page")
+    assert page["url"].startswith("http://localhost:3000")
+    _, closed = client.tool("dompilot_close", goal_achieved=True)
+    assert closed["session"] == "closed"
+    _, again = client.tool("dompilot_close")
+    assert again["session"] == "none"
+
+
+def test_quote_steps_only_touches_unquoted_simple_forms():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("mcp_quote", SERVER)
+    # importing the server swaps stdout/stdin; test the pure function through a copy of its source instead
+    src = SERVER.read_text(encoding="utf-8")
+    start, end = src.index("_QUOTE_FORMS = ["), src.index("class Session:")
+    ns = {"re": __import__("re")}
+    exec(src[start:end], ns)
+    q = ns["quote_steps"]
+    assert q("click Add to basket")[0] == 'click "Add to basket"'
+    assert q("type blue lamp into Search")[0] == 'type "blue lamp" into "Search"'
+    assert q("select 2 from Quantity")[0] == 'select "2" from "Quantity"'
+    assert q('click "Delete" near "Ravi"') == ('click "Delete" near "Ravi"', [])
+    assert q("open first result") == ("open first result", [])          # plan-language keywords stay as they are
+    assert q("repeat 3:\n  click next") == ("repeat 3:\n  click next", [])

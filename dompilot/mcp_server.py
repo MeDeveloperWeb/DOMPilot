@@ -1,5 +1,6 @@
 r"""
-DOMPilot as an MCP server (stdio), so another agent can run browser tests with DOMPilot.
+DOMPilot as an MCP server (stdio), so any AI agent can use DOMPilot as its browser hands: the agent plans,
+DOMPilot finds the element and acts (E52), or runs a whole program / test.
 
     register once (Claude Code, in the project to test):
     claude mcp add dompilot -- D:\re-light\minor-project\.venv\Scripts\python.exe D:\re-light\minor-project\dompilot\mcp_server.py
@@ -9,6 +10,10 @@ Tools
     dompilot_run_program  url + a plan-language program the CALLER wrote (no planner call when it works)
     dompilot_get_run      a run's result (waits for a running one), optionally with its full trace
     dompilot_list_runs    the latest runs
+    dompilot_open         step by step (E52): open a URL in a session browser (+ goal: the site memory's program)
+    dompilot_act          one or more plan-language steps; DOMPilot grounds and acts, no LLM inside
+    dompilot_read_page    the session page: url, title, text, numbered elements
+    dompilot_close        close; goal_achieved=true -> the steps are learned for this site
 
 Every run is traced for review (RESEARCH E32): runs/<id>/trace.json (program, log, every page read with its
 element list, every action), step_NN.png after each action, final.png; one line per run in runs/index.jsonl.
@@ -78,7 +83,9 @@ TOOLS = [
      "description": ("Run a browser test with DOMPilot: give the start URL and the goal in plain words; an LLM "
                      "planner writes a short program once and DOMPilot (a small, fast model) does the clicks and "
                      "typing. Returns passed/failed, what failed, the final page and screenshots. One run at a "
-                     "time; a fresh browser profile each run (not signed in anywhere)."),
+                     "time; a fresh browser profile each run (not signed in anywhere). Needs the Claude Code CLI "
+                     "on this machine for its planner - if you are an AI agent yourself, prefer "
+                     "dompilot_run_program or the step-by-step tools (dompilot_open / dompilot_act): you plan."),
      "inputSchema": {"type": "object", "required": ["url", "goal"], "properties": dict(
          url={"type": "string", "description": "Start page, e.g. http://localhost:3000/login"},
          goal={"type": "string", "description": "What to do, e.g. 'log in as demo@example.com with password "
@@ -87,9 +94,10 @@ TOOLS = [
          **_COMMON)}},
     {"name": "dompilot_run_program",
      "description": ("Run a plan-language program YOU write; DOMPilot executes each line (~1-2 s per line). "
-                     "Cheaper and more predictable than dompilot_run_test. With llm_help (default) a line "
-                     "DOMPilot cannot do is fixed by its LLM planner; with llm_help=false the run stops there "
-                     "and tells you which line failed and why, with the page's elements, so you can fix the "
+                     "Cheaper and more predictable than dompilot_run_test. By default (llm_help=false, E52) a line "
+                     "DOMPilot cannot do stops the run; with llm_help=true it is fixed by DOMPilot's own LLM planner "
+                     "(needs the Claude Code CLI). When it stops, the reply "
+                     "tells you which line failed and why, with the page's elements, so you can fix the "
                      "program and run it again (then do not use do / report / pick). Put the success check in "
                      "expect_text rather than in the program. Obvious slips (other quotes, a trailing 'button', "
                      "`for \"X\"` meaning near) are corrected; the result's parse_fixes shows how such lines "
@@ -98,7 +106,7 @@ TOOLS = [
          url={"type": "string", "description": "Start page"},
          program={"type": "string", "description": "Plan-language program, one statement per line"},
          goal={"type": "string", "description": "What the program is for (helps the LLM fix a failed line)"},
-         llm_help={"type": "boolean", "default": True},
+         llm_help={"type": "boolean", "default": False},
          **_COMMON)}},
     {"name": "dompilot_get_run",
      "description": "A run's result by run_id. Waits up to wait_s for a running one. details=true adds the "
@@ -111,6 +119,42 @@ TOOLS = [
      "description": "The latest DOMPilot runs (newest first): id, verdict, goal, time.",
      "inputSchema": {"type": "object", "properties": {
          "limit": {"type": "integer", "default": 20, "minimum": 1, "maximum": 200}}}},
+    # --- step by step: YOU are the planner, DOMPilot finds the element and acts (no LLM inside, E52) -------------
+    {"name": "dompilot_open",
+     "description": ("Start a browser session at a URL (closes the previous session). Step-by-step mode: you decide "
+                     "each step and send it with dompilot_act; DOMPilot's small local model finds the right element "
+                     "and clicks / types - no screenshots, no CSS selectors, no second LLM. Returns the page: url, "
+                     "title, the start of its visible text and its numbered elements. Give `goal` so DOMPilot can "
+                     "learn this site: if it did this goal (or one of the same shape) here before, the reply has "
+                     "`remembered_program` - send it to dompilot_act as is."),
+     "inputSchema": {"type": "object", "required": ["url"], "properties": {
+         "url": {"type": "string", "description": "Start page, e.g. https://books.toscrape.com"},
+         "goal": {"type": "string", "description": "What you are trying to do here (for the site memory)"},
+         "allow_irreversible": _COMMON["allow_irreversible"],
+         "show_browser": _COMMON["show_browser"],
+         "max_elements": {"type": "integer", "default": 60, "minimum": 5, "maximum": 300}}}},
+    {"name": "dompilot_act",
+     "description": ("Do one or more steps in the open session, one per line, in DOMPilot's plan language, e.g. "
+                     "`click \"Add to basket\"`, `type \"blue lamp\" into \"Search\"`, `select \"2\" from \"Quantity\"`, "
+                     "`click \"Delete\" near \"Ravi Kumar\"`, `open first result`. Unquoted simple forms "
+                     "(`click Add to basket`, `type blue lamp into Search`) are quoted for you. Name elements the way "
+                     "the page shows them. Stops at the first step DOMPilot cannot do and says why, with the page's "
+                     "elements, so you can send a better step. Returns what was done and the page after.\n\n"
+                     + LANGUAGE),
+     "inputSchema": {"type": "object", "required": ["command"], "properties": {
+         "command": {"type": "string", "description": "One or more plan-language steps, one per line"},
+         "max_elements": {"type": "integer", "default": 60, "minimum": 5, "maximum": 300}}}},
+    {"name": "dompilot_read_page",
+     "description": "The open session's current page: url, title, visible text (start) and numbered elements.",
+     "inputSchema": {"type": "object", "properties": {
+         "max_elements": {"type": "integer", "default": 120, "minimum": 5, "maximum": 300},
+         "text_chars": {"type": "integer", "default": 1500, "minimum": 0, "maximum": 8000}}}},
+    {"name": "dompilot_close",
+     "description": ("Close the session. Say whether the goal was achieved: if true, DOMPilot remembers the steps "
+                     "that worked for this site and goal, so next time dompilot_open returns them as "
+                     "`remembered_program` (typed passwords are never stored)."),
+     "inputSchema": {"type": "object", "properties": {
+         "goal_achieved": {"type": "boolean", "description": "true only if you checked the page and the goal is done"}}}},
 ]
 
 
@@ -205,15 +249,22 @@ class Runs:
         self.q: queue.Queue = queue.Queue()
         self.rt = None
         self.lock = threading.Lock()
+        self.busy = threading.Lock()                      # one model user at a time: runs and the session (E52)
+        self.load_lock = threading.Lock()
         RUNS.mkdir(parents=True, exist_ok=True)
         threading.Thread(target=self._worker, daemon=True).start()
 
-    def submit(self, kind: str, args: dict) -> str:
-        url = (args.get("url") or "").strip()
+    @staticmethod
+    def check_url(raw) -> str:
+        url = (raw or "").strip()
         if "://" not in url:
             url = "http://" + url if url.startswith(("localhost", "127.0.0.1")) else "https://" + url
         if urlparse(url).scheme not in ("http", "https") or not urlparse(url).netloc:
-            raise BadInput(f"url must be an http(s) address, got {args.get('url')!r}")
+            raise BadInput(f"url must be an http(s) address, got {raw!r}")
+        return url
+
+    def submit(self, kind: str, args: dict) -> str:
+        url = self.check_url(args.get("url"))
         if kind == "test" and not (args.get("goal") or "").strip():
             raise BadInput("goal is empty")
         if kind == "program" and not (args.get("program") or "").strip():
@@ -222,7 +273,7 @@ class Runs:
         (RUNS / run_id).mkdir(parents=True)
         job = {"run_id": run_id, "kind": kind, "url": url, "goal": (args.get("goal") or "").strip(),
                "program": args.get("program"), "expect_text": (args.get("expect_text") or "").strip(),
-               "llm_help": bool(args.get("llm_help", True)), "allow_irreversible": bool(args.get("allow_irreversible", False)),
+               "llm_help": bool(args.get("llm_help", False)), "allow_irreversible": bool(args.get("allow_irreversible", False)),
                "max_actions": int(args.get("max_actions", 30)), "max_llm": int(args.get("max_llm_calls", 12)),
                "show": bool(args.get("show_browser", False)), "state": "queued", "queued_at": time.time(),
                "done": threading.Event(), "result": None}
@@ -252,8 +303,12 @@ class Runs:
     def _load(self) -> None:
         """Import torch + load Laya. Slow (1-10 min, depends on free RAM), so it starts with the server,
         in this worker thread: the protocol answers meanwhile and the first job just waits for it."""
-        if FAKE or self.rt is not None:
-            return
+        with self.load_lock:
+            if FAKE or self.rt is not None:
+                return
+            self._load_now()
+
+    def _load_now(self) -> None:
         t0 = time.monotonic()
         print("loading DOMPilot's model in the background ...", file=sys.stderr, flush=True)
         from runtime import DEFAULT_CKPT, Runtime
@@ -276,7 +331,8 @@ class Runs:
             job["state"] = "running"
             trace = RunTrace(RUNS / run_id)
             try:
-                result = self._execute(job, trace)
+                with self.busy:
+                    result = self._execute(job, trace)
             except Exception as e:                    # DOMPilot itself broke: say so, keep serving
                 trace.say(traceback.format_exc())
                 result = self._result(job, trace, None, error=f"{type(e).__name__}: {e}")
@@ -364,6 +420,192 @@ class Runs:
         return out
 
 
+# ----------------------------------------------------------------------------- step by step (E52)
+
+_QUOTE_FORMS = [   # unquoted simple steps an agent may send -> the plan language's quoted form
+    (re.compile(r'^(click|open|check|uncheck)\s+(?!")(.+?)\s*$', re.I), lambda m: f'{m[1].lower()} "{m[2]}"'),
+    (re.compile(r'^type\s+(?!")(.+?)\s+into\s+(?!")(.+?)\s*$', re.I), lambda m: f'type "{m[1]}" into "{m[2]}"'),
+    (re.compile(r'^select\s+(?!")(.+?)\s+from\s+(?!")(.+?)\s*$', re.I), lambda m: f'select "{m[1]}" from "{m[2]}"'),
+]
+
+
+_KEYWORD_STEP = re.compile(r'^(open|click)\s+(first|next|last|previous|\d+(st|nd|rd|th))\b', re.I)
+
+
+def quote_steps(text: str) -> tuple[str, list[str]]:
+    """`click Add to basket` -> `click "Add to basket"` (only lines that have no quote at all)."""
+    out, fixes = [], []
+    for line in text.splitlines():
+        s = line.strip()
+        new = s
+        # plan-language forms with no quotes (`open first result`, `click next "X"`) stay as they are
+        if s and '"' not in s and not s.endswith(":") and not _KEYWORD_STEP.match(s):
+            for rx, fix in _QUOTE_FORMS:
+                m = rx.match(s)
+                if m:
+                    new = fix(m)
+                    break
+        if new != s:
+            fixes.append(f"{s!r} read as {new!r}")
+        out.append(line.replace(s, new) if s else line)
+    return "\n".join(out), fixes
+
+
+class Session:
+    """One browser the calling agent drives step by step: it plans, DOMPilot grounds and acts. Playwright's sync
+    API belongs to the thread that started it, so every operation runs in this class's own thread; `busy` (shared
+    with Runs) keeps one model user at a time."""
+
+    def __init__(self, runs: "Runs"):
+        self.runs = runs
+        self.q: queue.Queue = queue.Queue()
+        self.pw = self.browser = self.page = self.env = self.it = self.site = None
+        self.goal, self.lines, self.recalled, self.log = "", [], None, []
+        self.goal_url = None
+        threading.Thread(target=self._thread, daemon=True).start()
+
+    def call(self, op: str, args: dict, timeout: float = WAIT_MAX) -> dict:
+        box = {"done": threading.Event()}
+        self.q.put((op, args, box))
+        if not box["done"].wait(timeout):
+            return {"state": "running", "note": f"{op} is still running; call dompilot_read_page in a moment"}
+        if "error" in box:
+            raise box["error"]
+        return box["result"]
+
+    def _thread(self) -> None:
+        while True:
+            op, args, box = self.q.get()
+            try:
+                with self.runs.busy:
+                    box["result"] = getattr(self, "_" + op)(args)
+            except BadInput as e:
+                box["error"] = e
+            except Exception as e:                           # keep serving; the agent sees what broke
+                traceback.print_exc()
+                box["error"] = BadInput(f"DOMPilot error in {op}: {type(e).__name__}: {e}")
+            box["done"].set()
+
+    # -- what the agent sees ------------------------------------------------------------------------------
+    def _view(self, max_elements: int = 60, text_chars: int = 600) -> dict:
+        if FAKE:
+            return {"url": self.goal_url, "title": "fake", "text_start": "Welcome back",
+                    "elements": ['[0] button "Add to basket"', '[1] input "Search"'], "elements_total": 2}
+        els = self.env.observe()
+        text = " ".join(self.env.text().split()) if text_chars else ""
+        return {"url": self.page.url, "title": self.env.title, "text_start": text[:text_chars],
+                "elements": [_line(e) for e in els[:max_elements]], "elements_total": len(els)}
+
+    def _need(self) -> None:
+        if self.page is None and not (FAKE and getattr(self, "goal_url", None)):
+            raise BadInput("no open session - call dompilot_open first")
+
+    # -- operations (run in the session thread) -------------------------------------------------------------
+    def _open(self, args: dict) -> dict:
+        url = Runs.check_url(args.get("url"))
+        self._close({"goal_achieved": None})
+        self.goal = (args.get("goal") or "").strip()
+        self.lines, self.recalled, self.log = [], None, []
+        if FAKE:
+            self.goal_url = url
+            return {"session": "open", **self._view()}
+        if self.runs.rt is None:
+            self.runs._load()
+        from memory import SiteMemory
+        from playwright.sync_api import sync_playwright
+        from plan_run import PlaywrightEnv, UA, normalize_url
+        from plan_lang import Interpreter
+        self.pw = sync_playwright().start()
+        show = bool(args.get("show_browser", False))
+        self.browser = self.pw.chromium.launch(headless=not show, args=["--disable-http2"], slow_mo=150 if show else 0)
+        self.page = self.browser.new_page(viewport={"width": 1280, "height": 800}, user_agent=UA)
+        self.page.goto(normalize_url(url), wait_until="domcontentloaded", timeout=30000)
+        self.page.wait_for_timeout(1000)
+        say = lambda line: (self.log.append(line), print(line, file=sys.stderr, flush=True))   # noqa: E731
+        self.runs.rt.history = []
+        self.env = PlaywrightEnv(self.page, self.runs.rt, say=say)
+        self.site = SiteMemory(self.page.url)
+        self.it = Interpreter(self.runs.rt, self.env, OffPlanner(), self.goal or "step-by-step session",
+                              max_actions=500, max_llm=0, allow_irreversible=bool(args.get("allow_irreversible", False)),
+                              say=say, memory=self.site)
+        out = {"session": "open"}
+        if self.goal:
+            hit = self.site.recall(self.goal)
+            if hit is not None:
+                program, self.recalled = hit
+                out["remembered_program"] = program
+                out["remembered_from_goal"] = self.recalled["goal"]
+                out["note"] = "this site's memory has a program for this goal: send it to dompilot_act as is"
+        return {**out, **self._view(int(args.get("max_elements", 60)))}
+
+    def _act(self, args: dict) -> dict:
+        self._need()
+        raw = str(args.get("command") or "")
+        if not raw.strip():
+            raise BadInput("command is empty")
+        text, fixes = raw, []
+        try:                                                 # valid plan language is never rewritten
+            if not FAKE:
+                self.it._parse(raw)
+            else:
+                raise ValueError
+        except Exception:
+            text, fixes = quote_steps(raw)
+        if FAKE:
+            self.lines.append(text)
+            return {"status": "ok", "did": [f"fake: {text}"], **({"quoted": fixes} if fixes else {}), "page": self._view()}
+        before, log_at = len(self.it.acted), len(self.log)
+        r = self.it.run(text)
+        did = [f'{role} "{label}"' + (f" (copy {nth + 1})" if nth else "") + f" <- {cmd} [{how}]"
+               for (_u, cmd, role, label, nth, how) in self.it.acted[before:]]
+        ok = r["status"] in ("finished", "done")
+        if ok:
+            self.lines.append(self.it.effective_program())
+        out = {"status": "ok" if ok else ("needs_ok" if r["status"] == "ask" else "failed"), "did": did}
+        if not ok:
+            out["problem"] = r["message"]
+            problems = [l.strip() for l in self.log[log_at:] if l.strip().startswith("!")]
+            if problems:
+                out["details"] = problems[-3:]
+            if r["status"] == "ask":
+                out["note"] = ("this step looks irreversible (buy / pay / delete / send ...); DOMPilot did not press it. "
+                               "Open the session with allow_irreversible=true only on your own test app.")
+        if fixes:
+            out["quoted"] = fixes
+        if r.get("parse_fixes"):
+            out["parse_fixes"] = [f"line {f['line']}: read {f['written']!r} as {f['read_as']!r}" for f in r["parse_fixes"][:10]]
+        out["page"] = self._view(int(args.get("max_elements", 60)))
+        return out
+
+    def _read_page(self, args: dict) -> dict:
+        self._need()
+        return self._view(int(args.get("max_elements", 120)), int(args.get("text_chars", 1500)))
+
+    def _close(self, args: dict) -> dict:
+        achieved = args.get("goal_achieved")
+        learned = False
+        if self.it is not None and self.site is not None and self.goal and achieved is not None:
+            program = "\n".join(p for p in self.lines if p.strip())
+            if program:
+                try:
+                    self.it.program = self.it._parse(program)
+                    # the agent checked the page itself: a verified run (its "no" counts against a recalled program)
+                    self.it.learn(bool(achieved), self.recalled, verified=bool(achieved))
+                    learned = bool(achieved)
+                except Exception:
+                    traceback.print_exc()
+        for closer in (lambda: self.browser and self.browser.close(), lambda: self.pw and self.pw.stop()):
+            try:
+                closer()
+            except Exception:
+                pass
+        was_open = self.page is not None or (FAKE and getattr(self, "goal_url", None))
+        self.pw = self.browser = self.page = self.env = self.it = self.site = None
+        self.goal_url = None
+        return {"session": "closed" if was_open else "none", "learned": learned,
+                **({"steps_remembered": sum(1 for p in self.lines for l in p.splitlines() if l.strip())} if learned else {})}
+
+
 def details(result: dict) -> dict:
     f = Path(result["trace_dir"]) / "trace.json"
     if not f.exists():
@@ -375,6 +617,7 @@ def details(result: dict) -> dict:
 # ----------------------------------------------------------------------------- protocol (JSON-RPC over stdio)
 
 RUNS_ = None
+SESSION = None
 _write_lock = threading.Lock()
 
 
@@ -391,6 +634,8 @@ def call_tool(name: str, args: dict) -> dict:
     if name == "dompilot_get_run":
         r = RUNS_.wait(str(args.get("run_id", "")), float(args.get("wait_s", 0)))
         return details(r) if args.get("details") and r.get("state") == "done" else r
+    if name in ("dompilot_open", "dompilot_act", "dompilot_read_page", "dompilot_close"):
+        return SESSION.call(name.removeprefix("dompilot_"), args)
     if name == "dompilot_list_runs":
         f = RUNS / "index.jsonl"
         rows = [json.loads(line) for line in f.read_text(encoding="utf-8").splitlines() if line.strip()] if f.exists() else []
@@ -407,9 +652,12 @@ def handle(msg: dict) -> None:
             v = params.get("protocolVersion")
             result = {"protocolVersion": v if v in PROTOCOLS else PROTOCOLS[0],
                       "capabilities": {"tools": {"listChanged": False}},
-                      "serverInfo": {"name": "dompilot", "version": "0.1.0"},
-                      "instructions": "Browser tests with DOMPilot. Prefer dompilot_run_program (you write the plan) "
-                                      "with expect_text; read problems / last_elements when a run fails."}
+                      "serverInfo": {"name": "dompilot", "version": "0.2.0"},
+                      "instructions": ("DOMPilot: a small local model that finds the right element on a web page and clicks / "
+                                       "types it. You are the planner: dompilot_open a URL, then send steps with "
+                                       "dompilot_act (e.g. click \"Add to basket\"), read the reply, continue; "
+                                       "dompilot_close with goal_achieved so DOMPilot learns the site. For a "
+                                       "whole known plan use dompilot_run_program with expect_text.")}
         elif method == "ping":
             result = {}
         elif method == "tools/list":
@@ -431,8 +679,9 @@ def handle(msg: dict) -> None:
 
 
 def main() -> None:
-    global RUNS_
+    global RUNS_, SESSION
     RUNS_ = Runs()
+    SESSION = Session(RUNS_)
     print(f"dompilot MCP server ready (runs in {RUNS}){' [FAKE]' if FAKE else ''}", file=sys.stderr, flush=True)
     for raw in _PROTO_IN:                             # the private copy of stdin (see top)
         line = raw.decode("utf-8", errors="replace").strip()
