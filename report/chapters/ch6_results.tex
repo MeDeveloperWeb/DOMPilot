@@ -605,8 +605,7 @@ MiniLM v1 & -- & 88/115 & -- & -- & -- & -- \\
 Laya base (as downloaded) & -- & 73/115 & -- & 0.0015 & 24/25 + 20/21 & 1,204 / 1,801 ms$^{*}$ \\
 v3: short input, 3 epochs (E49) & 0.966 & 76/115 & 0.58 & 0.004 & 23/25 + 20/21 & 562 ms \\
 v4: full input, lr $10^{-5}$ (E50) & 0.961 & 79/115 & 0.15 & 0.02 & 25/25 + 20/21 & 1,805 ms \\
-v5: from v4, all three forms (E51) & \multicolumn{6}{c}{pending} \\
-% TODO E51: fill the v5 row (val step, element right /115, p vs base, p vs v1, live gates, median time)
+\textbf{v5: from v4, all three forms (E51)} & 0.964 & \textbf{85/115} & \textbf{0.0018} & 0.51 & 24/25 + 20/21 & 1,282 ms \\
 \bottomrule
 \end{tabularx}
 {\footnotesize $^{*}$ Base Laya measured on two days: 1,204\,ms in E43 (quiet machine, the comparison for v3's 562\,ms) and 1,801\,ms alongside v4 in E50.\par}
@@ -618,11 +617,14 @@ worse than MiniLM v1 ($p = 0.004$), and it made one confident wrong action on a 
 The second fine-tune (v4, Experiment E50) used Laya's full input format and gentler training. It was better or
 equal on every measure, and its one shared live miss was much less confident (0.47 against 0.95, so it would hand
 back instead of acting). The Mind2Web gain, however, was not significant with 115 steps ($p = 0.15$), so by the
-rule written in advance base Laya stays the default (H50 partly supported). Both fine-tunes remain below MiniLM v1
-on these steps. A third model (v5) continues from v4
-on every training step written as a goal, a step command and a paraphrase; its test (H51: at least 80 steps and
-significantly better than base) is pending.
-% TODO E51: add the v5 result and verdict for H51 here (and the end-to-end check if it was run).
+rule written in advance base Laya stays the default (H50 partly supported). Both remain below MiniLM v1 on these steps.
+
+The third fine-tune (v5, Experiment E51) continued from v4 on every training step written as a goal, a step
+command \emph{and} a paraphrase. It was right on 85 of the 115 steps: significantly better than base Laya (13
+discordant steps against 1, $p = 0.0018$) and than v4 ($p = 0.031$), and level with MiniLM v1 (85 against 88,
+$p = 0.51$). On the live pages it equalled base Laya (24/25 and 20/21), missing the 25/25 mark, at the same
+speed. H51 is partly supported: the accuracy gain is real, the live-page gain is not.
+% TODO E53: end-to-end result and the default-model decision
 
 \section{Summary of Hypotheses}\label{sec:res-hyp}
 
@@ -658,7 +660,7 @@ H48 & Settle window wins the cost back & Supported (153/180, $p = 0.012$) & E48 
 H32 & MCP test runs give the right verdicts & Supported (5/5) & E32 \\
 H28/49 & Fine-tuned Laya not worse than v1 & Not supported ($p = 0.004$) & E49 \\
 H50 & Full-format fine-tune significantly better than base & Partly ($p = 0.15$, n.s.) & E50 \\
-H51 & v5 $\geq 80/115$, significantly better than base & Pending & E51 \\
+H51 & v5 $\geq 80/115$, significantly better than base; live 25/25 & Partly (85, $p = 0.0018$; live 24/25) & E51 \\
 \bottomrule
 \end{tabularx}
 \end{table}

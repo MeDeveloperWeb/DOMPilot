@@ -14,7 +14,8 @@ On the official Mind2Web test splits, given our synthetic step commands, it reac
 lets it act alone on about two thirds of steps at 96--98\% accuracy and hand the rest back to the planner, and it
 decides in about 60\,ms where an LLM call takes about 1.4\,s. We then adopted Laya, a 322M-parameter browser-action
 model built on mmBERT, as the executor, made it load in 4.8\,s with 1.08\,GB of memory after loading, and fine-tuned it on
-Kaggle GPUs.
+Kaggle GPUs: the best fine-tune is right on 85 of 115 test steps from unseen websites, against 73 for the
+base model ($p = 0.002$) and 88 for MiniLM.
 
 Around the model we built a small plan language with automatic repair, guards against false ``done'' claims and
 irreversible actions, and a \textbf{site memory} that turns every verified run into a reusable, parameterised

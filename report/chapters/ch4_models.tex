@@ -195,8 +195,7 @@ DOMPilot v1 (MiniLM) & Mind2Web goals + step commands, 4 epochs & 88$^{a}$ & 24/
 Laya (base) & as downloaded & 73 & 24/25 / 20/21 & 1\,204 / 1\,801$^{c}$ \\
 Laya v3 (E49) & short format, 3 epochs, lr $2\times10^{-5}$ & 76 ($p = 0.58$) & 23/25 / 20/21 & 562 \\
 Laya v4 (E50) & full format, 2 epochs (best: 1), lr $10^{-5}$ & 79 ($p = 0.15$) & 25/25 / 20/21 & 1\,805 \\
-% TODO E51: fill v5 results
-Laya v5 (E51) & all three forms per step, from v4, 1 epoch, lr $10^{-5}$ & pending & pending & pending \\
+Laya v5 (E51) & all three forms per step, from v4, 1 epoch, lr $10^{-5}$ & \textbf{85} ($p = 0.0018$) & 24/25 / 20/21 & 1\,282 \\
 \bottomrule
 \end{tabularx}
 
@@ -213,5 +212,5 @@ The second fine-tune kept the full format that base Laya reads (median 837 token
 \subsection{v5: every step in all three forms}\label{sec:models-v5}
 v3 and v4 saw each training step once, in one form, so only 2,151 of 6,240 rows were step commands, although step commands are what DOMPilot sends. v5 uses every training step as a goal, a step command \emph{and} a paraphrase (about three times the rows) and continues from v4 in the full format for 1 epoch at $10^{-5}$; val and the test splits are unchanged. The hypothesis written before testing (H51) is that v5 is right on at least 80 of the 115 steps, significantly better than base Laya ($p < 0.05$), passes the live gates at 25/25 and 20/21 with no confident wrong action, and keeps the same speed. The better of v4 and v5 then goes to an end-to-end check and becomes the default only if it is not worse there.
 
-% TODO E51 conclusion
-The v5 result is reported in Section~\ref{sec:models-v5}.
+Training took one epoch of 81 minutes on the Kaggle GPU; on val, step commands rose from 0.957 (v4) to 0.964, paraphrases from 0.850 to 0.878 and goals from 0.256 to 0.321. On the 115 unseen test steps v5 was right on \textbf{85}: significantly better than base Laya (13 steps against 1, $p = 0.0018$) and than v4 (6 against 0, $p = 0.031$), and no longer significantly below DOMPilot v1 (85 against 88, $p = 0.51$). It is the first fine-tune that clearly improved Laya on websites it never saw: more rows in the question form the runtime actually uses moved the test number. On the live pages it scored 24/25 and 20/21, the same as base Laya, so the 25/25 mark was missed; its one wrong action is the email case that base Laya also gets wrong (confidence 0.81 against 0.95). Speed is unchanged (1.28\,s per decision). H51 is therefore partly supported, and v5 went to the end-to-end check (Experiment E53, Chapter~\ref{ch:results}).
+

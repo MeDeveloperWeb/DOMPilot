@@ -40,10 +40,10 @@ developed parts were combined (Experiment E45). Most were safety cases the bench
         removed by the dataset's cleaning or is a bare icon with no text. Canvas-drawn interfaces are equally out of
         reach.
   \item \textbf{Laya and unseen websites.} On Mind2Web step commands, Laya as downloaded is less accurate than our
-        smaller MiniLM model (Experiment E26). Our fine-tunes made it faster (short format) or slightly more accurate
-        (full format), but the gain over the base model was not statistically significant on 115 paired steps
-        (Experiments E49, E50); generalising to websites never seen in training remains the open problem.
-        % TODO E51: update with the v5 result
+        smaller MiniLM model (Experiment E26). The third fine-tune, trained on every step in all three
+        forms, closed that gap (85 against MiniLM's 88 of 115, $p = 0.51$; Experiment E51), but on live pages it is
+        no better than base Laya, and 115 steps are a small sample; generalising to websites never seen in training
+        remains the open problem.
   \item \textbf{First visits still need the planner.} A cold run on a new site costs about two planner calls, mostly
         because the planner guesses the wording of elements it has not seen.
   \item \textbf{Hover-only controls in the extension.} Menus that open only on a CSS \texttt{:hover} work in the
