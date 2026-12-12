@@ -40,8 +40,13 @@ from shortlist import has_overlap, shortlist                             # noqa:
 ROOT = Path(__file__).resolve().parent.parent
 # 2026-11-26 (Prakash, HANDOFF §4): Laya replaces MiniLM as DOMPilot's decision model.
 # --ckpt checkpoints/run4/checkpoints/best.pt still runs the MiniLM model (v1) for comparisons.
-# E53: DOMPILOT_CKPT chooses another Laya folder (a fine-tune) for every entry point - the switch and the rollback
-DEFAULT_CKPT = Path(os.environ["DOMPILOT_CKPT"]) if os.environ.get("DOMPILOT_CKPT") else ROOT / "checkpoints" / "laya-browser"
+# E53 (2026-12-12): the default executor is the v5 fine-tune of Laya (E51: 85 vs 73/115 on unseen-website steps,
+# p = 0.0018; E53: equal end to end). Without that folder (a fresh clone) it falls back to base laya-browser.
+# DOMPILOT_CKPT chooses any Laya folder for every entry point - rollback: DOMPILOT_CKPT=checkpoints/laya-browser
+LAYA_BASE = ROOT / "checkpoints" / "laya-browser"
+LAYA_V5 = ROOT / "checkpoints" / "laya_ft_v5" / "laya-dompilot"
+DEFAULT_CKPT = (Path(os.environ["DOMPILOT_CKPT"]) if os.environ.get("DOMPILOT_CKPT")
+                else LAYA_V5 if (LAYA_V5 / "model.safetensors").exists() else LAYA_BASE)
 MINILM_CKPT = ROOT / "checkpoints" / "run4" / "checkpoints" / "best.pt"   # DOMPilot v1 (MiniLM-L6)
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/130.0 Safari/537.36")

@@ -152,7 +152,7 @@ The decision model answers one narrow question: \emph{given a step command and t
 should be acted on, with which operation, and with which value?} The operation is one of CLICK, TYPE and SELECT.
 The model writes no free text: a value to type is taken from the command itself. Two models fill this role:
 DOMPilot v1 (MiniLM, 22.7M parameters) \cite{minilm}, trained by us and kept as the baseline, and Laya
-(mmBERT-base, 322M parameters) \cite{laya, mmbert}, the final executor by the student's decision. Chapter~4
+(mmBERT-base, 322M parameters) \cite{laya, mmbert}, the final executor by the student's decision (in its v5 fine-tune). Chapter~4
 describes the models; this section covers the pipeline around them (Figure~\ref{fig:design-decide}).
 
 \begin{figure}[t]

@@ -1,0 +1,51 @@
+
+=== task 1 [plan] log in as tomsmith with password SuperSecretPassword! and then log out
+--> PASS | LLM calls 1 | actions 4 (4 DOMPilot) | 12.5 s
+
+=== task 2 [plan] log in as standard_user with password secret_sauce and add the Sauce Labs Bike Light to the cart
+--> PASS | LLM calls 1 | actions 4 (4 DOMPilot) | 11.5 s
+
+=== task 3 [plan] log in with username student and password Password123
+--> PASS | LLM calls 1 | actions 3 (3 DOMPilot) | 9.2 s
+
+=== task 4 [plan] fill in the form with full name Prakash, email prakash@example.com, current address Lucknow, and submit it
+--> PASS | LLM calls 1 | actions 4 (4 DOMPilot) | 13.5 s
+
+=== task 5 [plan] choose Option 2 in the dropdown
+--> PASS | LLM calls 1 | actions 1 (1 DOMPilot) | 10.1 s
+
+=== task 6 [plan] log in with username admin and password admin, then open the page for the tag love
+--> PASS | LLM calls 2 | actions 4 (3 DOMPilot) | 21.8 s
+
+=== task 7 [plan] open the Travel category and then open the book It's Only the Himalayas
+--> PASS | LLM calls 1 | actions 2 (2 DOMPilot) | 10.5 s
+
+=== task 8 [plan] log in as standard_user with password secret_sauce, add the Sauce Labs Backpack to the cart, then open the cart
+--> PASS | LLM calls 2 | actions 5 (5 DOMPilot) | 15.5 s
+
+=== task 9 [plan] type hello world into the comments box, choose Drop Down Item 3 in the dropdown, and submit the form
+--> PASS | LLM calls 1 | actions 3 (3 DOMPilot) | 11.8 s
+
+=== task 10 [plan] search the site for decorators
+--> PASS | LLM calls 1 | actions 1 (1 DOMPilot) | 10.5 s
+
+=== task 11 [plan] open the first three books in the Poetry category, one after another
+--> PASS | LLM calls 1 | actions 4 (4 DOMPilot) | 17.1 s
+
+=== task 12 [plan] log in as standard_user with password secret_sauce and add the first three products on the list to the cart
+--> PASS | LLM calls 1 | actions 6 (6 DOMPilot) | 21.0 s
+
+=== task 13 [plan] add exactly 5 elements
+--> PASS | LLM calls 1 | actions 5 (5 DOMPilot) | 10.5 s
+
+=== task 14 [plan] go to page 3 of the quotes using the Next button
+--> PASS | LLM calls 1 | actions 2 (2 DOMPilot) | 10.2 s
+
+=== task 15 [plan] open the Travel category and then open its first two books, one after another
+--> PASS | LLM calls 1 | actions 3 (3 DOMPilot) | 14.1 s
+
+=== task 16 [plan] search for cat videos and open three different videos from the results, one after another
+--> PASS | LLM calls 1 | actions 4 (4 DOMPilot) | 27.9 s
+
+mode  tasks  verified  LLM calls/task  wall s/task  actions by DOMPilot
+plan     16        16             1.1           14  54/55

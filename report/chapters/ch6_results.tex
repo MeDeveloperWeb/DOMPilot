@@ -617,14 +617,21 @@ worse than MiniLM v1 ($p = 0.004$), and it made one confident wrong action on a 
 The second fine-tune (v4, Experiment E50) used Laya's full input format and gentler training. It was better or
 equal on every measure, and its one shared live miss was much less confident (0.47 against 0.95, so it would hand
 back instead of acting). The Mind2Web gain, however, was not significant with 115 steps ($p = 0.15$), so by the
-rule written in advance base Laya stays the default (H50 partly supported). Both remain below MiniLM v1 on these steps.
+rule written in advance it was not adopted (H50 partly supported). Both remain below MiniLM v1 on these steps.
 
 The third fine-tune (v5, Experiment E51) continued from v4 on every training step written as a goal, a step
 command \emph{and} a paraphrase. It was right on 85 of the 115 steps: significantly better than base Laya (13
 discordant steps against 1, $p = 0.0018$) and than v4 ($p = 0.031$), and level with MiniLM v1 (85 against 88,
 $p = 0.51$). On the live pages it equalled base Laya (24/25 and 20/21), missing the 25/25 mark, at the same
 speed. H51 is partly supported: the accuracy gain is real, the live-page gain is not.
-% TODO E53: end-to-end result and the default-model decision
+Because v5 was the clear v4/v5 winner, it went through the end-to-end check written in advance (Experiment E53):
+the 16 practice tasks and the 140 localhost runs, paired with the final base-Laya run (E48). v5 verified 16/16
+practice tasks at 1.1 planner calls per task (base: 1.5), and on localhost 129 of 140 runs, the same as base
+(3 runs only v5, 3 only base, $p = 1$), with 1.70 against 1.66 planner calls per run ($p = 0.70$) and a median of
+10.8 against 11.6\,s per run. It was not worse, so by the rule fixed before the run \textbf{v5 became DOMPilot's
+default executor} (H53 supported). The end-to-end equality is worth stating plainly: on our benchmark, where most
+actions already take the fast paths or the memory, a more accurate executor did not change task success; its
+gain is on unfamiliar pages, as measured on Mind2Web.
 
 \section{Summary of Hypotheses}\label{sec:res-hyp}
 
@@ -661,6 +668,7 @@ H32 & MCP test runs give the right verdicts & Supported (5/5) & E32 \\
 H28/49 & Fine-tuned Laya not worse than v1 & Not supported ($p = 0.004$) & E49 \\
 H50 & Full-format fine-tune significantly better than base & Partly ($p = 0.15$, n.s.) & E50 \\
 H51 & v5 $\geq 80/115$, significantly better than base; live 25/25 & Partly (85, $p = 0.0018$; live 24/25) & E51 \\
+H53 & v5 not worse than base end to end & Supported (129 vs 129/140, $p = 1$; 16/16) $\Rightarrow$ v5 default & E53 \\
 \bottomrule
 \end{tabularx}
 \end{table}
