@@ -170,7 +170,7 @@ LANGUAGE = """THE PLAN LANGUAGE (one statement per line; text in double quotes; 
   done "<message>"                    the task is finished
   pick <number> "<what>"              ONLY when fixing a failed line: act on element number N of the list you were shown
 Descriptions work best with the words visible on the page (the element labels). An executor
-model runs every line in ~0.1 s and remembers which elements it already used."""
+model runs every line in about 0.1-2 s on a CPU and remembers which elements it already used."""
 
 
 @dataclass
